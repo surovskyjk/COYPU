@@ -159,7 +159,7 @@ power-to-weight ratio of about 15 kW/t. The other parameters are deliberately no
 | Wheel power | about 1.68 MW | 6.0 MW |
 | End of constant force range | 53.7 km/h | 72 km/h |
 | Davis A / B / C | 1.6616 / 0.00415 / 0.00017 | 1.25 / 0.0055 / 0.000165 |
-| Braking deceleration | 0.45 m/s2 | 0.50 m/s2 |
+| Braking deceleration | 0.45 m/s2 | 0.45 m/s2 |
 | Max cant deficiency | 150 mm | 150 mm (non-tilting, the VK tier stays gated) |
 
 The traction curve is constant force up to 72 km/h and constant power above, as three continuous quadratic bands
@@ -586,8 +586,8 @@ The format version is 2. Files of version 1 (written by 0.3.0) still open: their
 filled from the defaults. Files written by this version are always version 2, and older releases refuse them as
 newer than supported.
 
-Version 2 adds to `project.json`: `projectMetadata.lineNumber`, `lineName` and `lineCategory` (empty, `regional` or
-`national`), `stopsData.stopRecords`, `activeStopPattern`, `spPopulationThreshold` and `isSpThresholdAuto`,
+Version 2 adds to `project.json`: `projectMetadata.lineNumber`, `lineName` and `lineCategory` (empty, `regional`, `national`,
+`tent` or `custom`, with `lineCategoryCustom` holding the free text), `stopsData.stopRecords`, `activeStopPattern`, `spPopulationThreshold` and `isSpThresholdAuto`,
 `scheduleSettings`, `directionLabels` of every vehicle and `baselineVehicleNames` inside the saved settings, the
 `scenarioMatrix` result inside the calculation cache and a `kartoDataset` pointer.
 

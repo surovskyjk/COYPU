@@ -383,6 +383,7 @@ def buildKartoDataset(dataStorage, projectMetadata, epsgInput, generatedAt=None)
             "lineNumber": projectMetadata.get("lineNumber", ""),
             "lineName": projectMetadata.get("lineName", ""),
             "lineCategory": projectMetadata.get("lineCategory", ""),
+            "lineCategoryCustom": projectMetadata.get("lineCategoryCustom", ""),
             "projectTitle": projectMetadata.get("projectTitle", ""),
             "lengthKm": roundOrNone(endKm - startKm, KM_DECIMALS) if hasStations else None,
             "chainageStartKm": roundOrNone(startKm, KM_DECIMALS),

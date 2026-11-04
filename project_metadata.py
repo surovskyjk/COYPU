@@ -14,6 +14,7 @@ METADATA_FIELD_KEYS = (
     "lineNumber",
     "lineName",
     "lineCategory",
+    "lineCategoryCustom",
     "targetStandard",
     "trackSection",
     "definitionSection",
@@ -25,13 +26,18 @@ METADATA_FIELD_KEYS = (
 )
 
 # Line category codes, an empty code means not specified
-LINE_CATEGORY_CODES = ("", "regional", "national")
+LINE_CATEGORY_CODES = ("", "regional", "national", "tent", "custom")
+
+# The code that unlocks the free text category stored in lineCategoryCustom
+CUSTOM_LINE_CATEGORY_CODE = "custom"
 
 # Translation key and English fallback of every line category caption
 LINE_CATEGORY_LABELS = {
     "": ("lineCategoryNone", "Not specified"),
     "regional": ("lineCategoryRegional", "Regional"),
-    "national": ("lineCategoryNational", "National / TEN-T"),
+    "national": ("lineCategoryNational", "National"),
+    "tent": ("lineCategoryTenT", "TEN-T"),
+    "custom": ("lineCategoryCustom", "User-defined"),
 }
 
 # Suggested design norms offered by the editable target standard combo box
@@ -65,6 +71,7 @@ def buildDefaultMetadata():
         "lineNumber": "",
         "lineName": "",
         "lineCategory": "",
+        "lineCategoryCustom": "",
         "targetStandard": STANDARD_SUGGESTIONS[0],
         "trackSection": "",
         "definitionSection": "",
@@ -183,7 +190,20 @@ class ProjectMetadataDialog(QDialog):
             max(0, self.inputLineCategory.findData(self.metadata["lineCategory"])))
         formLayout.addRow(self.lan.get("metadataLineCategory", "Line category:"), self.inputLineCategory)
 
+        # The free text field is only enabled together with the user-defined category
+        self.inputLineCategoryCustom = QLineEdit(self.metadata["lineCategoryCustom"])
+        self.inputLineCategoryCustom.setPlaceholderText(
+            self.lan.get("metadataLineCategoryCustomPlaceholder", "Custom category name"))
+        formLayout.addRow(self.lan.get("metadataLineCategoryCustom", "Custom category:"),
+                          self.inputLineCategoryCustom)
+        self.inputLineCategory.currentIndexChanged.connect(self.updateCustomCategoryState)
+        self.updateCustomCategoryState()
+
         return group
+
+    def updateCustomCategoryState(self, _index=None):
+        isCustom = self.inputLineCategory.currentData() == CUSTOM_LINE_CATEGORY_CODE
+        self.inputLineCategoryCustom.setEnabled(isCustom)
 
     # Optional national track identifiers, left blank for international projects
     def buildSectionGroup(self):
@@ -240,6 +260,7 @@ class ProjectMetadataDialog(QDialog):
             "lineNumber": self.inputLineNumber.text().strip(),
             "lineName": self.inputLineName.text().strip(),
             "lineCategory": self.inputLineCategory.currentData() or "",
+            "lineCategoryCustom": self.inputLineCategoryCustom.text().strip(),
             "targetStandard": self.inputTargetStandard.currentText().strip(),
             "trackSection": self.inputTrackSection.text().strip(),
             "definitionSection": self.inputDefinitionSection.text().strip(),
