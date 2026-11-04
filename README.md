@@ -6,7 +6,7 @@ A desktop application for railway track geometry analysis and train performance 
 
 Built with Python and PySide6.
 
-**Current version: 0.3.0** - downloads and release notes are on the [Releases](https://github.com/surovskyjk/COYPU/releases) page.
+**Current version: 0.4.0** - downloads and release notes are on the [Releases](https://github.com/surovskyjk/COYPU/releases) page.
 
 ---
 
