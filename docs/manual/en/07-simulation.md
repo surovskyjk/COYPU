@@ -101,7 +101,7 @@ The **Plots - Kinematics** panel has four plots, each with the speed limit and t
   (**Rectangular box zoom**, **Mouse drag pan**, **Axis lock**), **Vertical zoom**, **Reset view / Fit Y**,
   **Toggle grid lines**, **Toggle station markers**, **Highlight series**, and the export of the plot (image or
   CSV data).
-- The detached window has its own toolbar with **Zoom in**, **Zoom out**, **Pan**, **Reset view** and **High
+- The detached window has its own toolbar with **Zoom in**, **Zoom out**, **Mouse drag pan**, **Reset view** and **High
   resolution export**.
 
 ![Data series tab of the ribbon](../img/07-ribbon-data-series.png)
