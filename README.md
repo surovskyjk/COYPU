@@ -8,6 +8,10 @@ Built with Python and PySide6.
 
 **Current version: 0.4.0** - downloads and release notes are on the [Releases](https://github.com/surovskyjk/COYPU/releases) page.
 
+## Documentation
+
+The user manual, in English and Czech, is in [docs/manual](docs/manual/README.md). Uživatelská příručka v češtině je tamtéž.
+
 ---
 
 ## Download and Run
