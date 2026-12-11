@@ -27,5 +27,4 @@ branca==0.8.2
 keyring==25.7.0
 
 # Shared vehicle engine and permissible-speed design: COYPU v0.4.0 modules in the COYPU Builder repository
-# PLACEHOLDER, not installable until <REF> is replaced with the Builder commit that carries backend/packages/engines
-coypu-engines @ git+https://github.com/surovskyjk/COYPU_Builder.git@<REF>#subdirectory=backend/packages/engines
+coypu-engines @ git+https://github.com/surovskyjk/COYPU_Builder.git@e22866b053f66d877aa15e707e2b9d2ddba2cc8a#subdirectory=backend/packages/engines
