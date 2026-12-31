@@ -23,6 +23,7 @@ import basemap_key
 import design_look
 import icons
 import karto_export
+import number_format
 from geometry_engine import SLEW_VISIBLE_THRESHOLD_MM
 from ribbon import SERIES_TOGGLE_PROPERTY
 
@@ -159,11 +160,16 @@ window.coypuMeasureLayer = null;
 window.coypuMeasureMode = false;
 window.coypuDetailsEnabled = true;
 
-// Railway style chainage caption, 12.345 km becomes km 12+345
+// Number in the form of the chosen language, the same rules as number_format.py
+window.coypuNumber = function (value, decimals) {{
+    var parts = Math.abs(value).toFixed(decimals).split('.');
+    var whole = parts[0].replace(/\\B(?=(\\d{{3}})+(?!\\d))/g, window.coypuLabels.thousands);
+    return (value < 0 ? '\u2212' : '') + whole + (parts.length > 1 ? window.coypuLabels.decimal + parts[1] : '');
+}};
+
+// Chainage with its unit in front, km 12,345
 window.coypuFormatChainage = function (stationKm) {{
-    var whole = Math.floor(stationKm);
-    var metres = (stationKm - whole) * 1000.0;
-    return 'km ' + whole + '+' + ('00' + metres.toFixed(0)).slice(-3);
+    return 'km ' + window.coypuNumber(stationKm, 3);
 }};
 
 window.coypuHideTooltip = function () {{
@@ -190,10 +196,10 @@ window.coypuUpdateTooltip = function (event, point) {{
     }}
 
     if (point.length > 4 && point[4] !== null && isFinite(point[4])) {{
-        var radiusText = point[4].toFixed(0);
+        var radiusText = window.coypuNumber(point[4], 0);
         if (point.length > 5 && point[5] !== null && isFinite(point[5]) &&
             Math.abs(point[5] - point[4]) > 0.5) {{
-            radiusText += ' \u2192 ' + point[5].toFixed(0);
+            radiusText += ' \u2192 ' + window.coypuNumber(point[5], 0);
         }}
         parts.push(window.coypuLabels.radius + ' ' + radiusText + ' m');
     }} else if (point.length > 7 && point[7]) {{
@@ -201,18 +207,18 @@ window.coypuUpdateTooltip = function (event, point) {{
         parts.push(window.coypuLabels.radius + ' \u221e');
     }}
     if (point.length > 8 && point[8] !== null) {{
-        parts.push(window.coypuLabels.length + ' ' + point[8].toFixed(1) + ' m');
+        parts.push(window.coypuLabels.length + ' ' + window.coypuNumber(point[8], 1) + ' m');
     }}
     // Stationing range of the whole element, with the hovered chainage after it
     if (point.length > 10 && point[9] !== null && point[10] !== null) {{
-        parts.push(window.coypuFormatChainage(point[9]) + ' \u2013 ' + window.coypuFormatChainage(point[10]));
+        parts.push(window.coypuFormatChainage(point[9]) + '\u2013' + window.coypuNumber(point[10], 3));
     }}
     parts.push(window.coypuLabels.chainage + ' ' + window.coypuFormatChainage(point[0]));
     if (point.length > 3 && point[3] !== null && Math.abs(point[3]) >= 1.0) {{
-        parts.push(window.coypuLabels.slew + ': ' + point[3].toFixed(0) + ' mm');
+        parts.push(window.coypuLabels.slew + ': ' + window.coypuNumber(point[3], 0) + ' mm');
     }}
 
-    window.coypuTooltip.textContent = parts.join(' | ');
+    window.coypuTooltip.textContent = parts.join(' \u00b7 ');
     window.coypuTooltip.style.display = 'block';
     window.coypuTooltip.style.left = (event.originalEvent.clientX + 14) + 'px';
     window.coypuTooltip.style.top = (event.originalEvent.clientY + 14) + 'px';
@@ -924,8 +930,8 @@ class MapWidget(QWidget):
     # Metres below a kilometre and kilometres above it, matching how the rest of the app reads
     def formatMeasureDistance(self, distanceMeters):
         if distanceMeters < 1000.0:
-            return f"{distanceMeters:.1f} m"
-        return f"{distanceMeters / 1000.0:.3f} km"
+            return f"{number_format.number(distanceMeters, 1)} m"
+        return f"{number_format.number(distanceMeters / 1000.0, 3)} km"
 
     def setBaseMap(self, baseMap):
         # The dedicated rail overlay replaced the former combined orm base map
@@ -1263,11 +1269,11 @@ class MapWidget(QWidget):
                 continue
 
             latitude, longitude = position
-            caption = stationName or f"{float(stationKm):.3f} km"
+            caption = stationName or number_format.chainage(stationKm)
             folium.CircleMarker(
                 [latitude, longitude], radius=6, color=self.mapColours["ink"], weight=2,
                 fill=True, fill_color=self.mapColours["surface"], fill_opacity=1.0,
-                tooltip=f"{caption} ({float(stationKm):.3f} km)",
+                tooltip=f"{caption} ({number_format.chainage(stationKm)})",
                 popup=caption).add_to(stationGroup)
 
         stationGroup.add_to(m)
@@ -1430,7 +1436,7 @@ class MapWidget(QWidget):
     def addSlewRun(self, m, runCoords, runPeakMm, colorMap):
         if len(runCoords) < 2:
             return
-        tooltip = f"{self.lan.get('mapSlewSection', 'Slew section')}: {runPeakMm:.0f} mm"
+        tooltip = f"{self.lan.get('mapSlewSection', 'Slew section')}: {number_format.number(runPeakMm)} mm"
         folium.PolyLine(runCoords, color=colorMap(runPeakMm), weight=SLEW_INDICATOR_WEIGHT,
                         opacity=SLEW_INDICATOR_OPACITY, tooltip=tooltip).add_to(m)
 
@@ -1532,6 +1538,8 @@ class MapWidget(QWidget):
                 "radius": self.lan.get("mapTipRadius", "R"),
                 "length": self.lan.get("mapTipLength", "L"),
                 "chainage": self.lan.get("mapTipChainage", "at"),
+                "decimal": number_format.decimalMark(),
+                "thousands": number_format.thousandsSeparator(),
             }),
         )
         CoypuCursorScript(cursorScript).add_to(m)

@@ -1,5 +1,5 @@
 # PySide6 imports
-from PySide6.QtCore import QSettings, QSize, Qt, QTimer, QUrl, QEvent, Signal
+from PySide6.QtCore import QLibraryInfo, QSettings, QTranslator, QSize, Qt, QTimer, QUrl, QEvent, Signal
 from PySide6.QtWidgets import (QTabWidget, QApplication, QMainWindow, QPushButton, QWidget,
                                 QHBoxLayout, QVBoxLayout, QLabel, QPlainTextEdit, QFileDialog,
                                 QSplitter, QMessageBox, QStyle, QToolBar, QMenu, QStackedWidget,
@@ -59,6 +59,7 @@ import batch_runner
 import landxml_merger
 import design_look
 import landxml_seam
+import number_format
 import plot_widgets
 from batch_dialog import BatchProcessingDialog
 from batch_progress import BatchProgressDialog
@@ -245,6 +246,8 @@ class MainWindow(QMainWindow):
         self.resize(QSize(1400, 900))
         self.translationManager = TranslationManager()
         self.currentLanguage = "en"
+        self.qtTranslator = None
+        self.applyLanguageFormat()
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.setWindowTitle(lan["app_title"])
 
@@ -1104,7 +1107,7 @@ class MainWindow(QMainWindow):
         centralGroup = viewPage.addGroup(lan.get("groupCentral", "Central view"), "groupCentral")
         centralGroup.addAction(self.showMapAction, shortKey="viewMap")
         centralGroup.addAction(self.showReportAction, shortKey="viewReport")
-        centralGroup.addAction(self.showDashboardAction, shortKey="viewDashboard")
+        centralGroup.addAction(self.showDashboardAction, shortKey="shortDashboard")
 
         batchInspectorGroup = viewPage.addGroup(lan.get("batchVariantSelector", "Batch variant"),
                                                 "batchVariantSelector")
@@ -1257,14 +1260,14 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         label = lan.get("statusChainage", "Chainage")
         if stationKm is None:
-            self.statusChainageLabel.setText(f"{label}: -")
+            self.statusChainageLabel.setText(f"{label}: {number_format.NO_VALUE_TEXT}")
             return
 
         if self.isKmhUnits():
-            self.statusChainageLabel.setText(f"{label}: {stationKm:.3f} {self.distanceUnitLabel()}")
+            self.statusChainageLabel.setText(f"{label}: {number_format.chainage(stationKm)}")
         else:
             self.statusChainageLabel.setText(
-                f"{label}: {stationKm * 1000.0:.1f} {self.distanceUnitLabel()}")
+                f"{label}: {number_format.number(stationKm * 1000.0, 1)} {self.distanceUnitLabel()}")
 
     # Render the core engine state in the status bar
     def setEngineStatus(self, text):
@@ -1565,6 +1568,7 @@ class MainWindow(QMainWindow):
         savedLanguage = self.appSettings.value("ui/language", "en")
         if savedLanguage in self.translationManager.availableLanguageCodes():
             self.currentLanguage = savedLanguage
+            self.applyLanguageFormat()
 
         savedGeometry = self.appSettings.value("layout/geometry")
         if savedGeometry is not None:
@@ -1595,9 +1599,7 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         projectName = (Path(self.currentProjectPath).name if self.currentProjectPath
                        else lan.get("untitledProject", "Untitled.coypu"))
-        title = f"{lan['app_title']} - {projectName}"
-        if self.isProjectModified:
-            title += " *"
+        title = f"{lan['app_title']} – {projectName}{' *' if self.isProjectModified else ''}"
         self.setWindowTitle(title)
 
     # Flag the project as dirty, called by every operation that changes persisted state
@@ -1988,8 +1990,21 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
     # Change language function
+    # Numbers and the standard Qt buttons follow the language, call before any text is built
+    def applyLanguageFormat(self):
+        number_format.setLanguage(self.currentLanguage)
+        application = QApplication.instance()
+        if self.qtTranslator is not None:
+            application.removeTranslator(self.qtTranslator)
+        self.qtTranslator = QTranslator(self)
+        languagePart = number_format.qtLocaleName().split("_")[0]
+        if self.qtTranslator.load(f"qtbase_{languagePart}",
+                                  QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+            application.installTranslator(self.qtTranslator)
+
     def changeLanguage(self, langCode):
         self.currentLanguage = langCode
+        self.applyLanguageFormat()
         self.appSettings.setValue("ui/language", langCode)
         self.updateTexts()
 
@@ -2049,6 +2064,8 @@ class MainWindow(QMainWindow):
 
         # Settings actions
         self.mapSettingsAction.setText(lan["mapSettings"])
+        self.commandLineEdit.setPlaceholderText(lan.get("commandBarPlaceholder", "Command…"))
+        self.refreshBatchVariantSelector()
         self.geometrySettingsAction.setText(lan["geometrySettings"])
         self.openShortcutSettingsAction.setText(lan.get("shortcutSettings", "Shortcuts"))
         self.vehicleSettingsAction.setText(lan.get("vehicleSettings", "Vehicle Settings"))
@@ -2179,7 +2196,7 @@ class MainWindow(QMainWindow):
                 lambda checked=False, index=vehicleIndex: self.exportVehicleReport(index))
 
     def getFileContent(self):
-        filepath, _ = QFileDialog.getOpenFileName(self, "Open File", "", "All Files (*);;Text Files (*.txt);;XML Files (*.xml)")
+        filepath, _ = QFileDialog.getOpenFileName(self, self.translationManager.getLanguage(self.currentLanguage).get("openFileTitle", "Open file"), "", "All Files (*);;Text Files (*.txt);;XML Files (*.xml)")
 
         # If cancelled, do nothing
         if not filepath:
@@ -2277,7 +2294,7 @@ class MainWindow(QMainWindow):
         if len(sections) > 0:
             sectionsInfo = []
             for i, section in enumerate(sections):
-                sectionsInfo.append(f"{lan['station']} {section['stationStart']:.6f} km - {section['stationEnd']:.6f} km")
+                sectionsInfo.append(number_format.chainageRange(section["stationStart"], section["stationEnd"]))
 
             HasLandXML = "stationHorizontal" in self.dataStorage.get("LandXML",{}) and len(self.dataStorage.get("LandXML",{}).get("stationHorizontal")) > 0
 
@@ -2810,7 +2827,7 @@ class MainWindow(QMainWindow):
 
                 # Create a list of section descriptions for the dialog
                 for i, section in enumerate(sections):
-                    sectionsInfo.append(f"{lan['station']} {section['stationStart']:.6f} km - {section['stationEnd']:.6f} km")
+                    sectionsInfo.append(number_format.chainageRange(section["stationStart"], section["stationEnd"]))
 
                 # LandXML data availability check for cropping option in TTP sections dialog
                 HasLandXML = "stationHorizontal" in self.dataStorage.get("LandXML",{}) and len(self.dataStorage.get("LandXML",{}).get("stationHorizontal")) > 0
@@ -3166,7 +3183,7 @@ class MainWindow(QMainWindow):
                     midZ = (elev[:-1] + elev[1:]) / 2
                     for i in range(len(midX)):
                         annotations.append(dict(x=midX[i], y=float(midZ[i]) + 0.1,
-                                                 text=f"{slp[i]:.2f} ‰", fontsize=6))
+                                                 text=f"{number_format.number(slp[i], 2)} ‰", fontsize=6))
             win = gui_overlay.PopupPlotWindow(title, self, lan)
             win.drawData(primary,
                           xlabel=lan.get("station","Station [km]"),
@@ -3754,7 +3771,7 @@ class MainWindow(QMainWindow):
 
         warnJunctions = [j for j in junctions if j["gapMeters"] > landxml_merger.JUNCTION_GAP_WARN_M]
         if warnJunctions:
-            gapText = ", ".join(f"{j['gapMeters']:.0f} m @ {j['stationKm']:.3f} km" for j in warnJunctions)
+            gapText = ", ".join(f"{number_format.number(j['gapMeters'])} m {lan.get('placeAt', 'at')} {number_format.chainage(j['stationKm'])}" for j in warnJunctions)
             QMessageBox.warning(self, lan.get("merge_gap_warning_title", "Warning"),
                                 f"{lan.get('batchJunctionGapWarn', 'Large gap detected')}: {gapText}")
 
@@ -3859,7 +3876,8 @@ class MainWindow(QMainWindow):
         progressDialog.show()
         QApplication.processEvents()
 
-        exporter = batch_export.BatchArchiveExporter(self.batchResults, batchConfigData, lan,
+        exporter = batch_export.BatchArchiveExporter(self.batchResults, batchConfigData,
+                                                      self.translationManager.getFileLanguage(self.currentLanguage),
                                                       mergedLandXml=self.batchMergedLandXml, junctions=self.batchJunctions)
 
         def onArchiveProgress(index, total):
@@ -4111,10 +4129,11 @@ class MainWindow(QMainWindow):
 
     # Reports
     def generateGeometryReport(self):
-        lan = self.translationManager.getLanguage(self.currentLanguage)
+        lan = self.translationManager.getFileLanguage(self.currentLanguage)
         lxml = self.dataStorage.get("LandXML", {})
         if not lxml or "stationCantPossible" not in lxml or len(lxml.get("stationCantPossible", [])) < 2:
-            self.lastGeometryReportLines = [lan.get("no_data", "No data available. Calculate values first.")]
+            screenLan = self.translationManager.getLanguage(self.currentLanguage)
+            self.lastGeometryReportLines = [screenLan.get("no_data", "No data available. Calculate values first.")]
             self.reportGeometryWidget.setPlainText(self.lastGeometryReportLines[0])
             self.showReportView()
             return
@@ -4463,15 +4482,14 @@ class MainWindow(QMainWindow):
             summaryTitle = f"{summaryTitle} — {metrics['vehicleName']}"
 
         if metrics["summary"]:
-            minutes, seconds = divmod(metrics["summary"]["totalTimeS"], 60)
             tableData.append({
                 kSta:   f"=== {summaryTitle} ===",
                 kTime:  "",
                 kSpd:   lan.get('total_travel_time', 'Total travel time:'),
-                kAcc:   f"{int(minutes):02d} min {int(seconds):02d} s",
+                kAcc:   number_format.runningTimeWithUnit(lan, metrics['summary']['totalTimeS']),
                 kTrac:  lan.get('average_speed', 'Average speed:'),
-                kBrake: f"{metrics['summary']['avgSpeedKmh']:.2f} km/h",
-                kRes:   f"{lan.get('maxSpeed_achieved', 'Max speed:')} {metrics['summary']['maxSpeedKmh']:.0f} km/h"
+                kBrake: f"{number_format.number(metrics['summary']['avgSpeedKmh'], 1)} km/h",
+                kRes:   f"{lan.get('maxSpeedAchieved', 'Maximum speed:')} {number_format.number(metrics['summary']['maxSpeedKmh'])} km/h"
             })
             tableData.append({k: "---" for k in tableData[0].keys()})
 
@@ -4479,9 +4497,9 @@ class MainWindow(QMainWindow):
             kSta:   f"=== {lan.get('energy_title', 'ENERGY')} ===",
             kTime:  "",
             kSpd:   f"{lan.get('energyTraction', 'Traction [kWh]')}:",
-            kAcc:   f"{metrics['energyKwh']:.2f}",
+            kAcc:   number_format.number(metrics['energyKwh'], 2),
             kTrac:  f"{lan.get('energyBraking', 'Braking [kWh]')}:",
-            kBrake: f"{metrics['brakeEnergyKwh']:.2f}",
+            kBrake: number_format.number(metrics['brakeEnergyKwh'], 2),
             kRes:   ""
         })
         tableData.append({k: "---" for k in tableData[0].keys()})
@@ -4493,26 +4511,26 @@ class MainWindow(QMainWindow):
             })
             for stop in metrics["stopsRows"]:
                 tableData.append({
-                    kSta:   f"{stop['stationKm']:.3f} {stop['name']}",
+                    kSta:   f"{number_format.number(stop['stationKm'], 3)} {stop['name']}",
                     kTime:  "",
-                    kSpd:   f"Arr: {stop['arrivalS']:.1f} s",
-                    kAcc:   f"Dep: {stop['departureS']:.1f} s",
-                    kTrac:  f"Dwell: {stop['dwellS']} s",
-                    kBrake: "-",
-                    kRes:   "-"
+                    kSpd:   f"{lan.get('vehicleArrival', 'Arrival')}: {number_format.number(stop['arrivalS'], 1)} s",
+                    kAcc:   f"{lan.get('vehicleDeparture', 'Departure')}: {number_format.number(stop['departureS'], 1)} s",
+                    kTrac:  f"{lan.get('vehicleDwell', 'Dwell')}: {number_format.number(stop['dwellS'])} s",
+                    kBrake: "",
+                    kRes:   ""
                 })
             tableData.append({k: "---" for k in tableData[0].keys()})
 
         for i in metrics["stepIndices"]:
             sKm = metrics["stations"][i] / 1000.0
             tableData.append({
-                kSta:   f"{sKm:.3f}",
-                kTime:  f"{metrics['times'][i]:.1f}" if metrics["hasTimes"] else "",
-                kSpd:   f"{metrics['speeds'][i]*3.6:.1f}",
-                kAcc:   f"{metrics['accels'][i]:.3f}",
-                kTrac:  f"{metrics['fTrac'][i]:.1f}",
-                kBrake: f"{metrics['fBrake'][i]:.1f}",
-                kRes:   f"{metrics['fRes'][i]:.1f}"
+                kSta:   number_format.number(sKm, 3),
+                kTime:  number_format.number(metrics['times'][i], 1) if metrics["hasTimes"] else "",
+                kSpd:   number_format.number(metrics['speeds'][i] * 3.6, 1),
+                kAcc:   number_format.number(metrics['accels'][i], 3),
+                kTrac:  number_format.number(metrics['fTrac'][i], 1),
+                kBrake: number_format.number(metrics['fBrake'][i], 1),
+                kRes:   number_format.number(metrics['fRes'][i], 1)
             })
 
         return tableData
@@ -4587,7 +4605,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            titleText = lan.get("reportGeometryTitle", "Geometry Report")
+            titleText = self.translationManager.getFileLanguage(self.currentLanguage).get("reportGeometryTitle", "Geometry Report")
             reportLines = self.lastGeometryReportLines or content.splitlines()
             if filepath.lower().endswith(".csv"):
                 report_formats.rowsToCsv(filepath, [titleText], [[line] for line in reportLines])
@@ -4610,6 +4628,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
+            lan = self.translationManager.getFileLanguage(self.currentLanguage)
             titleText = lan.get("reportVehicleTitle", "Vehicle Report")
             if metrics["vehicleName"]:
                 titleText = f"{titleText} — {metrics['vehicleName']}"
@@ -4970,7 +4989,7 @@ class MainWindow(QMainWindow):
         timingText = self.buildOptimizationTimingText(summary, lan)
         nextStepText = lan.get("statusOptimizationNeedsCantRun",
                                "Alignment optimized - run the cant design to update speeds")
-        self.setEngineStatus(f"{self.buildOptimizationSummaryText(summary, lan)} | {nextStepText} | {timingText}")
+        self.setEngineStatus(f"{self.buildOptimizationSummaryText(summary, lan)} {nextStepText}. {timingText}.")
         self.showOptimizationOutcome(summary, lan)
 
     # Worker reports one finished curve group at a time, keeping the status bar alive on long corridors
@@ -4983,13 +5002,9 @@ class MainWindow(QMainWindow):
     def buildOptimizationTimingText(self, summary, lan):
         timing = summary.get("timingMs") or {}
         template = lan.get("optTimingSummary",
-                           "Alignment optimization completed in {total} ms "
-                           "(Curve solving: {solve} ms | Sampling: {sample} ms | Speed evaluation: {speed} ms)")
+                           "Alignment optimised in {totalSeconds} s")
         return template.format(
-            total=f"{timing.get('totalMs', 0.0):.2f}",
-            solve=f"{timing.get('curveSolvingMs', 0.0):.2f}",
-            sample=f"{timing.get('samplingMs', 0.0):.2f}",
-            speed=f"{timing.get('speedEvaluationMs', 0.0):.2f}")
+            totalSeconds=number_format.number(timing.get("totalMs", 0.0) / 1000.0, 1))
 
     def onOptimizationFailed(self, message):
         lan = self.translationManager.getLanguage(self.currentLanguage)
@@ -5103,13 +5118,13 @@ class MainWindow(QMainWindow):
     # Status bar caption naming what the optimizer actually changed
     def buildOptimizationSummaryText(self, summary, lan):
         template = lan.get("optSummaryApplied",
-                           "Optimization applied: {count} elements modified | "
-                           "Max slew: {maxSlew} mm at km {station} | Average slew: {meanSlew} mm")
+                           "Alignment optimised. Changed elements: {count}. "
+                           "Maximum shift: {maxSlew} mm at km {station}. Average shift: {meanSlew} mm.")
         return template.format(
             count=summary.get("optimizedGroupCount", 0),
-            maxSlew=f"{(summary.get('maxSlewM') or 0.0) * 1000.0:.1f}",
-            station=f"{summary.get('maxSlewStationKm') or 0.0:.3f}",
-            meanSlew=f"{(summary.get('meanSlewCurvedM') or 0.0) * 1000.0:.1f}")
+            maxSlew=number_format.number((summary.get("maxSlewM") or 0.0) * 1000.0, 1),
+            station=number_format.number(summary.get("maxSlewStationKm") or 0.0, 3),
+            meanSlew=number_format.number((summary.get("meanSlewCurvedM") or 0.0) * 1000.0, 1))
 
     # A dialog either confirming the run or naming the constraints that blocked every group
     def showOptimizationOutcome(self, summary, lan):
@@ -5525,7 +5540,7 @@ class MainWindow(QMainWindow):
             blockedVehicle = vehicles[blockingNumbers[0] - 1]
             reasonTexts[profileKey] = template.format(
                 profile=profile_state.profileShortName(profileKey),
-                limit=f"{profile_state.vehicleMaxCantDeficiency(blockedVehicle):g}")
+                limit=number_format.inputText(f"{profile_state.vehicleMaxCantDeficiency(blockedVehicle):g}"))
         return reasonTexts
 
     def updateMapWithSpeeds(self):

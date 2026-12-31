@@ -22,6 +22,11 @@ RIBBON_BUTTON_PROPERTY = "ribbonCommand"
 DESTRUCTIVE_BUTTON_PROPERTY = "destructiveAction"
 
 
+# Smallest width of a large command and the room its caption needs on both sides together
+LARGE_BUTTON_WIDTH = 70
+LARGE_BUTTON_PADDING = 18
+
+
 class RibbonGroup(QWidget):
     def __init__(self, title, titleKey=None, parent=None):
         super().__init__(parent)
@@ -56,12 +61,10 @@ class RibbonGroup(QWidget):
         if isLarge:
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             button.setIconSize(LARGE_ICON_SIZE)
-            button.setMinimumWidth(70)
-            button.setMaximumWidth(112)
+            button.setMinimumWidth(LARGE_BUTTON_WIDTH)
         else:
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             button.setIconSize(COMPACT_ICON_SIZE)
-            button.setMaximumWidth(168)
 
         button.setProperty(RIBBON_BUTTON_PROPERTY, True)
 
@@ -104,6 +107,11 @@ class RibbonGroup(QWidget):
             shortText = shortKey
 
         button.setText(shortText)
+        if button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextUnderIcon:
+            # A command is never shortened, so the button grows with its longest line
+            button.ensurePolished()
+            textWidth = max(button.fontMetrics().horizontalAdvance(line) for line in shortText.split("\n"))
+            button.setMinimumWidth(max(LARGE_BUTTON_WIDTH, textWidth + LARGE_BUTTON_PADDING))
 
         # An action carrying its own tooltip wins over the plain full caption
         actionToolTip = action.toolTip()

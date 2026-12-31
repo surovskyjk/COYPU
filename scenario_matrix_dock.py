@@ -5,8 +5,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QPushButton, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-import batch_metrics
 import karto_export
+import number_format
 import profile_state
 import scenario_matrix
 import schedule_rules
@@ -21,8 +21,11 @@ VALUE_MODE_SCHEDULED = "scheduled"
 # Row height of the compact tables, matching the statistics dock
 TABLE_ROW_HEIGHT_PX = 22
 
+# The matrix names its rows in a header, which needs more height than plain cells
+MATRIX_ROW_HEIGHT_PX = 30
+
 # Stands in for the dwell at the destination, which is not part of the journey
-NO_VALUE_TEXT = "–"
+NO_VALUE_TEXT = number_format.NO_VALUE_TEXT
 
 # Translation key and English fallback of every cell status
 STATUS_TEXTS = {
@@ -107,7 +110,7 @@ class ScenarioMatrixWidget(QWidget):
         self.matrixTable.setAlternatingRowColors(True)
         self.matrixTable.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.matrixTable.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.matrixTable.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT_PX)
+        self.matrixTable.verticalHeader().setDefaultSectionSize(MATRIX_ROW_HEIGHT_PX)
         self.matrixTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.matrixTable.currentCellChanged.connect(self.onCurrentCellChanged)
 
@@ -191,18 +194,23 @@ class ScenarioMatrixWidget(QWidget):
         self.directionCombo.blockSignals(False)
 
     # Text of one cell in the active value mode
-    def cellText(self, cell, valueMode, scheduleSettings):
+    def cellText(self, cell, valueMode, scheduleSettings, withHours):
         if cell is None:
-            return "-"
+            return NO_VALUE_TEXT
         if cell["status"] != scenario_matrix.STATUS_OK:
             textKey, fallback = STATUS_TEXTS.get(cell["status"], (cell["status"], cell["status"]))
             return self.lan.get(textKey, fallback)
+        return number_format.runningTime(self.cellSeconds(cell, valueMode, scheduleSettings),
+                                         withHours=withHours)
+
+    # Running time of one cell in the active value mode, None when the cell has none
+    def cellSeconds(self, cell, valueMode, scheduleSettings):
+        if cell is None or cell["status"] != scenario_matrix.STATUS_OK:
+            return None
         if valueMode == VALUE_MODE_SCHEDULED:
             scheduled = schedule_rules.scheduleCell(cell, scheduleSettings)
-            seconds = scheduled["scheduledOriginDestS"] if scheduled else None
-        else:
-            seconds = cell.get("rawOriginDestS")
-        return batch_metrics.formatDuration(seconds, self.noDataText())
+            return scheduled["scheduledOriginDestS"] if scheduled else None
+        return cell.get("rawOriginDestS")
 
     # Rebuild the matrix table and the leg table of the selected cell
     def rebuildView(self, index=None):
@@ -240,8 +248,6 @@ class ScenarioMatrixWidget(QWidget):
         profileKeys = list(matrix["profileKeys"])
         self.matrixTable.setColumnCount(len(profileKeys))
         self.matrixTable.setRowCount(len(self.rowKeys))
-        self.matrixTable.setHorizontalHeaderLabels(
-            [profile_state.profileShortName(profileKey) for profileKey in profileKeys])
         self.matrixTable.setVerticalHeaderLabels([
             f"{self.vehicleCaption(vehicleIndex, vehicleNames.get(vehicleIndex, ''))} · "
             f"{self.patternCaption(patternKey)}" for vehicleIndex, patternKey in self.rowKeys])
@@ -249,11 +255,18 @@ class ScenarioMatrixWidget(QWidget):
         directionKey = self.directionCombo.currentData() or "forward"
         valueMode = self.valueModeCombo.currentData() or VALUE_MODE_RAW
         scheduleSettings = (self.dataStorage.get("settingsData", {}) or {}).get("scheduleSettings")
+        # Every column shares one form of the running time, so the cells can be compared at a glance
+        withHours = number_format.needsHours([
+            self.cellSeconds(cell, valueMode, scheduleSettings)
+            for key, cell in self.cellIndex.items() if key[3] == directionKey])
+        timeUnit = number_format.runningTimeUnit(self.lan, withHours)
+        self.matrixTable.setHorizontalHeaderLabels(
+            [f"{profile_state.profileShortName(profileKey)} [{timeUnit}]" for profileKey in profileKeys])
         for row, (vehicleIndex, patternKey) in enumerate(self.rowKeys):
             for column, profileKey in enumerate(profileKeys):
                 cell = self.cellIndex.get((vehicleIndex, patternKey, profileKey, directionKey))
                 self.matrixTable.setItem(
-                    row, column, QTableWidgetItem(self.cellText(cell, valueMode, scheduleSettings)))
+                    row, column, QTableWidgetItem(self.cellText(cell, valueMode, scheduleSettings, withHours)))
         self.matrixTable.blockSignals(False)
 
         # The selection survives a mode or direction switch, so its legs follow the new values
@@ -307,6 +320,10 @@ class ScenarioMatrixWidget(QWidget):
         self.relaxedLabel.setVisible(bool(scheduled and scheduled.get("isLegRoundingRelaxed")))
 
         sections = cell["sections"]
+        withHours = number_format.needsHours([
+            sum(section["rawRunS"] or 0.0 for section in sections),
+            sum(value or 0.0 for value in scheduledLegs)])
+        self.updateLegHeader(withHours)
         for legIndex, (section, scheduledRunS, scheduledDwellS) in enumerate(
                 zip(sections, scheduledLegs, scheduledDwells)):
             fromRecord = records.get(section["fromStopId"])
@@ -318,20 +335,20 @@ class ScenarioMatrixWidget(QWidget):
             legRow = self.legTable.rowCount()
             self.legTable.insertRow(legRow)
             self.legTable.setItem(legRow, 0, QTableWidgetItem(legLabel))
-            self.legTable.setItem(legRow, 1, self.numberItem(f"{section['lengthKm']:.3f}"))
+            self.legTable.setItem(legRow, 1, self.numberItem(number_format.number(section["lengthKm"], 3)))
             self.legTable.setItem(legRow, 2, self.numberItem(
-                batch_metrics.formatDuration(section["rawRunS"], self.noDataText())))
+                number_format.runningTime(section["rawRunS"], withHours=withHours)))
             self.legTable.setItem(legRow, 3, self.numberItem(
-                batch_metrics.formatDuration(scheduledRunS, self.noDataText())))
+                number_format.runningTime(scheduledRunS, withHours=withHours)))
             # The dwell at the destination is not part of the journey, so it shows no value
             self.legTable.setItem(legRow, 4, self.numberItem(
-                NO_VALUE_TEXT if isLastLeg else f"{section['dwellAtToS']:.0f}"))
+                NO_VALUE_TEXT if isLastLeg else number_format.number(section["dwellAtToS"])))
             self.legTable.setItem(legRow, 5, self.numberItem(
-                NO_VALUE_TEXT if scheduledDwellS is None else f"{scheduledDwellS:.0f}"))
+                NO_VALUE_TEXT if scheduledDwellS is None else number_format.number(scheduledDwellS)))
             # A matrix run before the speed was kept has no value to show
             maxSpeedKmh = section.get("maxSpeedKmh")
             self.legTable.setItem(legRow, 6, self.numberItem(
-                NO_VALUE_TEXT if maxSpeedKmh is None else f"{maxSpeedKmh:.0f}"))
+                NO_VALUE_TEXT if maxSpeedKmh is None else number_format.number(maxSpeedKmh)))
 
         if sections:
             totalRow = self.legTable.rowCount()
@@ -344,19 +361,19 @@ class ScenarioMatrixWidget(QWidget):
             rawTotalS = sum(section["rawRunS"] for section in sections if section["rawRunS"] is not None)
             scheduledTotalS = sum(value for value in scheduledLegs if value is not None) if scheduled else None
             self.legTable.setItem(totalRow, 1, self.numberItem(
-                f"{sum(section['lengthKm'] for section in sections):.3f}", True))
+                number_format.number(sum(section["lengthKm"] for section in sections), 3), True))
             self.legTable.setItem(totalRow, 2, self.numberItem(
-                batch_metrics.formatDuration(rawTotalS, self.noDataText()), True))
+                number_format.runningTime(rawTotalS, withHours=withHours), True))
             self.legTable.setItem(totalRow, 3, self.numberItem(
-                batch_metrics.formatDuration(scheduledTotalS, self.noDataText()), True))
+                number_format.runningTime(scheduledTotalS, withHours=withHours), True))
             self.legTable.setItem(totalRow, 4, self.numberItem(
-                f"{sum(section['dwellAtToS'] for section in sections[:-1]):.0f}", True))
+                number_format.number(sum(section["dwellAtToS"] for section in sections[:-1])), True))
             self.legTable.setItem(totalRow, 5, self.numberItem(
-                f"{sum(scheduled['scheduledDwellsS']):.0f}" if scheduled else self.noDataText(), True))
+                number_format.number(sum(scheduled["scheduledDwellsS"])) if scheduled else NO_VALUE_TEXT, True))
             # The whole journey's highest speed is the highest of its legs
             maxSpeeds = [section["maxSpeedKmh"] for section in sections if section.get("maxSpeedKmh") is not None]
             self.legTable.setItem(totalRow, 6, self.numberItem(
-                f"{max(maxSpeeds):.0f}" if maxSpeeds else NO_VALUE_TEXT, True))
+                number_format.number(max(maxSpeeds)) if maxSpeeds else NO_VALUE_TEXT, True))
 
     # Write every scenario of the stored matrix, with scheduled values, into one CSV file
     def exportCsv(self):
@@ -412,16 +429,21 @@ class ScenarioMatrixWidget(QWidget):
             "matrixLegRoundingRelaxed",
             "The origin to destination time is longer than the rounded time with margins, so that no leg or "
             "stretch of legs is shorter than its raw running time."))
+        self.updateLegHeader()
+        self.setData(self.dataStorage)
+
+    # Headings of the leg table, both time columns name the form their rows share
+    def updateLegHeader(self, withHours=False):
+        timeUnit = number_format.runningTimeUnit(self.lan, withHours)
         self.legTable.setHorizontalHeaderLabels([
             self.lan.get("statsSegmentColumn", "Segment"),
             self.lan.get("matrixColLength", "Length [km]"),
-            self.lan.get("matrixColRaw", "Raw [mm:ss]"),
-            self.lan.get("matrixColScheduled", "Scheduled [mm:ss]"),
+            f'{self.lan.get("matrixColRaw", "Without margins")} [{timeUnit}]',
+            f'{self.lan.get("matrixColScheduled", "By the timetable")} [{timeUnit}]',
             self.lan.get("matrixColDwell", "Dwell [s]"),
             self.lan.get("matrixColScheduledDwell", "Scheduled dwell [s]"),
             self.lan.get("matrixColMaxSpeed", "Max speed [km/h]"),
         ])
-        self.setData(self.dataStorage)
 
 
 # Dialog choosing the tiers, vehicles and stopping patterns a matrix run covers

@@ -3,6 +3,7 @@ import numpy as np
 from PySide6.QtCore import Qt
 
 import plot_widgets
+import number_format
 from plot_widgets import CoypuPlotWidget
 import geometry_engine
 import profile_state
@@ -126,7 +127,7 @@ class PerformanceGraphsWidget(CoypuPlotWidget):
 
     # Speed axis caption in whichever unit system is active
     def speedAxisLabel(self):
-        base = self.lan.get("speedLimBase", "Speed limit")
+        base = self.lan.get("speedBase", "Speed")
         return f"{base} [{self.speedUnitLabel()}]"
 
     # Re-label the axes and redraw the speed curves after the unit toggle flipped
@@ -361,24 +362,25 @@ class PerformanceGraphsWidget(CoypuPlotWidget):
             return
 
         readoutParts = [self.formatChainage(value)]
+        limitUnit = self.speedUnitLabel()
 
         activeSeriesKey = profile_state.storageKeysFor(self.activeProfileKey)[1]
         limitValue = self.seriesValueAt("speed", activeSeriesKey, value)
         if not np.isnan(limitValue):
-            readoutParts.append(f"{self.lan.get('readoutProfileShort', 'Vlim')} {limitValue:.0f}")
+            readoutParts.append(f"{self.lan.get('readoutProfileShort', 'V')} = {number_format.number(limitValue)} {limitUnit}")
 
         simulatedValue = self.seriesValueAt("speed", "simulated0", value)
         if not np.isnan(simulatedValue):
-            readoutParts.append(f"{self.lan.get('readoutSpeedShort', 'V')} {simulatedValue:.0f}")
+            readoutParts.append(f"{self.lan.get('readoutSpeedShort', 'v')} = {number_format.number(simulatedValue)} {limitUnit}")
 
         if self.slewStationKm.size >= 2:
             slewMm = float(np.interp(value, self.slewStationKm, self.slewOffsetMm,
                                      left=np.nan, right=np.nan))
             if not np.isnan(slewMm):
                 readoutParts.append(
-                    f"{self.lan.get('slewShort', 'dy')} {slewMm:+.1f} mm")
+                    f"{self.lan.get('slewShort', 'dy')} {number_format.number(slewMm, 1, True)} mm")
 
-        self.readoutLabel.setText(" | ".join(readoutParts))
+        self.readoutLabel.setText(" · ".join(readoutParts))
 
     # Guard used before touching any optional array
     def hasData(self, values):

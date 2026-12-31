@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QFileDialog, QMenu, QToolBar
 
 import design_look
 import icons
+import number_format
 
 # Vehicles that can be drawn together, one form per MAX_VEHICLES slot
 VEHICLE_FORM_COUNT = 5
@@ -149,7 +150,18 @@ def symbolFromMarker(marker):
     return markerMap.get(marker)
 
 
-class FractionAxisItem(pg.AxisItem):
+class LocalAxisItem(pg.AxisItem):
+    # Values stay in the unit the axis names, never scaled by a power of ten in the caption
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.enableAutoSIPrefix(False)
+
+    # Tick values with the decimal mark, thousands and minus sign of the active language
+    def tickStrings(self, values, scale, spacing):
+        return [number_format.localise(text) for text in super().tickStrings(values, scale, spacing)]
+
+
+class FractionAxisItem(LocalAxisItem):
     # Render curvature tick values as a one over radius fraction
     def tickStrings(self, values, scale, spacing):
         labels = []
@@ -157,8 +169,8 @@ class FractionAxisItem(pg.AxisItem):
             if abs(value) < 1e-9:
                 labels.append("0")
                 continue
-            sign = "-" if value < 0 else ""
-            labels.append(f"{sign}1/{abs(int(round(1.0 / value)))}")
+            sign = number_format.MINUS_SIGN if value < 0 else ""
+            labels.append(f"{sign}1/{number_format.number(abs(int(round(1.0 / value))))}")
         return labels
 
 
@@ -212,11 +224,11 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
     # Register a plot row and wire its legend, crosshair and context menu
     def addPlotRow(self, plotKey, row, leftLabel="", bottomLabel="", rightAxis=None,
                    withLegend=True, withCrosshair=True, legendCorner="topLeft"):
-        axisItems = {}
+        axisItems = {side: LocalAxisItem(side) for side in ("left", "bottom")}
         if rightAxis == "fraction":
             axisItems["right"] = FractionAxisItem("right")
 
-        plotItem = self.addPlot(row=row, col=0, axisItems=axisItems or None)
+        plotItem = self.addPlot(row=row, col=0, axisItems=axisItems)
         plotItem.showGrid(x=True, y=True, alpha=0.3)
         plotItem.setLabel("left", leftLabel)
         plotItem.setLabel("bottom", bottomLabel)
@@ -680,8 +692,8 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
     # Chainage formatted in the active distance unit, used by every readout
     def formatChainage(self, stationKm):
         if self.useKmh:
-            return f"{stationKm:.3f} {self.distanceUnitLabel()}"
-        return f"{stationKm * 1000.0:.1f} {self.distanceUnitLabel()}"
+            return number_format.chainage(stationKm)
+        return f"{number_format.number(stationKm * 1000.0, 1)} {self.distanceUnitLabel()}"
 
     # Value of one registered curve at a chainage, NaN outside the range it actually covers
     def seriesValueAt(self, plotKey, seriesKey, stationKm):

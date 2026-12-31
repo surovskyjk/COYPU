@@ -3,7 +3,14 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTable
                                QTableWidgetItem, QHeaderView, QPushButton, QFileDialog,
                                QMessageBox, QPlainTextEdit)
 
+import re
+
+import number_format
 import report_formats
+from translation_manager import fileWording
+
+# A signed or decimal number inside a report line
+DECIMAL_NUMBER = re.compile(r"(?<![\w.])[-+]?\d+\.\d+(?![\w.])|(?<![\w.])[-+]\d+(?![\w.])")
 
 # Translation keys of the slew table columns, in display order
 SLEW_COLUMN_KEYS = (
@@ -90,6 +97,14 @@ def formatDuration(seconds):
     sign = "-" if seconds < 0 else "+"
     total = abs(seconds)
     return f"{sign}{int(total // 60)}:{total % 60:04.1f}"
+
+
+# Line or cell of the report as the window shows it, written files keep the decimal point
+def localiseNumbers(text):
+    if text == NO_VALUE_TEXT:
+        return number_format.NO_VALUE_TEXT
+    text = DECIMAL_NUMBER.sub(lambda match: number_format.localise(match.group(0)), text)
+    return re.sub(r"@ (\S+) km", r"(km \1)", text).replace("->", "→")
 
 
 def columnHeaders(lan):
@@ -263,13 +278,14 @@ class SlewReportWindow(QDialog):
     # Refill both the summary block and the group table from the current data storage
     def updateData(self, dataStorage):
         self.dataStorage = dataStorage
-        self.summaryView.setPlainText("\n".join(buildSlewSummaryLines(dataStorage, self.lan)))
+        self.summaryView.setPlainText("\n".join(
+            localiseNumbers(line) for line in buildSlewSummaryLines(dataStorage, self.lan)))
 
         _, dataRows = buildSlewReportRows(dataStorage, self.lan)
         self.groupTable.setRowCount(len(dataRows))
         for rowIndex, row in enumerate(dataRows):
             for columnIndex, cell in enumerate(row):
-                self.groupTable.setItem(rowIndex, columnIndex, QTableWidgetItem(cell))
+                self.groupTable.setItem(rowIndex, columnIndex, QTableWidgetItem(localiseNumbers(cell)))
 
     # Re-apply every caption after a language change, headers included
     def updateTexts(self, lan):
@@ -288,7 +304,7 @@ class SlewReportWindow(QDialog):
         if not filePath:
             return
         try:
-            headerRow, dataRows = buildSlewReportRows(self.dataStorage, self.lan)
+            headerRow, dataRows = buildSlewReportRows(self.dataStorage, fileWording(self.lan))
             report_formats.rowsToCsv(filePath, headerRow, dataRows)
         except Exception as exc:
             QMessageBox.critical(self, self.lan.get("error", "Error"), f"{exc}")
@@ -299,8 +315,8 @@ class SlewReportWindow(QDialog):
         if not filePath:
             return
         try:
-            reportLines = buildSlewReportLines(self.dataStorage, self.lan)
-            titleText = self.lan.get("slewReportTitle", "Lateral Alignment Slew Summary")
+            reportLines = buildSlewReportLines(self.dataStorage, fileWording(self.lan))
+            titleText = fileWording(self.lan).get("slewReportTitle", "Lateral Alignment Slew Summary")
             report_formats.writeReportFile(reportLines, filePath, titleText)
         except Exception as exc:
             QMessageBox.critical(self, self.lan.get("error", "Error"), f"{exc}")

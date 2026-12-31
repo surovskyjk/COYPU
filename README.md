@@ -1,4 +1,4 @@
-# COYPU
+# COYPU Speed
 
 **https://github.com/surovskyjk/COYPU**
 

@@ -1,6 +1,7 @@
 # Vertical alignment plot with gradient annotations and a synchronised crosshair
 import numpy as np
 import pyqtgraph as pg
+import number_format
 
 from plot_widgets import CoypuPlotWidget
 
@@ -60,7 +61,7 @@ class ProfilePlotWidget(CoypuPlotWidget):
         foreground = self.tokens["ink"]
 
         for index in range(min(len(midStations), len(slopes))):
-            label = pg.TextItem(f"{slopes[index]:.2f} ‰", anchor=(0.5, 1.0),
+            label = pg.TextItem(f"{number_format.number(slopes[index], 2)} ‰", anchor=(0.5, 1.0),
                                 color=foreground)
             label.setPos(float(midStations[index]), float(midElevations[index]) + LABEL_OFFSET)
             self.plotProfile.addItem(label, ignoreBounds=True)

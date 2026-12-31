@@ -14,12 +14,12 @@ versionInfo = VSVersionInfo(
                       fileType=0x1, subtype=0x0, date=(0, 0)),
     kids=[
         StringFileInfo([StringTable('040904B0', [
-            StringStruct('FileDescription', 'COYPU - railway track geometry analysis and train simulation'),
+            StringStruct('FileDescription', 'COYPU Speed - railway track geometry analysis and train simulation'),
             StringStruct('FileVersion', __version__),
             StringStruct('InternalName', 'COYPU'),
             StringStruct('LegalCopyright', 'Copyright (c) 2026 Jakub Surovsky. MIT License.'),
             StringStruct('OriginalFilename', 'COYPU.exe'),
-            StringStruct('ProductName', 'COYPU'),
+            StringStruct('ProductName', 'COYPU Speed'),
             StringStruct('ProductVersion', __version__)])]),
         VarFileInfo([VarStruct('Translation', [1033, 1200])]),
     ],
