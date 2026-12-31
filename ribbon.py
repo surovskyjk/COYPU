@@ -73,8 +73,16 @@ class RibbonGroup(QWidget):
         self.buttons.append((button, action, shortKey))
         self.applyButtonText(button, action, shortKey, None)
         # Any change of the action, such as a new icon, would put its full name back on the button
-        action.changed.connect(lambda: self.applyButtonText(button, action, shortKey, self.lan))
+        action.changed.connect(lambda: self.restoreButtonText(button, action, shortKey))
         return button
+
+    # Put the short caption back after a change of the action
+    def restoreButtonText(self, button, action, shortKey):
+        try:
+            self.applyButtonText(button, action, shortKey, self.lan)
+        except RuntimeError:
+            # Actions still report changes while the window is being closed
+            return
 
     # Add an arbitrary widget such as a combo box to the group
     def addWidget(self, widget):
