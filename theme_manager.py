@@ -1,6 +1,8 @@
 # Theme manager - OS theme detection, manual override and instant application
 import sys
 
+from pathlib import Path
+
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication, QStyleFactory
@@ -170,6 +172,7 @@ class ThemeManager(QObject):
     # Style sheet of the manual, followed by the few widgets only this application has
     def buildStyleSheet(self):
         tokens = self.currentTokens
+        pictures = (Path(coypu_tokens.__file__).resolve().parent / "qt").as_posix()
         return coypu_tokens.style_sheet(tokens) + f"""
 QDockWidget {{
     font-weight: 600;
@@ -180,21 +183,131 @@ QDockWidget::title {{
 QTabBar::tab {{
     padding: 6px 12px 4px;
 }}
-QToolButton[ribbonCommand="true"], QLabel[role="note"] {{
-    font-size: {tokens['size']['note']}px;
+QMenu::icon:checked {{
+    background: {tokens['soft']};
+    border: 1px solid {tokens['accent']};
+    border-radius: {tokens['radius']['control']}px;
+}}
+QMainWindow::separator {{
+    background: {tokens['lineStrong']};
+    width: 1px;
+    height: 1px;
+}}
+QMainWindow::separator:hover {{
+    background: {tokens['accent']};
+}}
+#ribbonBar {{
+    background: {tokens['surface']};
+}}
+#ribbonBar QTabBar::tab {{
+    padding: 11px 11px 9px;
+}}
+#ribbonRow {{
+    background: {tokens['sunken']};
+    border-top: 1px solid {tokens['line']};
+    border-bottom: 1px solid {tokens['lineStrong']};
+}}
+QFrame[ribbonSeparator="true"], QFrame[divider="true"] {{
+    background: {tokens['line']};
+    border: none;
+}}
+QLabel[appName="true"] {{
+    font-size: 15px;
 }}
 QToolButton[ribbonCommand="true"] {{
+    font-size: {tokens['size']['label']}px;
     padding: 4px 6px;
+}}
+QToolButton[ribbonCommand="true"][primary="true"]::menu-indicator {{
+    image: url("{pictures}/down-dark.svg");
 }}
 QToolButton[ribbonCommand="true"]:focus {{
     padding: 3px 5px;
 }}
-QToolButton[series="true"] {{
-    margin: 1px;
+QToolButton[ribbonCommand="true"][popupMode="2"] {{
+    padding-right: 22px;
 }}
-QToolButton[destructiveAction="true"]:enabled {{
-    background: {tokens['errorSoft']};
-    border: 1px solid {tokens['error']};
+QToolButton[ribbonCommand="true"][popupMode="2"]:focus {{
+    padding-right: 21px;
+}}
+QToolButton[ribbonCommand="true"]::menu-indicator {{
+    image: url("{pictures}/down-{'dark' if tokens['side'] == 'dark' else 'light'}.svg");
+    subcontrol-origin: padding;
+    subcontrol-position: bottom right;
+    width: 14px;
+    height: 14px;
+    right: 8px;
+    bottom: 10px;
+}}
+QToolButton[more="true"] {{
+    padding: 2px 5px;
+}}
+QToolButton[more="true"]:focus {{
+    padding: 1px 4px;
+}}
+QToolButton[more="true"]::menu-indicator {{
+    image: none;
+}}
+QToolButton[square="true"] {{
+    background: {tokens['surface']};
+    border: 1px solid {tokens['lineStrong']};
+    padding: 2px 3px;
+}}
+QToolButton[square="true"]:hover {{
+    background: {tokens['hover']};
+}}
+QToolButton[square="true"]:disabled {{
+    border-color: {tokens['line']};
+}}
+QToolButton[square="true"]:focus {{
+    border: 2px solid {tokens['accent']};
+    padding: 1px 2px;
+}}
+QPushButton[compact="true"] {{
+    padding: 3px 9px;
+}}
+QPushButton[compact="true"]:focus {{
+    padding: 2px 8px;
+}}
+QPushButton[segment][compact="true"] {{
+    padding: 3px 7px;
+}}
+QPushButton[segment][compact="true"]:focus {{
+    padding: 2px 6px;
+}}
+QLabel[columnTitle="true"], QLabel[messageTitle="true"], QLabel[sheetTitle="true"] {{
+    font-weight: 600;
+}}
+QLabel[sheetTitle="true"] {{
+    font-size: {tokens['size']['label']}px;
+}}
+QWidget[panelBody="true"], QWidget[columnTitleBar="true"] {{
+    background: {tokens['surface']};
+}}
+QWidget[sheetRow="true"] {{
+    border: none;
+    border-bottom: 1px solid {tokens['lineStrong']};
+}}
+QLabel[soft="true"], QLabel[property="symbol"], QLabel[property="unit"] {{
+    color: {tokens['inkSoft']};
+}}
+QLabel[property="name"], QLabel[property="symbol"], QLabel[property="unit"] {{
+    padding: 4px 0px;
+}}
+QLabel[property="unit"] {{
+    font-size: {tokens['size']['note']}px;
+}}
+QLabel[property="number"] {{
+    font-size: {tokens['size']['value']}px;
+    font-weight: 600;
+}}
+QFrame[message="warning"] QLabel {{
+    background: transparent;
+}}
+QFrame[strip="true"] {{
+    background: {tokens['sunken']};
+    border: none;
+    border-top: 1px solid {tokens['lineStrong']};
 }}
 QToolButton[header="true"] {{
     border: none;
@@ -207,18 +320,6 @@ QToolButton[header="true"]:checked {{
 QToolButton[header="true"]:focus {{
     border: 2px solid {tokens['accent']};
     padding: 0px;
-}}
-QPushButton[step="waiting"], QPushButton[step="done"] {{
-    text-align: left;
-    padding: 6px 10px;
-}}
-QPushButton[step="waiting"]:focus, QPushButton[step="done"]:focus {{
-    padding: 5px 9px;
-}}
-QPushButton[step="done"] {{
-    background: {tokens['soft']};
-    border-color: {tokens['accent']};
-    font-weight: 600;
 }}
 XmlCodeEditor, QPlainTextEdit[code="true"] {{
     font-family: Consolas, "DejaVu Sans Mono", monospace;
@@ -251,14 +352,28 @@ QTableView QLineEdit, QTableView QLineEdit:focus {{
 QHeaderView::section {{
     padding: 6px 4px;
 }}
-QDockWidget QComboBox, QStatusBar QLineEdit {{
+QDockWidget QComboBox, #ribbonBar QComboBox {{
     padding: 2px 8px;
 }}
-QDockWidget QComboBox:focus, QStatusBar QLineEdit:focus {{
+QDockWidget QComboBox:focus, #ribbonBar QComboBox:focus {{
     padding: 1px 7px;
+}}
+QStatusBar {{
+    background: {tokens['sunken']};
+    border-top: 1px solid {tokens['lineStrong']};
+}}
+QStatusBar::item {{
+    border: none;
 }}
 QStatusBar QLabel {{
     padding: 0px 10px;
+}}
+QLabel[engineState="true"] {{
+    color: {tokens['ink']};
+    font-weight: 600;
+}}
+QStatusBar QLabel[warningCount="true"] {{
+    color: {tokens['warning']};
 }}
 QLabel[errorState="true"] {{
     color: {tokens['error']};

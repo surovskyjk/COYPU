@@ -759,6 +759,8 @@ class MapWidget(QWidget):
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.mapBrowser = QWebEngineView()
+        # Tab passes over the page, its controls have buttons of their own in the panel of the layers
+        self.mapBrowser.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.layout.addWidget(self.mapBrowser)
         self.currentBaseMap = "positron"
         self.drawMode = "single"
@@ -1033,6 +1035,10 @@ class MapWidget(QWidget):
         # With tiles=None folium drops its own zoom arguments, so Leaflet is configured directly
         builtMap.options["maxZoom"] = MAP_MAX_ZOOM
         builtMap.options["minZoom"] = MAP_MIN_ZOOM
+        # Before the tiles arrive, and without a network, the line stands on the colour of the sheet
+        builtMap.get_root().header.add_child(folium.Element(
+            f"<style>.folium-map.leaflet-container {{ background: {self.mapColours['surface']}; }}"
+            ".leaflet-control-attribution { font-size: 11px; }</style>"))
         return builtMap
 
     # Frame the alignment, driven from the floating toolbar without rebuilding the page
@@ -1154,6 +1160,9 @@ class MapWidget(QWidget):
     # Keep the floating controls pinned to the top left corner of the view
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        # On the sheet the controls open from the heading of the map and place themselves
+        if self.controlsPanel.isWindow():
+            return
         self.controlsPanel.adjustSize()
         self.controlsPanel.move(CONTROL_PANEL_MARGIN, CONTROL_PANEL_TOP)
         self.controlsPanel.raise_()
@@ -1664,6 +1673,9 @@ class MapWidget(QWidget):
 
     # The JavaScript hook only exists once the page has finished loading
     def onMapLoadFinished(self, isOk):
+        pageWidget = self.mapBrowser.focusProxy()
+        if pageWidget is not None:
+            pageWidget.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.isMapReady = bool(isOk)
 
         if not self.isMapReady:

@@ -300,7 +300,7 @@ class ProjectFileManager:
         mapCenterLat, mapCenterLon, mapZoom = mainWindow.mapWidget.getViewState()
         return {
             "layoutGeometry": self.encodeBytes(mainWindow.saveGeometry()),
-            "layoutState": self.encodeBytes(mainWindow.saveState()),
+            "layoutState": self.encodeBytes(mainWindow.saveState(mainWindow.LAYOUT_VERSION)),
             "themeMode": mainWindow.themeManager.currentMode,
             "languageCode": mainWindow.currentLanguage,
             "unitsKmh": bool(mainWindow.toggleUnitsAction.isChecked()),
@@ -466,7 +466,8 @@ class ProjectFileManager:
 
         layoutState = viewportState.get("layoutState")
         if layoutState:
-            mainWindow.restoreState(self.decodeBytes(layoutState))
+            # An arrangement saved by the older window has another number and is left alone
+            mainWindow.restoreState(self.decodeBytes(layoutState), mainWindow.LAYOUT_VERSION)
 
         themeMode = viewportState.get("themeMode", theme_manager.MODE_AUTO)
         if themeMode not in (theme_manager.MODE_AUTO, theme_manager.MODE_LIGHT,

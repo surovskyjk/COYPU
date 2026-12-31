@@ -1,5 +1,6 @@
 # The one place through which colours, sizes, the font, icons and the logo of the COYPU UI manual
 # reach the application. The values themselves live in coypu_ui and are never retyped here
+from PySide6.QtCore import QSize
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
 
 from coypu_ui import coypu_tokens
@@ -72,6 +73,13 @@ def sizePx(name):
 def iconMarkup(name, colour):
     iconPath = getBundleRoot() / "coypu_ui" / "icons" / f"{name}.svg"
     return iconPath.read_text(encoding="utf-8").replace("currentColor", colour)
+
+
+# The logo beside the name of the application, in the drawing made for the ground of the active look
+def logoPixmap(size, pixelRatio=1.0):
+    folder = "icon-window-on-dark" if activeLook.tokens["side"] == "dark" else "icon-window"
+    logoPath = getBundleRoot() / "coypu_ui" / "logo" / folder / "speed.svg"
+    return QIcon(str(logoPath)).pixmap(QSize(size, size), pixelRatio)
 
 
 # Icon of the application in every size the system asks for

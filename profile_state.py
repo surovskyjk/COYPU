@@ -196,7 +196,7 @@ class ProfileSelectorBar(QWidget):
         rootLayout.addWidget(self.captionLabel)
         rootLayout.addWidget(self.profileCombo, 0 if self.isCompact else 1)
         if self.isCompact:
-            self.profileCombo.setMinimumWidth(150)
+            self.profileCombo.setMinimumWidth(92)
             self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         else:
             rootLayout.addStretch(1)
@@ -205,6 +205,9 @@ class ProfileSelectorBar(QWidget):
 
     # Caption of one tier, falling back to the bare key when a locale is missing the entry
     def profileCaption(self, profileKey):
+        # The ribbon has room for the name only, the unit and the rest stand in the statistics
+        if self.isCompact:
+            return profileShortName(profileKey)
         labelKey = PROFILE_LABEL_KEYS.get(profileKey, profileKey)
         return self.lan.get(labelKey, profileKey)
 

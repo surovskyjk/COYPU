@@ -47,8 +47,13 @@ The result is `dist/COYPU.exe`. The version shown in its file properties, writte
 - Enforce norm limits: cant ramp gradient (n), rate of change of cant deficiency (nI), abrupt change of cant deficiency (deltaI)
 - Simulate train kinematics using a forward-backward pass algorithm with traction, resistance, and braking
 - Interactive map viewer showing the alignment coloured by selected speed profile (TTP, V100, V130, V150, VK) with a colour-scale legend, a basemap selector, an OpenRailwayMap overlay with adjustable transparency, and markers for every scheduled stop
-- Ribbon command bar (Project, Geometry, Simulation, View, Data series, Settings) with generated vector icons, compact labels and full-text tooltips
-- Dockable, floatable and tabbed panels: workflow guide, XML source viewers with code folding, parsed data tables, plots and help
+- One sheet with one chainage for the map, curvature, cant, vertical alignment, speed, forces and slews, each row can be switched off
+- Steps of the work with their results on the left, the element at the cursor and the summary of the run on the right
+- Verification of the cant deficiency of a curve: formula, numbers and the stored value
+- Places to check: a permitted speed that drops by 20 km/h or more for 50 m or less is marked on the sheet
+- Command field (Ctrl+K) for a command, a station or a chainage such as `km 6.45`
+- Ribbon command bar (Project, Geometry, Simulation, Batch, View) with icons, one filled main command per tab and full-text tooltips
+- Dockable, floatable and tabbed panels: XML source viewers with code folding, parsed data tables, plots over time, scenario matrix and help
 - All plots rendered with pyqtgraph, each with its own context menu offering the native export (SVG / PNG / CSV) plus detach to a large window, interaction modes, grid and station marker toggles, and series highlighting
 - Chainage crosshair synchronised between the geometry plot, the speed profile, the longitudinal profile and the map
 - Light and dark themes following the operating system, with a manual override
@@ -529,7 +534,7 @@ cell has one of these statuses: `ok`, `notCertified` (the vehicle's certified ca
 `zeroSpeedSection` (the cant design permits no speed somewhere), `noTrackData`, `tooFewStops` or `trainTooLong`
 (the train is longer than the simulated line).
 
-The **Scenario matrix** dock (tabbed with Track Statistics) shows vehicle and pattern down and the tiers across,
+The **Scenario matrix** dock (View > Panels) shows vehicle and pattern down and the tiers across,
 with a Raw / Scheduled switch, a direction selector labelled with the vehicle's direction labels, a leg table for
 the selected cell (raw and scheduled running time, raw and scheduled dwell, highest speed, with a total row) and a
 CSV export. Before a first run the dock shows a message with a button
@@ -543,7 +548,7 @@ the last selection. The numbers are kept and never silently dropped.
 
 ## Scheduled Travel Time
 
-**Timetable margins...** (Simulation and Settings ribbons) sets, for each pattern, a recovery margin of a
+**Timetable margins...** (Simulation ribbon) sets, for each pattern, a recovery margin of a
 percentage, minutes per 100 km and a fixed number of minutes, plus a rounding step (0.5 min by default) and mode
 (nearest, up, down). For one origin to destination journey with legs of raw running time r_i, R = sum of r_i,
 intermediate dwell time D and length L:
@@ -661,10 +666,11 @@ Rounding: latitude and longitude 7 decimals, easting and northing 3, kilometres 
 - `map_viewer.py` - interactive Folium map widget with floating map controls
 - `basemap_key.py` - CARTO basemap key storage in the operating system credential vault
 - `plot_widgets.py` - shared pyqtgraph base widget, context menus and navigation toolbar
-- `graphs_dock.py` - linked track geometry and speed profile plots
-- `profile_dock.py` - longitudinal profile plot with gradient annotations
+- `track_sheet.py` - sheet with the map and every plot over one chainage
+- `track_elements.py` - look-ups of one element, its verification and the places to check
+- `side_panels.py` - element panel, summary of the run and the strip with the calculation
 - `kinematics_dock.py` - four linked kinematics plots
-- `workflow_dock.py` - seven step workflow guide
+- `workflow_dock.py` - left column with the steps of the work and the rows of the sheet
 - `help_dock.py` - in-application documentation panel rendering this file
 - `xml_editor.py` - XML source viewer with folding and syntax highlighting
 - `ribbon.py` - ribbon command bar widgets

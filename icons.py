@@ -41,6 +41,26 @@ SHARED_ICONS = {
     "library": "library",
     "edit": "edit",
     "optimize": "alignment",
+    "remove": "remove",
+    "time": "time",
+    "delete": "delete",
+    "project": "project",
+    "link": "link",
+    "stop": "stop",
+    "alignment": "alignment",
+    "add": "add",
+    "left": "left",
+    "right": "right",
+    "more": "more",
+    "copy": "copy",
+    "guide": "guide",
+    "check": "check",
+    "undo": "undo",
+    "scenario": "scenario",
+    "show": "show",
+    "home": "home",
+    "folder": "project",
+    "file": "file",
 }
 
 # Icons the manual does not have, drawn on its grid of 24 px. The placeholders are filled in by the factory
@@ -232,6 +252,15 @@ class CoypuProxyStyle(QProxyStyle):
 # Build a small QIcon for a plain glyph name, kept for call site readability
 def makeIcon(name):
     return iconFactory.icon(name)
+
+
+# Icon for a filled button, in the colour of the text on the fill
+def makeIconOnFill(name):
+    tokens = design_look.currentTokens()
+    cacheKey = ("onFill", name)
+    if cacheKey not in iconFactory.cache:
+        iconFactory.cache[cacheKey] = iconFactory.renderIcon(name, tokens["onFill"], tokens["inkOff"])
+    return iconFactory.cache[cacheKey]
 
 
 # Build the line sample of a data series, kept for call site readability
