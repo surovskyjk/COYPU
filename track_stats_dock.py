@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QHeaderView,
 import numpy as np
 
 from profile_state import DEFAULT_PROFILE_KEY, ProfileSelectorBar
-from ui_kit import CollapsibleSection, DARK_CARD_TOKENS, LIGHT_CARD_TOKENS, MetricCard
+from ui_kit import CollapsibleSection, MetricCard
 from vehicle_catalog import MAX_VEHICLES
 import batch_metrics
 import schedule_rules
@@ -73,16 +73,19 @@ class TrackStatisticsWidget(QWidget):
 
         # Detail tables live in collapsible sections, built eagerly so refreshes always find them
         self.designSegmentTable = self.buildSegmentTable(3)
+        self.designSegmentTable.setAlternatingRowColors(True)
         self.designSection = CollapsibleSection()
         self.designSection.setContentWidget(self.designSegmentTable)
         outerLayout.addWidget(self.designSection)
 
         self.actualSegmentTable = self.buildSegmentTable(3)
+        self.actualSegmentTable.setAlternatingRowColors(True)
         self.actualSection = CollapsibleSection()
         self.actualSection.setContentWidget(self.actualSegmentTable)
         outerLayout.addWidget(self.actualSection)
 
         self.interstationTable = self.buildSegmentTable(2)
+        self.interstationTable.setAlternatingRowColors(True)
         self.interstationSection = CollapsibleSection(startExpanded=True)
         self.interstationSection.setContentWidget(self.interstationTable)
         outerLayout.addWidget(self.interstationSection)
@@ -424,22 +427,3 @@ class TrackStatisticsWidget(QWidget):
 
         self.rebuildVehicleCombo()
         self.updateStatisticsView()
-
-    # Restyle the KPI cards and the tables with the active theme's tokens
-    def applyTheme(self, isDark, tokens=None):
-        tokens = tokens or (DARK_CARD_TOKENS if isDark else LIGHT_CARD_TOKENS)
-        backgroundColor = tokens.get("base", "#1e1e1e" if isDark else "#ffffff")
-        textColor = tokens.get("text", "#1c1c1c")
-        borderColor = tokens.get("border", "#c4c4c4")
-
-        for card in (self.lengthCard, self.designMaxCard, self.actualMaxCard,
-                    self.totalTimeCard, self.originDestCard, self.scheduledCard):
-            card.applyTheme(isDark, tokens)
-
-        # Setting only the background would leave the cell text on whatever the style last used
-        for table in (self.designSegmentTable, self.actualSegmentTable, self.interstationTable):
-            table.setAlternatingRowColors(True)
-            table.setStyleSheet(
-                f"QTableWidget {{ background: {backgroundColor}; color: {textColor};"
-                f" gridline-color: {borderColor}; }}"
-                f"QTableWidget::item {{ color: {textColor}; }}")

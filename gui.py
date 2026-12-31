@@ -29,7 +29,7 @@ import theme_manager
 import icons
 from theme_manager import ThemeManager
 from lazy_dock import LazyDockWidget
-from ribbon import RibbonBar, SERIES_TOGGLE_PROPERTY, DESTRUCTIVE_BUTTON_PROPERTY, COMPACT_ICON_SIZE
+from ribbon import RibbonBar, SERIES_TOGGLE_PROPERTY, DESTRUCTIVE_BUTTON_PROPERTY, RIBBON_BUTTON_PROPERTY, COMPACT_ICON_SIZE
 from workflow_dock import WorkflowStepperWidget
 from graphs_dock import PerformanceGraphsWidget, BASELINE_STATION_KEYS
 from profile_dock import ProfilePlotWidget
@@ -57,7 +57,9 @@ import batch_results
 import batch_metrics
 import batch_runner
 import landxml_merger
+import design_look
 import landxml_seam
+import plot_widgets
 from batch_dialog import BatchProcessingDialog
 from batch_progress import BatchProgressDialog
 from variant_dashboard import VariantDashboardWidget
@@ -133,14 +135,18 @@ ACTION_ICONS = {
     "reportVehicleButton": "report",
     "exportVehicleButton": "export",
     "exportPresetsAction": "export",
-    "importPresetsAction": "open",
-    "newProjectAction": "openText",
+    "importPresetsAction": "import",
+    "newProjectAction": "newProject",
     "openProjectAction": "open",
-    "saveProjectAction": "export",
-    "saveProjectAsAction": "export",
+    "saveProjectAction": "save",
+    "saveProjectAsAction": "save",
     "projectPropertiesAction": "report",
-    "exportLandXmlAction": "openLandxml",
+    "exportLandXmlAction": "export",
     "recentProjectsButton": "open",
+    "lookButton": "style",
+    "openVehicleCatalogAction": "library",
+    "openPurgeDialogAction": "clean",
+    "loadBatchVariantAction": "import",
 }
 
 # Compact ribbon captions for the data series toggles, full text stays in the tooltip
@@ -187,30 +193,41 @@ OPTIMIZATION_STATE_KEYS = ("optimizationSummary", "slewProfileStationKm", "slewP
 # Design speed profiles the geometry engine derives, cleared whenever the active geometry moves
 OPTIMIZED_PROFILE_SUFFIXES = ("100", "130", "150", "K")
 
-# Short text badges rendered as icons for the data series toggle actions
-SERIES_BADGES = {
-    "toggleCantAction": "D",
-    "toggleCantPossibleAction": "Dp",
-    "toggleCDef100Action": "I100",
-    "toggleCDef130Action": "I130",
-    "toggleCDef150Action": "I150",
-    "toggleCDefKAction": "IK",
-    "toggleCantDef100Action": "D+I100",
-    "toggleCantDef130Action": "D+I130",
-    "toggleCantDef150Action": "D+I150",
-    "toggleCantDefKAction": "D+IK",
-    "toggleCurvatureAction": "1/R",
-    "toggleCurvatureBaselineAction": "1/Rb",
-    "toggleSpeedAction": "v_lim",
-    "toggleSpeed100Action": "V100",
-    "toggleSpeed130Action": "V130",
-    "toggleSpeed150Action": "V150",
-    "toggleSpeedKAction": "VK",
-    "toggleProfileAction": "H",
-    "toggleKinematicsSpeedLimitTrackAction": "v-s",
-    "toggleKinematicsSpeedLimitTimeAction": "v-t",
-    "toggleKinematicsDistanceTimeAction": "s-t",
-    "toggleKinematicsForcesAction": "F",
+# Translation key of every choice of the look, in the order the menu offers them
+LOOK_VARIANT_KEYS = {
+    theme_manager.VARIANT_NONE: "lookVariantLight",
+    design_look.THEME_PAPER: "lookVariantPaper",
+    design_look.THEME_CONTRAST: "lookVariantContrast",
+}
+LOOK_ACCENT_KEYS = {"blue": "lookAccentBlue", "teal": "lookAccentTeal",
+                    "violet": "lookAccentViolet", "graphite": "lookAccentGraphite"}
+LOOK_SERIES_KEYS = {"calm": "lookSeriesCalm", "colourful": "lookSeriesColourful",
+                    "mono": "lookSeriesMono"}
+
+# Series whose line sample stands on each toggle, the kinematics ones show the first vehicle
+SERIES_SAMPLES = {
+    "toggleCantAction": "cant",
+    "toggleCantPossibleAction": "cantPossible",
+    "toggleCDef100Action": "cDef100",
+    "toggleCDef130Action": "cDef130",
+    "toggleCDef150Action": "cDef150",
+    "toggleCDefKAction": "cDefK",
+    "toggleCantDef100Action": "cantDef100",
+    "toggleCantDef130Action": "cantDef130",
+    "toggleCantDef150Action": "cantDef150",
+    "toggleCantDefKAction": "cantDefK",
+    "toggleCurvatureAction": "curvature",
+    "toggleCurvatureBaselineAction": "curvatureBaseline",
+    "toggleSpeedAction": "speedLimits",
+    "toggleSpeed100Action": "speedLimits100",
+    "toggleSpeed130Action": "speedLimits130",
+    "toggleSpeed150Action": "speedLimits150",
+    "toggleSpeedKAction": "speedLimitsK",
+    "toggleProfileAction": "profile",
+    "toggleKinematicsSpeedLimitTrackAction": "vehicleSpeed0",
+    "toggleKinematicsSpeedLimitTimeAction": "vehicleSpeed0",
+    "toggleKinematicsDistanceTimeAction": "vehicleSpeed0",
+    "toggleKinematicsForcesAction": "vehicleTraction0",
 }
 
 
@@ -540,7 +557,7 @@ class MainWindow(QMainWindow):
         patternSelectorLayout.setContentsMargins(0, 0, 0, 0)
         patternSelectorLayout.setSpacing(4)
         self.ribbonPatternLabel = QLabel()
-        self.ribbonPatternLabel.setStyleSheet("font-size: 10px;")
+        self.ribbonPatternLabel.setProperty("role", "note")
         self.ribbonPatternCombo = QComboBox()
         self.ribbonPatternCombo.setMinimumWidth(150)
         self.ribbonPatternCombo.currentIndexChanged.connect(self.onRibbonPatternChanged)
@@ -587,7 +604,16 @@ class MainWindow(QMainWindow):
             action.setData(mode)
             self.themeGroup.addAction(action)
             action.triggered.connect(lambda checked=False, m=mode: self.applyThemeMode(m))
-        self.themeAutoAction.setChecked(True)
+        self.themeLightAction.setChecked(True)
+
+        # Variant of the light theme, accent and chart colours, three choices in one menu
+        self.lookMenu = QMenu(self)
+        self.lookButton = self.buildVehicleMenuButton("", self.lookMenu)
+        self.lookChoices = (
+            (LOOK_VARIANT_KEYS, "lookVariant", lambda value: self.applyThemeMode(theme_manager.MODE_LIGHT, value)),
+            (LOOK_ACCENT_KEYS, "lookAccent", lambda value: self.applyLookColours(accent=value)),
+            (LOOK_SERIES_KEYS, "lookSeries", lambda value: self.applyLookColours(seriesPalette=value)),
+        )
 
         # Central viewport switching actions
         self.viewGroup = QActionGroup(self)
@@ -662,6 +688,26 @@ class MainWindow(QMainWindow):
 
         self.buildSeriesActions()
         self.refreshPatternCombo()
+
+    # Build the menu of the look again, in the active language and with the values in force ticked
+    def rebuildLookMenu(self, lan):
+        self.lookButton.setText(lan.get("groupLook", "Look"))
+        # The old submenus go later, one of them may be reporting the choice just now
+        for oldMenu in self.lookMenu.findChildren(QMenu):
+            oldMenu.deleteLater()
+        self.lookMenu.clear()
+        currentValues = (self.themeManager.currentVariant, self.themeManager.currentAccent,
+                         self.themeManager.currentSeriesPalette)
+        for (languageKeys, titleKey, onChosen), currentValue in zip(self.lookChoices, currentValues):
+            choiceMenu = self.lookMenu.addMenu(lan.get(titleKey, titleKey))
+            choiceGroup = QActionGroup(choiceMenu)
+            for value, languageKey in languageKeys.items():
+                action = choiceMenu.addAction(lan.get(languageKey, value))
+                action.setCheckable(True)
+                action.setChecked(value == currentValue)
+                action.triggered.connect(
+                    lambda checked=False, apply=onChosen, chosen=value: apply(chosen))
+                choiceGroup.addAction(action)
 
     # Create the checkable series visibility actions used by the View ribbon tab
     def buildSeriesActions(self):
@@ -781,17 +827,17 @@ class MainWindow(QMainWindow):
         self.refreshVehicleReport()
         self.refreshSlewReportWindow()
 
-    # Give every ribbon action a generated vector icon or a short text badge
+    # Give every ribbon action its line icon or the sample of its data series
     def applyActionIcons(self):
         for attributeName, iconName in ACTION_ICONS.items():
             action = getattr(self, attributeName, None)
             if action is not None:
                 action.setIcon(icons.makeIcon(iconName))
 
-        for attributeName, badgeText in SERIES_BADGES.items():
+        for attributeName, seriesKey in SERIES_SAMPLES.items():
             action = getattr(self, attributeName, None)
             if action is not None:
-                action.setIcon(icons.makeBadge(badgeText))
+                action.setIcon(icons.makeLineSample(plot_widgets.penFor(seriesKey)))
 
         for dock in self.allDocks():
             dock.toggleViewAction().setIcon(icons.makeIcon("panel"))
@@ -1129,6 +1175,9 @@ class MainWindow(QMainWindow):
         presetsGroup.addAction(self.exportPresetsAction, shortKey="shortExport")
         presetsGroup.addAction(self.importPresetsAction, shortKey="shortImport")
 
+        lookGroup = settingsPage.addGroup(lan.get("groupLook", "Look"), "groupLook")
+        lookGroup.addWidget(self.lookButton)
+
         # The ribbon replaces the classic menu bar at the top of the window
         self.setMenuWidget(self.ribbonBar)
 
@@ -1280,38 +1329,65 @@ class MainWindow(QMainWindow):
             theme_manager.MODE_LIGHT: lan.get("themeLight", "Always light"),
             theme_manager.MODE_DARK: lan.get("themeDark", "Always dark"),
         }
-        activeName = lan.get("dark", "Dark") if self.themeManager.isDarkActive else lan.get("light", "Light")
-        modeName = modeLabels.get(self.themeManager.currentMode, activeName)
+        modeName = modeLabels[self.themeManager.currentMode]
+        # The variant refines the light mode only, elsewhere it waits for its return
+        if (self.themeManager.currentMode == theme_manager.MODE_LIGHT
+                and self.themeManager.currentVariant):
+            modeName = lan.get(LOOK_VARIANT_KEYS[self.themeManager.currentVariant], modeName)
         self.statusThemeLabel.setText(f'{lan.get("statusTheme", "Theme")}: {modeName}')
 
     # Apply a theme mode and remember the choice for the next session
-    def applyThemeMode(self, mode):
-        self.themeManager.applyTheme(mode)
-        self.appSettings.setValue("theme/mode", mode)
+    def applyThemeMode(self, mode, variant=theme_manager.VARIANT_NONE):
+        self.themeManager.applyTheme(mode, variant)
+        self.saveLook()
+
+    # Apply the accent or the chart colours and remember the choice for the next session
+    def applyLookColours(self, accent=None, seriesPalette=None):
+        self.themeManager.applyColours(accent, seriesPalette)
+        self.saveLook()
+
+    # The variant has a key of its own, an older version reading theme/mode still finds light
+    def saveLook(self):
+        self.appSettings.setValue("theme/mode", self.themeManager.currentMode)
+        self.appSettings.setValue("theme/variant", self.themeManager.currentVariant)
+        self.appSettings.setValue("theme/accent", self.themeManager.currentAccent)
+        self.appSettings.setValue("theme/series", self.themeManager.currentSeriesPalette)
+
+    # Look of the previous session. A user without one starts in the light theme
+    def restoreLook(self):
+        def savedChoice(settingKey, choices, defaultValue):
+            savedValue = self.appSettings.value(settingKey, defaultValue)
+            return savedValue if savedValue in choices else defaultValue
+
+        savedMode = savedChoice("theme/mode", (theme_manager.MODE_AUTO, theme_manager.MODE_LIGHT,
+                                               theme_manager.MODE_DARK), theme_manager.MODE_LIGHT)
+        self.themeManager.currentAccent = savedChoice(
+            "theme/accent", design_look.ACCENTS, design_look.DEFAULT_ACCENT)
+        self.themeManager.currentSeriesPalette = savedChoice(
+            "theme/series", design_look.SERIES_PALETTES, design_look.DEFAULT_SERIES_PALETTE)
+        self.themeManager.applyTheme(savedMode, savedChoice(
+            "theme/variant", theme_manager.VARIANTS, theme_manager.VARIANT_NONE))
 
     # React to a theme switch by restyling widgets that hold their own colours
     def onThemeChanged(self, mode):
         isDark = self.themeManager.isDarkActive
         tokens = self.themeManager.currentTokens
 
-        # Icons are regenerated so their strokes match the new foreground colour
-        icons.iconFactory.applyTheme(tokens)
+        # The theme manager dropped the old icons, new ones match the new foreground colour
         self.applyActionIcons()
 
         for editor in (self.textboxRawLandXML, self.textboxRawTTP):
             editor.applyTheme(isDark, tokens)
 
-        self.workflowWidget.applyTheme(isDark, tokens)
-        for profileSelector in self.profileSelectors():
-            profileSelector.applyTheme(isDark, tokens)
         self.graphsWidget.applyTheme(isDark, tokens)
         self.profileWidget.applyTheme(isDark, tokens)
         self.kinematicsWidget.applyTheme(isDark, tokens)
-        self.trackStatsWidget.applyTheme(isDark, tokens)
-        self.scenarioMatrixWidget.applyTheme(isDark, tokens)
         self.helpWidget.applyTheme(isDark, tokens)
         self.mapWidget.applyTheme(isDark, tokens)
         self.variantDashboardWidget.applyTheme(isDark, tokens)
+        for action in self.themeGroup.actions():
+            action.setChecked(action.data() == self.themeManager.currentMode)
+        self.rebuildLookMenu(self.translationManager.getLanguage(self.currentLanguage))
         self.updateStatusTheme()
 
     # Switch the central viewport to the map page
@@ -1498,15 +1574,7 @@ class MainWindow(QMainWindow):
         if savedState is not None:
             self.restoreState(savedState)
 
-        savedMode = self.appSettings.value("theme/mode", theme_manager.MODE_AUTO)
-        if savedMode not in (theme_manager.MODE_AUTO, theme_manager.MODE_LIGHT,
-                             theme_manager.MODE_DARK):
-            savedMode = theme_manager.MODE_AUTO
-
-        for action in self.themeGroup.actions():
-            action.setChecked(action.data() == savedMode)
-
-        self.themeManager.applyTheme(savedMode)
+        self.restoreLook()
 
         savedUnitsKmh = self.appSettings.value("units/kmh", False, type=bool)
         self.toggleUnitsAction.setChecked(savedUnitsKmh)
@@ -1518,7 +1586,7 @@ class MainWindow(QMainWindow):
         self.appSettings.setValue("layout/geometry", self.saveGeometry())
         self.appSettings.setValue("layout/state", self.saveState())
         self.appSettings.setValue("ui/language", self.currentLanguage)
-        self.appSettings.setValue("theme/mode", self.themeManager.currentMode)
+        self.saveLook()
         self.appSettings.setValue("units/kmh", self.toggleUnitsAction.isChecked())
 
 
@@ -2012,6 +2080,7 @@ class MainWindow(QMainWindow):
         self.themeAutoAction.setText(lan.get("themeAuto", "System default (auto)"))
         self.themeLightAction.setText(lan.get("themeLight", "Always light"))
         self.themeDarkAction.setText(lan.get("themeDark", "Always dark"))
+        self.rebuildLookMenu(lan)
         self.showMapAction.setText(lan.get("viewMap", "Map"))
         self.showReportAction.setText(lan.get("viewReport", "Report"))
         self.showDashboardAction.setText(lan.get("viewDashboard", "Variant comparison"))
@@ -2082,7 +2151,7 @@ class MainWindow(QMainWindow):
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         button.setIconSize(COMPACT_ICON_SIZE)
         button.setMaximumWidth(168)
-        button.setStyleSheet("QToolButton { font-size: 9px; }")
+        button.setProperty(RIBBON_BUTTON_PROPERTY, True)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         button.setMenu(menu)
         button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
@@ -2955,11 +3024,10 @@ class MainWindow(QMainWindow):
         timeLbl  = lan.get("timeMin",     "Time [min]")    if useKmh else lan.get("time",        "Time [s]")
 
         numVehicles    = self.dataStorage.get("num_vehicles", 1)
-        colorsSpeed    = ['tab:red',   'tab:green',  'tab:blue',   'tab:purple', 'tab:orange']
-        colorsTrac     = ['green',    'lime',       'darkgreen',  'seagreen',   'olive']
-        colorsBrake    = ['red',      'darkred',    'salmon',     'firebrick',  'indianred']
-        colorsRes      = ['orange',   'darkorange', 'gold',       'chocolate',  'goldenrod']
-        limitColors    = ['lightcoral','lightgreen','lightskyblue','plum',      'moccasin']
+
+        # Line form of one quantity of one vehicle, the same one the docks use
+        def vehicleForm(quantity, vIdx):
+            return (f"vehicle{quantity}{vIdx % plot_widgets.VEHICLE_FORM_COUNT}", None, None)
 
         def vehicleLabel(vIdx):
             if numVehicles <= 1:
@@ -3007,17 +3075,17 @@ class MainWindow(QMainWindow):
             title   = lan.get("speed_lim", "Speed Limits")
             primary = []
             pairs = [
-                ("stationSpeedLimits", "speedLimits",   lan.get("speed_lim"),       'black'),
-                ("stationSpeed100",    "speedLimits100", lan.get("speed_lim_100"),   'red'),
-                ("stationSpeed130",    "speedLimits130", lan.get("speed_lim_130"),   'teal'),
-                ("stationSpeed150",    "speedLimits150", lan.get("speed_lim_150"),   'darkorchid'),
-                ("stationSpeedK",      "speedLimitsK",   lan.get("speed_lim_K"),     'cornflowerblue'),
+                ("stationSpeedLimits", "speedLimits",   lan.get("speed_lim")),
+                ("stationSpeed100",    "speedLimits100", lan.get("speed_lim_100")),
+                ("stationSpeed130",    "speedLimits130", lan.get("speed_lim_130")),
+                ("stationSpeed150",    "speedLimits150", lan.get("speed_lim_150")),
+                ("stationSpeedK",      "speedLimitsK",   lan.get("speed_lim_K")),
             ]
-            for sk, vk, lbl, col in pairs:
+            for sk, vk, lbl in pairs:
                 st = self.dataStorage.get(sk)
                 sp = self.dataStorage.get(vk)
                 if st is not None and sp is not None and len(st) > 0 and len(sp) > 0:
-                    primary.append(dict(x=st, y=sp, label=lbl, color=col,
+                    primary.append(dict(x=st, y=sp, label=lbl, form=(vk, None, None),
                                         step=True, marker='s'))
             win = gui_overlay.PopupPlotWindow(title, self, lan)
             win.drawData(primary,
@@ -3032,27 +3100,27 @@ class MainWindow(QMainWindow):
             secondary = []
 
             cantSeries = [
-                ("stationCant",         "cant",       lan.get("cant"),         'black'),
-                ("stationCantPossible", "cantPossible",lan.get("cant_possible"),'green'),
-                ("stationCantPossible", "cDef100",    lan.get("cdef_100"),     'red'),
-                ("stationCantPossible", "cDef130",    lan.get("cdef_130"),     'teal'),
-                ("stationCantPossible", "cDef150",    lan.get("cdef_150"),     'darkorchid'),
-                ("stationCantPossible", "cDefK",      lan.get("cdef_K"),       'cornflowerblue'),
-                ("stationCantPossible", "cantDef100", lan.get("cant_def_100"), 'tomato'),
-                ("stationCantPossible", "cantDef130", lan.get("cant_def_130"), 'aqua'),
-                ("stationCantPossible", "cantDef150", lan.get("cant_def_150"), 'mediumorchid'),
-                ("stationCantPossible", "cantDefK",   lan.get("cant_def_K"),   'royalblue'),
+                ("stationCant",         "cant",       lan.get("cant")),
+                ("stationCantPossible", "cantPossible",lan.get("cant_possible")),
+                ("stationCantPossible", "cDef100",    lan.get("cdef_100")),
+                ("stationCantPossible", "cDef130",    lan.get("cdef_130")),
+                ("stationCantPossible", "cDef150",    lan.get("cdef_150")),
+                ("stationCantPossible", "cDefK",      lan.get("cdef_K")),
+                ("stationCantPossible", "cantDef100", lan.get("cant_def_100")),
+                ("stationCantPossible", "cantDef130", lan.get("cant_def_130")),
+                ("stationCantPossible", "cantDef150", lan.get("cant_def_150")),
+                ("stationCantPossible", "cantDefK",   lan.get("cant_def_K")),
             ]
-            for sk, dk, lbl, col in cantSeries:
+            for sk, dk, lbl in cantSeries:
                 x = lxml.get(sk)
                 y = lxml.get(dk)
                 if x is not None and y is not None and len(x) > 0 and len(y) > 0:
-                    primary.append(dict(x=x, y=y, label=lbl, color=col,
-                                        linestyle='-', marker='o'))
+                    primary.append(dict(x=x, y=y, label=lbl, form=(dk, None, None),
+                                        marker='o'))
 
-            for sk, ck, lbl, col in [
-                ("stationHorizontal",    "curvature",    lan.get("curvature"),     'tab:gray'),
-                ("stationHorizontalBaseline", "curvatureBaseline", lan.get("curvature_baseline"), '#888888'),
+            for sk, ck, lbl in [
+                ("stationHorizontal",    "curvature",    lan.get("curvature")),
+                ("stationHorizontalBaseline", "curvatureBaseline", lan.get("curvature_baseline")),
             ]:
                 x = lxml.get(sk)
                 y = lxml.get(ck)
@@ -3060,8 +3128,8 @@ class MainWindow(QMainWindow):
                     # The imported curve is drawn where it stands on the active chainage
                     if sk in BASELINE_STATION_KEYS:
                         x = geometry_engine.projectChainageKmArray(lxml, x)
-                    secondary.append(dict(x=x, y=y, label=lbl, color=col,
-                                          linestyle='-', marker='o'))
+                    secondary.append(dict(x=x, y=y, label=lbl, form=(ck, None, None),
+                                          marker='o'))
 
             def fracFmt(x, pos=None):
                 if np.isclose(x, 0, atol=1e-6):
@@ -3092,7 +3160,7 @@ class MainWindow(QMainWindow):
             if stV is not None and elev is not None and len(stV) > 0:
                 primary.append(dict(x=stV, y=elev,
                                     label=lan.get("profile","Profile"),
-                                    color='tab:gray', linestyle='-', marker='o'))
+                                    form=("profile", None, None), marker='o'))
                 if slp is not None and len(slp) > 0:
                     midX = (stV[:-1] + stV[1:]) / 2
                     midZ = (elev[:-1] + elev[1:]) / 2
@@ -3128,12 +3196,11 @@ class MainWindow(QMainWindow):
                         stLimP, spLimP = stLim, spLim
                     primary.append(dict(x=stLimP/dFactor, y=spLimP*vFactor,
                                         label=splimLbl+vehicleLabel(vIdx),
-                                        color=limitColors[vIdx], step=True, marker='s',
-                                        linestyle='--', alpha=0.7))
+                                        form=vehicleForm("Limit", vIdx), step=True, marker='s'))
                 if stKin is not None and spKin is not None and len(stKin) > 0:
                     primary.append(dict(x=stKin/dFactor, y=spKin*vFactor,
                                         label=spdLbl+vehicleLabel(vIdx),
-                                        color=colorsSpeed[vIdx]))
+                                        form=vehicleForm("Speed", vIdx)))
             # Stop markers – vertical line at each station position
             axlines = []
             # Raw stops would miss the projected chainages entirely after an optimization
@@ -3145,10 +3212,10 @@ class MainWindow(QMainWindow):
                 except (IndexError, ValueError):
                     continue
                 al = dict(axis="x", pos=sM/dFactor,
-                          color="gray", linestyle="--", alpha=0.7)
+                          color=plot_widgets.STATION_MARKER_COLOR, linestyle="--", alpha=0.7)
                 if name:
                     al.update(label_text=f" {name}", label_rotation=90,
-                              label_va="bottom", label_color="black",
+                              label_va="bottom", label_color="ink",
                               label_fontsize=8, label_alpha=0.7, label_y=0)
                 axlines.append(al)
             win = gui_overlay.PopupPlotWindow(title, self, lan)
@@ -3167,13 +3234,12 @@ class MainWindow(QMainWindow):
                 if spLimT is not None and spLim is not None and len(spLimT) > 0:
                     primary.append(dict(x=spLimT/tFactor, y=spLim*vFactor,
                                         label=splimLbl+vehicleLabel(vIdx),
-                                        color=limitColors[vIdx], step=True, marker='s',
-                                        linestyle='--', alpha=0.7))
+                                        form=vehicleForm("Limit", vIdx), step=True, marker='s'))
                 if kinT is not None and kinSp is not None and len(kinT) > 0:
                     pt, pv = expandStops(vIdx, kinT, kinSp)
                     primary.append(dict(x=pt/tFactor, y=pv*vFactor,
                                         label=spdLbl+vehicleLabel(vIdx),
-                                        color=colorsSpeed[vIdx]))
+                                        form=vehicleForm("Speed", vIdx)))
             # Stop markers – vertical line at interpolated arrival time per vehicle
             axlines = []
             trainStops    = self.dataStorage.get("settingsData", {}).get("trainStops", [])
@@ -3196,11 +3262,11 @@ class MainWindow(QMainWindow):
                         xp, fp = kinSt[::-1], kinT2[::-1]
                     stopTime = np.interp(sM, xp, fp)
                     al = dict(axis="x", pos=stopTime/tFactor,
-                              color=limitColors[vIdx], linestyle=":", alpha=0.5)
+                              color=plot_widgets.seriesColor(vehicleForm("Limit", vIdx)[0]), linestyle=":", alpha=0.5)
                     if name:
                         al.update(label_text=f" {name} (V{vIdx+1})",
                                   label_rotation=90, label_va="bottom",
-                                  label_color=limitColors[vIdx],
+                                  label_color=plot_widgets.seriesColor(vehicleForm("Limit", vIdx)[0]),
                                   label_fontsize=7, label_alpha=0.7, label_y=0)
                     axlines.append(al)
             win = gui_overlay.PopupPlotWindow(title, self, lan)
@@ -3219,13 +3285,12 @@ class MainWindow(QMainWindow):
                 if spLimT is not None and stLim is not None and len(spLimT) > 0:
                     primary.append(dict(x=spLimT/tFactor, y=stLim/dFactor,
                                         label=splimLbl+vehicleLabel(vIdx),
-                                        color=limitColors[vIdx], marker='s',
-                                        linestyle='--', alpha=0.7))
+                                        form=vehicleForm("Limit", vIdx), marker='s'))
                 if kinT is not None and kinSt is not None and len(kinT) > 0:
                     pt, ps = expandStopsStation(vIdx, kinT, kinSt)
                     primary.append(dict(x=pt/tFactor, y=ps/dFactor,
                                         label=distLbl+vehicleLabel(vIdx),
-                                        color=colorsSpeed[vIdx]))
+                                        form=vehicleForm("Speed", vIdx)))
             # Stop markers – horizontal line at each station position
             axlines = []
             # Raw stops would miss the projected chainages entirely after an optimization
@@ -3237,10 +3302,10 @@ class MainWindow(QMainWindow):
                 except (IndexError, ValueError):
                     continue
                 al = dict(axis="y", pos=sM/dFactor,
-                          color="gray", linestyle="--", alpha=0.7)
+                          color=plot_widgets.STATION_MARKER_COLOR, linestyle="--", alpha=0.7)
                 if name:
                     al.update(label_text=f" {name}", label_va="bottom",
-                              label_color="black", label_fontsize=8,
+                              label_color="ink", label_fontsize=8,
                               label_alpha=0.7, label_x=0)
                 axlines.append(al)
             win = gui_overlay.PopupPlotWindow(title, self, lan)
@@ -3259,15 +3324,15 @@ class MainWindow(QMainWindow):
                 if kinSt is None or len(kinSt) == 0:
                     continue
                 x = kinSt / dFactor
-                for arr, col, lblKey in [
-                    (fTrac, colorsTrac[vIdx],  "forceTraction"),
-                    (fBrk,  colorsBrake[vIdx], "forceBraking"),
-                    (fRes,  colorsRes[vIdx],   "forceResistance"),
+                for arr, quantity, lblKey in [
+                    (fTrac, "Traction", "forceTraction"),
+                    (fBrk,  "Braking", "forceBraking"),
+                    (fRes,  "Resistance", "forceResistance"),
                 ]:
                     if arr is not None and len(arr) > 0:
                         primary.append(dict(x=x, y=arr,
                                             label=lan.get(lblKey, lblKey)+vehicleLabel(vIdx),
-                                            color=col))
+                                            form=vehicleForm(quantity, vIdx)))
             win = gui_overlay.PopupPlotWindow(title, self, lan)
             win.drawData(primary,
                           xlabel=distLbl,

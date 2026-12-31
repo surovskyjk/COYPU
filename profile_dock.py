@@ -57,7 +57,7 @@ class ProfilePlotWidget(CoypuPlotWidget):
 
         midStations = (stations[:-1] + stations[1:]) / 2.0
         midElevations = (elevations[:-1] + elevations[1:]) / 2.0
-        foreground = self.tokens["plotForeground"] if self.tokens else "#1c1c1c"
+        foreground = self.tokens["ink"]
 
         for index in range(min(len(midStations), len(slopes))):
             label = pg.TextItem(f"{slopes[index]:.2f} ‰", anchor=(0.5, 1.0),
@@ -76,7 +76,7 @@ class ProfilePlotWidget(CoypuPlotWidget):
     def applyTheme(self, isDark, tokens=None):
         super().applyTheme(isDark, tokens)
 
-        foreground = tokens["plotForeground"] if tokens else ("#e6e6e6" if isDark else "#1c1c1c")
+        foreground = self.tokens["ink"]
         for label in self.gradientLabels:
             label.setColor(foreground)
 

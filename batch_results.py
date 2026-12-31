@@ -6,13 +6,13 @@ class BatchResultStore:
     def __init__(self):
         self.resultList = []
         self.configData = {}
-        self.colorAssignments = {}
+        self.styleAssignments = {}
 
     def setResults(self, results):
         self.resultList = list(results)
-        self.colorAssignments = {}
+        self.styleAssignments = {}
         for index, result in enumerate(self.resultList):
-            self.colorAssignments[result["variantId"]] = plot_widgets.VARIANT_COLORS[index % len(plot_widgets.VARIANT_COLORS)]
+            self.styleAssignments[result["variantId"]] = f"variant{index % plot_widgets.VARIANT_FORM_COUNT}"
 
     def results(self):
         return self.resultList
@@ -26,8 +26,9 @@ class BatchResultStore:
     def successfulResults(self):
         return [result for result in self.resultList if result["status"] == "ok"]
 
-    def colorFor(self, variantId):
-        return self.colorAssignments.get(variantId, plot_widgets.FALLBACK_COLOR)
+    # Key of the line form the variant is drawn with
+    def styleFor(self, variantId):
+        return self.styleAssignments.get(variantId, "variant0")
 
     def isEmpty(self):
         return len(self.resultList) == 0
@@ -35,7 +36,7 @@ class BatchResultStore:
     def clear(self):
         self.resultList = []
         self.configData = {}
-        self.colorAssignments = {}
+        self.styleAssignments = {}
 
     def batchConfig(self):
         return self.configData

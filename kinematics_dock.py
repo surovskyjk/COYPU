@@ -105,9 +105,9 @@ class KinematicsPlotWidget(CoypuPlotWidget):
     # Draw every curve belonging to a single simulated vehicle
     def drawVehicle(self, dataStorage, vehicleIndex, vehicleCount, vehiclesSettings,
                     speedFactor, distanceFactor, timeFactor, vehicleNameResolver, visibility):
-        colorIndex = vehicleIndex % len(plot_widgets.VEHICLE_SPEED_COLORS)
-        limitColor = plot_widgets.VEHICLE_LIMIT_COLORS[colorIndex]
-        speedColor = plot_widgets.VEHICLE_SPEED_COLORS[colorIndex]
+        formIndex = vehicleIndex % plot_widgets.VEHICLE_FORM_COUNT
+        limitStyle = f"vehicleLimit{formIndex}"
+        speedStyle = f"vehicleSpeed{formIndex}"
 
         suffix = self.vehicleSuffix(vehicleIndex, vehicleCount, vehicleNameResolver)
         speedLimitLabel = self.speedLimitLabel() + suffix
@@ -136,22 +136,22 @@ class KinematicsPlotWidget(CoypuPlotWidget):
             self.setSeriesData("tachoTrack", f"tachoTrack{vehicleIndex}",
                                np.asarray(plotStations, dtype=float) / distanceFactor,
                                np.asarray(plotSpeeds, dtype=float) * speedFactor,
-                               name=speedLimitLabel, color=limitColor, dash=True,
-                               step=True, symbol="s", alpha=0.7, isVisible=trackVisible)
+                               name=speedLimitLabel, styleKey=limitStyle,
+                               step=True, symbol="s", isVisible=trackVisible)
 
         if self.hasData(speedLimitsTime) and self.hasData(speedLimits):
             self.setSeriesData("tachoTime", f"tachoTime{vehicleIndex}",
                                np.asarray(speedLimitsTime, dtype=float) / timeFactor,
                                np.asarray(speedLimits, dtype=float) * speedFactor,
-                               name=speedLimitLabel, color=limitColor, dash=True,
-                               step=True, symbol="s", alpha=0.7, isVisible=timeVisible)
+                               name=speedLimitLabel, styleKey=limitStyle,
+                               step=True, symbol="s", isVisible=timeVisible)
 
         if self.hasData(speedLimitsTime) and self.hasData(stationSpeedLimits):
             self.setSeriesData("distTime", f"distTime{vehicleIndex}",
                                np.asarray(speedLimitsTime, dtype=float) / timeFactor,
                                np.asarray(stationSpeedLimits, dtype=float) / distanceFactor,
-                               name=speedLimitLabel, color=limitColor, dash=True,
-                               symbol="s", alpha=0.7, isVisible=distanceVisible)
+                               name=speedLimitLabel, styleKey=limitStyle,
+                               symbol="s", isVisible=distanceVisible)
 
         kinematicsStation = dataStorage.get(f"kinematicsStationM_{vehicleIndex}")
         kinematicsSpeed = dataStorage.get(f"kinematicsSpeedM_{vehicleIndex}")
@@ -168,27 +168,27 @@ class KinematicsPlotWidget(CoypuPlotWidget):
             self.setSeriesData("tachoTrack", f"simTrack{vehicleIndex}",
                                np.asarray(kinematicsStation, dtype=float) / distanceFactor,
                                np.asarray(kinematicsSpeed, dtype=float) * speedFactor,
-                               name=speedLabel, color=speedColor, isVisible=trackVisible)
+                               name=speedLabel, styleKey=speedStyle, isVisible=trackVisible)
 
         if plotTimes.size and plotSpeeds.size:
             self.setSeriesData("tachoTime", f"simTime{vehicleIndex}",
                                plotTimes / timeFactor, plotSpeeds * speedFactor,
-                               name=speedLabel, color=speedColor, isVisible=timeVisible)
+                               name=speedLabel, styleKey=speedStyle, isVisible=timeVisible)
 
         if plotTimes.size and plotStations.size:
             self.setSeriesData("distTime", f"simDistTime{vehicleIndex}",
                                plotTimes / timeFactor, plotStations / distanceFactor,
-                               name=distanceLabel, color=speedColor, isVisible=distanceVisible)
+                               name=distanceLabel, styleKey=speedStyle, isVisible=distanceVisible)
 
         forceDefinitions = [
             ("forceTraction", f"kinematicsForceTractionKN_{vehicleIndex}",
-             plot_widgets.VEHICLE_TRACTION_COLORS[colorIndex], "forceTraction"),
+             f"vehicleTraction{formIndex}", "forceTraction"),
             ("forceBraking", f"kinematicsForceBrakingKN_{vehicleIndex}",
-             plot_widgets.VEHICLE_BRAKING_COLORS[colorIndex], "forceBraking"),
+             f"vehicleBraking{formIndex}", "forceBraking"),
             ("forceResistance", f"kinematicsForceResistanceKN_{vehicleIndex}",
-             plot_widgets.VEHICLE_RESISTANCE_COLORS[colorIndex], "forceResistance"),
+             f"vehicleResistance{formIndex}", "forceResistance"),
         ]
-        for seriesPrefix, storageKey, forceColor, labelKey in forceDefinitions:
+        for seriesPrefix, storageKey, forceStyle, labelKey in forceDefinitions:
             forceValues = dataStorage.get(storageKey)
             if not self.hasData(forceValues):
                 continue
@@ -196,7 +196,7 @@ class KinematicsPlotWidget(CoypuPlotWidget):
                                np.asarray(kinematicsStation, dtype=float) / distanceFactor,
                                np.asarray(forceValues, dtype=float),
                                name=self.lan.get(labelKey, labelKey) + suffix,
-                               color=forceColor, isVisible=forcesVisible)
+                               styleKey=forceStyle, isVisible=forcesVisible)
 
     # Insert an arrival point with zero speed in front of every dwell stop
     def expandStops(self, kinematicsTime, kinematicsSpeed, kinematicsStation, kinematicsDwells):
@@ -229,29 +229,28 @@ class KinematicsPlotWidget(CoypuPlotWidget):
         if not trainStops or not self.showStationMarkers:
             return
 
-        foreground = self.tokens["plotForeground"] if self.tokens else "#1c1c1c"
-
         for stationKm, dwellSeconds, stopName in trainStops:
             stationMetres = stationKm * 1000.0
 
             self.addStopMarker(self.plotTachoTrack, stationMetres / distanceFactor,
-                               angle=90, color="#8a8a8a", label=stopName,
-                               labelColor=foreground)
+                               angle=90, color=plot_widgets.STATION_MARKER_COLOR, label=stopName,
+                               labelColor="ink")
             self.addStopMarker(self.plotDistTime, stationMetres / distanceFactor,
-                               angle=0, color="#8a8a8a", label=stopName,
-                               labelColor=foreground)
+                               angle=0, color=plot_widgets.STATION_MARKER_COLOR, label=stopName,
+                               labelColor="ink")
 
             for vehicleIndex in range(vehicleCount):
                 stopTime = self.interpolateStopTime(dataStorage, vehiclesSettings,
                                                     vehicleIndex, stationMetres)
                 if stopTime is None:
                     continue
-                colorIndex = vehicleIndex % len(plot_widgets.VEHICLE_LIMIT_COLORS)
+                formIndex = vehicleIndex % plot_widgets.VEHICLE_FORM_COUNT
+                vehicleColour = plot_widgets.SERIES_STYLES[f"vehicleLimit{formIndex}"]["colour"]
                 markerLabel = f"{stopName} (V{vehicleIndex + 1})" if stopName else ""
                 self.addStopMarker(self.plotTachoTime, stopTime / timeFactor, angle=90,
-                                   color=plot_widgets.VEHICLE_LIMIT_COLORS[colorIndex],
+                                   color=vehicleColour,
                                    label=markerLabel,
-                                   labelColor=plot_widgets.VEHICLE_LIMIT_COLORS[colorIndex],
+                                   labelColor=vehicleColour,
                                    dotted=True)
 
         self.updateMarkerAnchors()

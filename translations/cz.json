@@ -909,5 +909,19 @@
   "matrixRunButton": "Spustit matici scénářů...",
   "matrixLegRoundingRelaxed": "Doba O→D je delší než zaokrouhlená doba s přirážkami, aby žádný úsek ani úsek s pobyty nebyl kratší než jeho čistá jízdní doba.",
   "matrixRowTotal": "Celkem",
-  "matrixStatusTrainTooLong": "vlak je delší než trať"
+  "matrixStatusTrainTooLong": "vlak je delší než trať",
+  "groupLook": "Vzhled",
+  "lookVariantLight": "Světlý",
+  "lookVariantPaper": "Papírový",
+  "lookVariantContrast": "Kontrastní",
+  "lookAccentBlue": "Modrá",
+  "lookAccentTeal": "Petrolejová",
+  "lookAccentViolet": "Fialová",
+  "lookAccentGraphite": "Grafitová",
+  "lookSeriesCalm": "Klidné",
+  "lookSeriesColourful": "Barevné",
+  "lookSeriesMono": "Černobílé",
+  "lookVariant": "Podoba světlého motivu",
+  "lookAccent": "Zvýraznění",
+  "lookSeries": "Barvy grafů"
 }

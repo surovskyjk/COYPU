@@ -12,7 +12,7 @@ import scenario_matrix
 import schedule_rules
 import simulation_runner
 import stops_model
-from ui_kit import DARK_CARD_TOKENS, LIGHT_CARD_TOKENS, patternCaptionFor, stopsCountText
+from ui_kit import patternCaptionFor, stopsCountText
 
 # Value modes of the matrix table
 VALUE_MODE_RAW = "raw"
@@ -79,6 +79,7 @@ class ScenarioMatrixWidget(QWidget):
         staleLayout = QHBoxLayout(self.staleHost)
         staleLayout.setContentsMargins(0, 0, 0, 0)
         self.staleLabel = QLabel()
+        self.staleLabel.setStyleSheet("font-weight: 600;")
         self.staleLabel.setWordWrap(True)
         self.rerunButton = QPushButton()
         self.rerunButton.clicked.connect(self.rerunRequested)
@@ -92,6 +93,7 @@ class ScenarioMatrixWidget(QWidget):
         emptyLayout = QVBoxLayout(self.emptyHost)
         emptyLayout.addStretch(1)
         self.emptyLabel = QLabel()
+        self.emptyLabel.setProperty("role", "note")
         self.emptyLabel.setWordWrap(True)
         self.emptyLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.runButton = QPushButton()
@@ -102,6 +104,7 @@ class ScenarioMatrixWidget(QWidget):
         outerLayout.addWidget(self.emptyHost, 1)
 
         self.matrixTable = QTableWidget(0, 0)
+        self.matrixTable.setAlternatingRowColors(True)
         self.matrixTable.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.matrixTable.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.matrixTable.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT_PX)
@@ -113,13 +116,16 @@ class ScenarioMatrixWidget(QWidget):
         detailLayout.setContentsMargins(0, 0, 0, 0)
         detailLayout.setSpacing(4)
         self.cellInfoLabel = QLabel()
+        self.cellInfoLabel.setProperty("role", "note")
         self.cellInfoLabel.setWordWrap(True)
         self.legTable = QTableWidget(0, 7)
+        self.legTable.setAlternatingRowColors(True)
         self.legTable.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.legTable.verticalHeader().setVisible(False)
         self.legTable.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT_PX)
         self.legTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.relaxedLabel = QLabel()
+        self.relaxedLabel.setProperty("role", "note")
         self.relaxedLabel.setWordWrap(True)
         self.relaxedLabel.setVisible(False)
         detailLayout.addWidget(self.cellInfoLabel)
@@ -416,26 +422,6 @@ class ScenarioMatrixWidget(QWidget):
             self.lan.get("matrixColMaxSpeed", "Max speed [km/h]"),
         ])
         self.setData(self.dataStorage)
-
-    # Restyle the tables and the badges with the active theme's tokens
-    def applyTheme(self, isDark, tokens=None):
-        tokens = tokens or (DARK_CARD_TOKENS if isDark else LIGHT_CARD_TOKENS)
-        backgroundColor = tokens.get("base", "#1e1e1e" if isDark else "#ffffff")
-        textColor = tokens.get("text", "#1c1c1c")
-        borderColor = tokens.get("border", "#c4c4c4")
-        mutedColor = tokens.get("mutedText", "#5a5a5a")
-        errorColor = tokens.get("error", "#e57373" if isDark else "#c0392b")
-
-        for table in (self.matrixTable, self.legTable):
-            table.setAlternatingRowColors(True)
-            table.setStyleSheet(
-                f"QTableWidget {{ background: {backgroundColor}; color: {textColor};"
-                f" gridline-color: {borderColor}; }}"
-                f"QTableWidget::item {{ color: {textColor}; }}")
-        self.staleLabel.setStyleSheet(f"font-weight: 600; color: {errorColor};")
-        self.emptyLabel.setStyleSheet(f"color: {mutedColor};")
-        self.cellInfoLabel.setStyleSheet(f"color: {mutedColor};")
-        self.relaxedLabel.setStyleSheet(f"color: {mutedColor};")
 
 
 # Dialog choosing the tiers, vehicles and stopping patterns a matrix run covers

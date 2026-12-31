@@ -2,6 +2,7 @@
 import numpy as np
 from PySide6.QtCore import Qt
 
+import plot_widgets
 from plot_widgets import CoypuPlotWidget
 import geometry_engine
 import profile_state
@@ -228,7 +229,7 @@ class PerformanceGraphsWidget(CoypuPlotWidget):
                 "speed", f"simulated{vehicleIndex}",
                 np.asarray(simulatedStations, dtype=float) / 1000.0,
                 np.asarray(simulatedSpeeds, dtype=float) * self.displaySpeedFactor(),
-                styleKey="simulated",
+                styleKey=f"vehicleSpeed{vehicleIndex % plot_widgets.VEHICLE_FORM_COUNT}",
                 name=f"{self.lan.get('speedBase', 'Speed')} V{vehicleIndex + 1}")
 
         self.applyFullSpeedRange()
@@ -294,8 +295,7 @@ class PerformanceGraphsWidget(CoypuPlotWidget):
 
     # Zero line plus the two configured d_max envelope lines
     def buildSlewGuides(self, dMaxM):
-        foreground = self.tokens["plotForeground"] if self.tokens else "#666666"
-        self.slewGuides.append(self.buildMarker(self.plotSlew, 0.0, 0, "#8a8a8a", "", foreground,
+        self.slewGuides.append(self.buildMarker(self.plotSlew, 0.0, 0, "lineStrong", "", "ink",
                                                 penStyle=Qt.PenStyle.SolidLine))
         if not dMaxM:
             return
@@ -304,7 +304,8 @@ class PerformanceGraphsWidget(CoypuPlotWidget):
         label = self.lan.get("slewThresholdLabel", "d_max")
         for position in (thresholdMm, -thresholdMm):
             self.slewGuides.append(
-                self.buildMarker(self.plotSlew, position, 0, "#d64545", label, foreground))
+                self.buildMarker(self.plotSlew, position, 0, "ink", label, "ink",
+                                 penStyle=Qt.PenStyle.SolidLine))
 
     # Drop the guide lines so a redraw never stacks them
     def clearSlewGuides(self):

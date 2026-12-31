@@ -3,9 +3,10 @@ from pathlib import Path
 
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QListWidget, QListWidgetItem, QLabel
 
+import icons
+import plot_widgets
 from plot_widgets import CoypuPlotWidget
 import batch_metrics
 
@@ -43,12 +44,12 @@ class VariantOverlayPlotWidget(CoypuPlotWidget):
             stationKm = series.get("stationKm")
             speedProfile = series.get("speedProfile")
             cantDeficiency = series.get("cantDeficiency")
-            color = resultStore.colorFor(result["variantId"])
+            styleKey = resultStore.styleFor(result["variantId"])
             label = result.get("spec", {}).get("label", result["variantId"])
             if self.hasData(stationKm) and self.hasData(speedProfile):
-                self.setSeriesData("speed", result["variantId"], stationKm, speedProfile, name=label, color=color)
+                self.setSeriesData("speed", result["variantId"], stationKm, speedProfile, name=label, styleKey=styleKey)
             if self.hasData(stationKm) and self.hasData(cantDeficiency):
-                self.setSeriesData("cantDef", result["variantId"], stationKm, cantDeficiency, name=label, color=color)
+                self.setSeriesData("cantDef", result["variantId"], stationKm, cantDeficiency, name=label, styleKey=styleKey)
 
 
 class VariantDashboardWidget(QWidget):
@@ -107,6 +108,17 @@ class VariantDashboardWidget(QWidget):
 
     def applyTheme(self, isDark, tokens=None):
         self.overlayPlot.applyTheme(isDark, tokens)
+        if self.resultStore is None:
+            return
+        # The line samples in the list follow the colours of the curves
+        self.variantList.blockSignals(True)
+        for row in range(self.variantList.count()):
+            item = self.variantList.item(row)
+            variantId = item.data(Qt.ItemDataRole.UserRole)
+            if variantId is not None:
+                item.setIcon(icons.makeLineSample(
+                    plot_widgets.penFor(self.resultStore.styleFor(variantId))))
+        self.variantList.blockSignals(False)
 
     def setCursorStation(self, stationKm):
         self.overlayPlot.setCursorStation(stationKm)
@@ -144,7 +156,8 @@ class VariantDashboardWidget(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, result["variantId"])
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Checked if result["status"] == "ok" else Qt.CheckState.Unchecked)
-                item.setForeground(QColor(self.resultStore.colorFor(result["variantId"])))
+                item.setIcon(icons.makeLineSample(
+                    plot_widgets.penFor(self.resultStore.styleFor(result["variantId"]))))
                 if result["status"] != "ok":
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
                 self.variantList.addItem(item)

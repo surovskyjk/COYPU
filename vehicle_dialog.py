@@ -50,7 +50,7 @@ class TractiveCurveWidget(CoypuPlotWidget):
 
         self.setSeriesData("traction", "tractiveEffort", speeds, forces,
                            name=vehicleName or self.lan.get("tractiveEffortPlot", "Tractive effort"),
-                           styleKey="simulated")
+                           styleKey="vehicleTraction0")
 
         peak = max(forces)
         self.plotTraction.vb.setYRange(0, max(peak * 1.05, 1.0), padding=0)
@@ -167,12 +167,9 @@ class VehicleCatalogDialog(QDialog):
             return None
         return self.catalog.vehicleByName(self.selectedVehicleName)
 
-    # Restyle the KPI cards and the plot with the active theme's tokens
+    # Recolour the plot with the active theme's tokens, the style sheet takes care of the rest
     def applyTheme(self, isDark, tokens=None):
         self.curveWidget.applyTheme(isDark, tokens)
-        for card in (self.maxSpeedCard, self.massCard, self.lengthCard,
-                    self.brakeCard, self.peakForceCard):
-            card.applyTheme(isDark, tokens)
 
 
 # Editor for a single vehicle's kinematic and physical parameters

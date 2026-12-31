@@ -25,7 +25,6 @@ class WorkflowStepperWidget(QWidget):
 
         self.completedSteps = set()
         self.stepButtons = []
-        self.isDark = False
 
         outerLayout = QVBoxLayout(self)
         outerLayout.setContentsMargins(0, 0, 0, 0)
@@ -41,7 +40,7 @@ class WorkflowStepperWidget(QWidget):
         self.contentLayout.setSpacing(6)
 
         self.headerLabel = QLabel(lan.get("workflowTitle", "Workflow"))
-        self.headerLabel.setStyleSheet("font-weight: 700; padding-bottom: 4px;")
+        self.headerLabel.setStyleSheet("font-weight: 600; padding-bottom: 4px;")
         self.contentLayout.addWidget(self.headerLabel)
 
         # Every step stays enabled so any action can be retriggered at any time
@@ -58,7 +57,7 @@ class WorkflowStepperWidget(QWidget):
         scrollArea.setWidget(contentWidget)
         outerLayout.addWidget(scrollArea)
 
-        self.applyTheme(False)
+        self.restyleButtons()
 
     # Compose the visible caption of a step button
     def buildLabel(self, stepIndex, stepText):
@@ -86,44 +85,10 @@ class WorkflowStepperWidget(QWidget):
         self.completedSteps.clear()
         self.restyleButtons()
 
-    # Store the active theme and repaint the step buttons
-    def applyTheme(self, isDark, tokens=None):
-        self.isDark = isDark
-        self.tokens = tokens
-        self.restyleButtons()
-
-    # Apply the pending or completed stylesheet to each step button
+    # Tell the style sheet which steps are done
     def restyleButtons(self):
-        tokens = getattr(self, "tokens", None)
-        if tokens:
-            doneBorder = tokens["accentDone"]
-            doneBackground = tokens["accentDoneBackground"]
-            textColor = tokens["text"]
-            idleBorder = tokens["border"]
-            idleBackground = tokens["button"]
-        elif getattr(self, "isDark", False):
-            doneBorder = "#4cc46e"
-            doneBackground = "#264d33"
-            textColor = "#e6e6e6"
-            idleBorder = "#4d4d4d"
-            idleBackground = "#3a3a3a"
-        else:
-            doneBorder = "#2e9e4f"
-            doneBackground = "#dff3e4"
-            textColor = "#1c1c1c"
-            idleBorder = "#c4c4c4"
-            idleBackground = "#ececec"
-
         for stepIndex, button in enumerate(self.stepButtons):
-            if stepIndex in self.completedSteps:
-                button.setStyleSheet(
-                    f"QPushButton {{ text-align: left; padding-left: 10px;"
-                    f" border: 2px solid {doneBorder}; border-radius: 4px;"
-                    f" background: {doneBackground}; color: {textColor}; font-weight: 600; }}"
-                    f"QPushButton:hover {{ border: 2px solid {doneBorder}; }}")
-            else:
-                button.setStyleSheet(
-                    f"QPushButton {{ text-align: left; padding-left: 10px;"
-                    f" border: 1px solid {idleBorder}; border-radius: 4px;"
-                    f" background: {idleBackground}; color: {textColor}; }}"
-                    f"QPushButton:hover {{ border: 1px solid {doneBorder}; }}")
+            button.setProperty("step", "done" if stepIndex in self.completedSteps else "waiting")
+            # A property set on a shown widget is read again only after a new polish
+            button.style().unpolish(button)
+            button.style().polish(button)

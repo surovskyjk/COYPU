@@ -3,13 +3,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QLabel, QToolButton, QVBoxLayout, QWidget
 
 
-# Colours used only when a card is themed before the theme manager has handed over its tokens
-LIGHT_CARD_TOKENS = {"border": "#c4c4c4", "alternateBase": "#e9e9ec",
-                     "text": "#1c1c1c", "mutedText": "#5a5a5a"}
-DARK_CARD_TOKENS = {"border": "#4d4d4d", "alternateBase": "#333333",
-                    "text": "#e6e6e6", "mutedText": "#b0b0b0"}
-
-
 # English captions of the three stopping patterns, used when a locale lacks the entry
 DEFAULT_PATTERN_CAPTIONS = {"Os": "Os (local)", "Sp": "Sp (semi-fast)", "Ex": "Ex (express)"}
 
@@ -36,14 +29,14 @@ class MetricCard(QFrame):
         layout.setSpacing(2)
 
         self.captionLabel = QLabel(captionText)
-        self.captionLabel.setStyleSheet("font-size: 9px; color: palette(mid);")
+        self.captionLabel.setProperty("role", "note")
 
         self.valueLabel = QLabel("-")
-        self.valueLabel.setStyleSheet("font-size: 15px; font-weight: 600;")
+        self.valueLabel.setProperty("role", "value")
         self.valueLabel.setWordWrap(True)
 
         self.subLabel = QLabel("")
-        self.subLabel.setStyleSheet("font-size: 9px; color: palette(mid);")
+        self.subLabel.setProperty("role", "note")
         self.subLabel.setWordWrap(True)
         self.subLabel.setVisible(False)
 
@@ -60,23 +53,6 @@ class MetricCard(QFrame):
         self.valueLabel.setText(valueText)
         self.subLabel.setText(subText)
         self.subLabel.setVisible(bool(subText))
-
-    # Restyle the card border, background and captions with the active theme's tokens
-    def applyTheme(self, isDark, tokens=None):
-        tokens = tokens or (DARK_CARD_TOKENS if isDark else LIGHT_CARD_TOKENS)
-        borderColor = tokens.get("border", "#c4c4c4")
-        backgroundColor = tokens.get("alternateBase", "#ffffff")
-        textColor = tokens.get("text", "#1c1c1c")
-        mutedColor = tokens.get("mutedText", "#5a5a5a")
-
-        self.setStyleSheet(
-            f"MetricCard {{ border: 1px solid {borderColor}; border-radius: 4px;"
-            f" background: {backgroundColor}; }}")
-
-        # Captions carry their own colour so they never fall back to an unreadable palette default
-        for label in (self.captionLabel, self.subLabel):
-            label.setStyleSheet(f"font-size: 9px; color: {mutedColor};")
-        self.valueLabel.setStyleSheet(f"font-size: 15px; font-weight: 600; color: {textColor};")
 
 
 # Checkable header that shows or hides a content widget built lazily on first expand
@@ -98,8 +74,7 @@ class CollapsibleSection(QWidget):
         self.headerButton.setCheckable(True)
         self.headerButton.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.headerButton.setArrowType(Qt.ArrowType.RightArrow)
-        self.headerButton.setStyleSheet(
-            "QToolButton { border: none; font-weight: 600; padding: 2px; }")
+        self.headerButton.setProperty("header", True)
         self.headerButton.toggled.connect(self.onToggled)
 
         self.contentHost = QWidget()

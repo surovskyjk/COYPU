@@ -909,5 +909,19 @@
   "matrixRunButton": "Szenariomatrix starten...",
   "matrixLegRoundingRelaxed": "Die Fahrzeit von Anfang bis Ende ist länger als die gerundete Zeit mit Zuschlägen, damit kein Abschnitt und keine Abschnittsfolge kürzer als ihre Rohfahrzeit ist.",
   "matrixRowTotal": "Gesamt",
-  "matrixStatusTrainTooLong": "Zug länger als die Strecke"
+  "matrixStatusTrainTooLong": "Zug länger als die Strecke",
+  "groupLook": "Aussehen",
+  "lookVariantLight": "Hell",
+  "lookVariantPaper": "Papier",
+  "lookVariantContrast": "Kontrast",
+  "lookAccentBlue": "Blau",
+  "lookAccentTeal": "Petrol",
+  "lookAccentViolet": "Violett",
+  "lookAccentGraphite": "Graphit",
+  "lookSeriesCalm": "Ruhig",
+  "lookSeriesColourful": "Bunt",
+  "lookSeriesMono": "Schwarzweiß",
+  "lookVariant": "Variante des hellen Designs",
+  "lookAccent": "Akzent",
+  "lookSeries": "Diagrammfarben"
 }

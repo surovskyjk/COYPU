@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePo
                                QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 # Icon size used by the large buttons of a ribbon group
-LARGE_ICON_SIZE = QSize(26, 26)
+LARGE_ICON_SIZE = QSize(20, 20)
 
 # Icon size used by the compact buttons of a ribbon group
 COMPACT_ICON_SIZE = QSize(18, 18)
@@ -13,7 +13,10 @@ COMPACT_ICON_SIZE = QSize(18, 18)
 RIBBON_SCROLL_STEP = 80
 
 # Dynamic property marking the independently checkable data series buttons
-SERIES_TOGGLE_PROPERTY = "seriesToggle"
+SERIES_TOGGLE_PROPERTY = "series"
+
+# Dynamic property marking a command of the ribbon, icon above or beside its name
+RIBBON_BUTTON_PROPERTY = "ribbonCommand"
 
 # Dynamic property marking a button whose action discards results, tinted by the theme stylesheet
 DESTRUCTIVE_BUTTON_PROPERTY = "destructiveAction"
@@ -25,6 +28,7 @@ class RibbonGroup(QWidget):
 
         self.titleKey = titleKey
         self.buttons = []
+        self.lan = None
 
         outerLayout = QVBoxLayout(self)
         outerLayout.setContentsMargins(4, 2, 4, 2)
@@ -38,7 +42,7 @@ class RibbonGroup(QWidget):
 
         self.titleLabel = QLabel(title)
         self.titleLabel.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.titleLabel.setStyleSheet("font-size: 10px; color: palette(mid);")
+        self.titleLabel.setProperty("role", "note")
 
         outerLayout.addWidget(self.buttonRow, stretch=1)
         outerLayout.addWidget(self.titleLabel, stretch=0)
@@ -59,8 +63,7 @@ class RibbonGroup(QWidget):
             button.setIconSize(COMPACT_ICON_SIZE)
             button.setMaximumWidth(168)
 
-        # Smaller text buys more characters per line so captions wrap instead of truncating
-        button.setStyleSheet("QToolButton { font-size: 9px; }")
+        button.setProperty(RIBBON_BUTTON_PROPERTY, True)
 
         # The marker lets the stylesheet tint only the data series toggles
         button.setProperty(SERIES_TOGGLE_PROPERTY,
@@ -69,6 +72,8 @@ class RibbonGroup(QWidget):
         self.buttonLayout.addWidget(button)
         self.buttons.append((button, action, shortKey))
         self.applyButtonText(button, action, shortKey, None)
+        # Any change of the action, such as a new icon, would put its full name back on the button
+        action.changed.connect(lambda: self.applyButtonText(button, action, shortKey, self.lan))
         return button
 
     # Add an arbitrary widget such as a combo box to the group
@@ -99,6 +104,7 @@ class RibbonGroup(QWidget):
 
     # Refresh every button caption and the group title after a language change
     def retranslate(self, lan):
+        self.lan = lan
         if self.titleKey:
             self.titleLabel.setText(lan.get(self.titleKey, self.titleLabel.text()))
 

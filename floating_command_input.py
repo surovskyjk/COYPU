@@ -12,8 +12,6 @@ class FloatingCommandInput(QFrame):
                           | Qt.WindowType.WindowStaysOnTopHint)
         self.shortcutManager = shortcutManager
         self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet("FloatingCommandInput { background: palette(window);"
-                           " border: 1px solid palette(mid); border-radius: 4px; }")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 4, 6, 4)
@@ -26,7 +24,7 @@ class FloatingCommandInput(QFrame):
         layout.addWidget(self.inputField)
 
         self.hintLabel = QLabel()
-        self.hintLabel.setStyleSheet("color: palette(mid); font-size: 10px;")
+        self.hintLabel.setProperty("role", "note")
         layout.addWidget(self.hintLabel)
 
     # Show the HUD at the given global position and seed it with the first typed character

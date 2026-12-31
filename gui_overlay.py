@@ -182,7 +182,7 @@ class SeamResolutionDialog(QDialog):
             warnings.append(lan.get("seamWarnJump", "The two files are {jump} m apart at the seam.").format(jump=f"{jumpM:.3f}"))
         self.warningLabel = QLabel("\n".join(warnings))
         self.warningLabel.setWordWrap(True)
-        self.warningLabel.setStyleSheet("font-weight: bold;")
+        self.warningLabel.setStyleSheet("font-weight: 600;")
         self.warningLabel.setVisible(bool(warnings))
         layout.addWidget(self.warningLabel)
 
@@ -1607,15 +1607,17 @@ class PopupPlotWindow(QDialog):
                 continue
 
             axisPrefix = "right" if onRight else "left"
+            # Style key, width and alpha, the last two only when they differ from the style
+            form = series.get("form", ("cant", None, None))
             self.plotWidget.setSeriesData(
                 "main", f"{axisPrefix}{seriesIndex}", xValues, yValues,
                 name=series.get("label", ""),
-                color=series.get("color", "#3b7dd8"),
-                dash=series.get("linestyle", "-") != "-",
+                styleKey=form[0],
+                width=form[1],
                 step=bool(series.get("step", False)),
                 symbol=plot_widgets.symbolFromMarker(series.get("marker")),
                 onRight=onRight,
-                alpha=series.get("alpha"),
+                alpha=form[2],
             )
 
     # Place free text labels such as the profile gradient annotations
@@ -1630,7 +1632,7 @@ class PopupPlotWindow(QDialog):
     def drawMarkerLines(self, axlines):
         for axline in axlines or []:
             axisDirection = axline.get("axis", "x")
-            lineColor = plot_widgets.resolveColor(axline.get("color", "#8a8a8a"))
+            lineColor = plot_widgets.resolveColor(axline.get("color"))
             penStyle = plot_widgets.penStyleFromLineStyle(axline.get("linestyle", "--"))
 
             markerPen = pg.mkPen(lineColor, width=1, style=penStyle)

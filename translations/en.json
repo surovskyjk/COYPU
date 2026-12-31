@@ -909,5 +909,19 @@
   "matrixRunButton": "Run scenario matrix...",
   "matrixLegRoundingRelaxed": "The origin to destination time is longer than the rounded time with margins, so that no leg or stretch of legs is shorter than its raw running time.",
   "matrixRowTotal": "Total",
-  "matrixStatusTrainTooLong": "train longer than the line"
+  "matrixStatusTrainTooLong": "train longer than the line",
+  "groupLook": "Look",
+  "lookVariantLight": "Light",
+  "lookVariantPaper": "Paper",
+  "lookVariantContrast": "Contrast",
+  "lookAccentBlue": "Blue",
+  "lookAccentTeal": "Teal",
+  "lookAccentViolet": "Violet",
+  "lookAccentGraphite": "Graphite",
+  "lookSeriesCalm": "Calm",
+  "lookSeriesColourful": "Colourful",
+  "lookSeriesMono": "Mono",
+  "lookVariant": "Variant of the light theme",
+  "lookAccent": "Accent",
+  "lookSeries": "Chart colours"
 }
