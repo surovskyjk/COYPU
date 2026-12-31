@@ -36,7 +36,7 @@ All three use the same ribbon, the same parts and the same line 092 from the man
 
 ![A, light](img/A-light.png)
 
-Good for the whole job from the file to the report: the workflow, all rows on one chainage and the element at the cursor are visible together. It costs width: the charts get 53% of the window, less than in B and C.
+Good for the whole job from the file to the report: the workflow, all rows on one chainage and the element at the cursor are visible together. It costs width: the charts get about half of the window, less than in B and C.
 
 [Dark](img/A-dark.png) · [1280 × 720](img/A-1280x720.png). This is the arrangement of the manual, with the commands Speed really has.
 
@@ -50,7 +50,7 @@ Good for long lines and for work with the map: the charts are the widest of the 
 
 ![C, light](img/C-light.png)
 
-Good for checking element by element: the table and the cursor move together, and a value stands beside its neighbours. It costs the panel of the element, 40% of the height of the charts, and the workflow shows no results, only signs.
+Good for checking element by element: the table and the cursor move together, and a value stands beside its neighbours. It costs the panel of the element, about a quarter of the height of the sheet, and the workflow shows no results, only signs.
 
 ## 3. Where every command went
 
