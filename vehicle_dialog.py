@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog,
                                QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMessageBox, QPushButton,
                                QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
@@ -14,7 +14,7 @@ import number_format
 import readfile
 import stops_model
 from plot_widgets import CoypuPlotWidget
-from ui_kit import CollapsibleSection, MetricCard
+from ui_kit import CollapsibleSection, MetricCard, WindowFooter, scrolledPage
 from vehicle_catalog import (CatalogVehicle, DEFAULT_MAX_CANT_DEFICIENCY_MM,
                              DEFAULT_ROT_MASS_FACTOR, MAX_VEHICLES, VehicleCatalog, toFloat)
 
@@ -64,7 +64,7 @@ def cardCaption(text):
 
 
 class VehicleCatalogDialog(QDialog):
-    def __init__(self, catalog, lan, isDarkActive=False, tokens=None, parent=None):
+    def __init__(self, catalog, lan, isDarkActive=False, tokens=None, parent=None, canAssign=True):
         super().__init__(parent)
         self.lan = lan
         self.catalog = catalog
@@ -104,21 +104,13 @@ class VehicleCatalogDialog(QDialog):
         self.curveWidget.setMinimumHeight(260)
         rightLayout.addWidget(self.curveWidget, 1)
 
-        toolbarLayout = QHBoxLayout()
         self.btnRescan = QPushButton(lan.get("catalogRescan", "Rescan"))
         self.btnRescan.clicked.connect(self.rescanCatalog)
-        self.btnAssign = QPushButton(lan.get("catalogAssign", "Assign to active vehicle"))
-        self.btnAssign.clicked.connect(self.accept)
-        toolbarLayout.addWidget(self.btnRescan)
-        toolbarLayout.addStretch(1)
-        toolbarLayout.addWidget(self.btnAssign)
-        outerLayout.addLayout(toolbarLayout)
-
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                          | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.accept)
-        self.buttonBox.rejected.connect(self.reject)
-        outerLayout.addWidget(self.buttonBox)
+        # Without a vehicle to assign to, the window only shows the catalog and there is nothing to decide
+        self.footer = WindowFooter(
+            self, lan, lan.get("catalogAssign", "Assign to active vehicle") if canAssign else "", self.accept,
+            others=(self.btnRescan,), cancelText="" if canAssign else lan.get("close", "Close"))
+        outerLayout.addWidget(self.footer)
 
         self.populateList()
         self.applyTheme(isDarkActive, tokens)
@@ -189,8 +181,9 @@ class VehicleTab(QWidget):
         self.tokens = tokens
         self.curveWidget = None
 
-        outerLayout = QVBoxLayout(self)
-        outerLayout.setContentsMargins(6, 6, 6, 6)
+        tabLayout = QVBoxLayout(self)
+        tabLayout.setContentsMargins(6, 6, 6, 6)
+        outerLayout = scrolledPage(tabLayout)
         outerLayout.setSpacing(6)
 
         paramRows = self.vehicleData.get("trainParam") or default_values.defVal.get("trainParam", [])
@@ -200,7 +193,10 @@ class VehicleTab(QWidget):
 
         # Dense 3 column grid keeps the common fields visible without scrolling
         gridLayout = QGridLayout()
-        gridLayout.setSpacing(4)
+        gridLayout.setHorizontalSpacing(12)
+        gridLayout.setVerticalSpacing(4)
+        gridLayout.setColumnStretch(1, 1)
+        gridLayout.setColumnStretch(3, 1)
 
         self.comboCatalog = QComboBox()
         self.comboCatalog.addItem(lan.get("manualVehicle", "-- Manual --"), None)
@@ -560,6 +556,7 @@ class VehicleSettingsDialog(QDialog):
 
         self.setWindowTitle(lan.get("vehicleSettings", "Vehicle Settings"))
         self.setMinimumSize(680, 560)
+        self.resize(980, 640)
 
         layout = QVBoxLayout(self)
 
@@ -609,11 +606,8 @@ class VehicleSettingsDialog(QDialog):
         self.countSpin.blockSignals(False)
         self.countSpin.valueChanged.connect(self.onCountChanged)
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                          | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.accept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, lan, lan.get("mainVehicles", "Apply vehicles"), self.accept)
+        layout.addWidget(self.footer)
 
     # Append one vehicle tab built from the given settings dictionary
     def addTab(self, vData):

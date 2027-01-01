@@ -1,10 +1,11 @@
 # Granular purge dialog: segment manager plus calculation, stops and complete reset scopes
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHeaderView,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QGroupBox, QHeaderView,
                                QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 import number_format
 from source_stack import LANDXML_KIND, TTP_KIND
+from ui_kit import WindowFooter, buttonRow
 
 
 class PurgeDataDialog(QDialog):
@@ -34,7 +35,7 @@ class PurgeDataDialog(QDialog):
 
         self.btnRemoveSelected = QPushButton(lan.get("purgeRemoveSelected", "Remove selected"))
         self.btnRemoveSelected.clicked.connect(self.removeSelected)
-        sourcesLayout.addWidget(self.btnRemoveSelected)
+        sourcesLayout.addLayout(buttonRow(self.btnRemoveSelected))
         layout.addWidget(sourcesGroup, 1)
 
         scopesGroup = QGroupBox(lan.get("purgeScopesGroup", "Additional purge scopes"))
@@ -48,11 +49,9 @@ class PurgeDataDialog(QDialog):
         scopesLayout.addWidget(self.checkCompleteReset)
         layout.addWidget(scopesGroup)
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                          | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.onAccept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, lan, lan.get("mainPurge", "Clear data"), self.onAccept,
+                                   cancelText=lan.get("purgeKeep", "Keep data"), isLoss=True)
+        layout.addWidget(self.footer)
 
         self.populateTree()
 

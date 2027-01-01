@@ -2,21 +2,24 @@
 import copy
 from pathlib import Path
 
-from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QTabWidget, QWidget,
+from PySide6.QtWidgets import (QDialog, QVBoxLayout, QFormLayout, QTabWidget, QWidget,
                                 QLabel, QLineEdit, QComboBox, QCheckBox, QPushButton, QListWidget,
-                                QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox,
-                                QDialogButtonBox)
+                                QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox)
 
 import batch_config
 import geometry_engine
 import number_format
 import readfile
 import stops_model
-from ui_kit import stopsCountText
+from ui_kit import WindowButton, WindowFooter, buttonRow, stopsCountText
 
 # Default export formats offered on the Output tab, key -> initially checked
 DEFAULT_EXPORT_FORMATS = (("txt", True), ("csv", True), ("md", False),
                            ("pdf", True), ("tex", False), ("png", True), ("svg", False))
+
+
+# Height of a table row that holds a list or a field
+CONTROL_ROW_HEIGHT = 40
 
 
 class BatchProcessingDialog(QDialog):
@@ -32,6 +35,7 @@ class BatchProcessingDialog(QDialog):
 
         self.setWindowTitle(self.lan.get("batchTitle", "Batch Processing"))
         self.setMinimumSize(720, 560)
+        self.resize(980, 620)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -51,22 +55,17 @@ class BatchProcessingDialog(QDialog):
         self.buildOptimizationTab()
         self.buildOutputTab()
 
-        previewLayout = QHBoxLayout()
         self.variantPreviewLabel = QLabel()
-        previewLayout.addWidget(self.variantPreviewLabel, 1)
-        self.savePresetButton = QPushButton(self.lan.get("batchSavePreset", "Save preset..."))
-        self.savePresetButton.clicked.connect(self.savePresetFile)
-        previewLayout.addWidget(self.savePresetButton)
-        self.loadPresetButton = QPushButton(self.lan.get("batchLoadPreset", "Load preset..."))
-        self.loadPresetButton.clicked.connect(self.loadPresetFile)
-        previewLayout.addWidget(self.loadPresetButton)
-        layout.addLayout(previewLayout)
+        self.variantPreviewLabel.setWordWrap(True)
+        layout.addWidget(self.variantPreviewLabel)
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.button(QDialogButtonBox.StandardButton.Ok).setText(self.lan.get("batchRun", "Run"))
-        self.buttonBox.accepted.connect(self.onAccept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.savePresetButton = WindowButton(self.lan.get("batchSavePreset", "Save preset..."))
+        self.savePresetButton.clicked.connect(self.savePresetFile)
+        self.loadPresetButton = WindowButton(self.lan.get("batchLoadPreset", "Load preset..."))
+        self.loadPresetButton.clicked.connect(self.loadPresetFile)
+        self.footer = WindowFooter(self, self.lan, self.lan.get("batchRun", "Run"), self.onAccept,
+                                   others=(self.savePresetButton, self.loadPresetButton))
+        layout.addWidget(self.footer)
 
         self.isFullyBuilt = True
         self.refreshVariantPreview()
@@ -80,20 +79,15 @@ class BatchProcessingDialog(QDialog):
         self.trackSourceList = QListWidget()
         layout.addWidget(self.trackSourceList, 1)
 
-        buttonsRow = QHBoxLayout()
         self.addTrackFilesButton = QPushButton(self.lan.get("batchAddFiles", "Add files..."))
         self.addTrackFilesButton.clicked.connect(self.addTrackFiles)
-        buttonsRow.addWidget(self.addTrackFilesButton)
         self.removeTrackFileButton = QPushButton(self.lan.get("batchRemoveFile", "Remove"))
         self.removeTrackFileButton.clicked.connect(self.removeTrackFile)
-        buttonsRow.addWidget(self.removeTrackFileButton)
         self.moveTrackFileUpButton = QPushButton(self.lan.get("batchMoveUp", "Move up"))
         self.moveTrackFileUpButton.clicked.connect(self.moveTrackFileUp)
-        buttonsRow.addWidget(self.moveTrackFileUpButton)
         self.moveTrackFileDownButton = QPushButton(self.lan.get("batchMoveDown", "Move down"))
         self.moveTrackFileDownButton.clicked.connect(self.moveTrackFileDown)
-        buttonsRow.addWidget(self.moveTrackFileDownButton)
-        layout.addLayout(buttonsRow)
+        layout.addLayout(buttonRow(self.addTrackFilesButton, self.removeTrackFileButton, self.moveTrackFileUpButton, self.moveTrackFileDownButton))
 
         formLayout = QFormLayout()
         self.epsgInput = QLineEdit("EPSG:5514")
@@ -149,18 +143,14 @@ class BatchProcessingDialog(QDialog):
         self.stopsProfileList = QListWidget()
         layout.addWidget(self.stopsProfileList, 1)
 
-        buttonsRow = QHBoxLayout()
         self.addStopsProfileButton = QPushButton(self.lan.get("batchAddStopsProfile", "Add stopping pattern..."))
         self.addStopsProfileButton.clicked.connect(self.addStopsProfile)
-        buttonsRow.addWidget(self.addStopsProfileButton)
         self.addProjectPatternsButton = QPushButton(self.lan.get("batchAddProjectPatterns",
                                                                  "Add project patterns (Os/Sp/Ex)"))
         self.addProjectPatternsButton.clicked.connect(self.addProjectPatterns)
-        buttonsRow.addWidget(self.addProjectPatternsButton)
         self.removeStopsProfileButton = QPushButton(self.lan.get("batchRemoveStopsProfile", "Remove"))
         self.removeStopsProfileButton.clicked.connect(self.removeStopsProfile)
-        buttonsRow.addWidget(self.removeStopsProfileButton)
-        layout.addLayout(buttonsRow)
+        layout.addLayout(buttonRow(self.addStopsProfileButton, self.addProjectPatternsButton, self.removeStopsProfileButton))
 
         self.tabs.addTab(tab, self.lan.get("batchTabStopsProfiles", "Stopping patterns"))
 
@@ -280,27 +270,29 @@ class BatchProcessingDialog(QDialog):
         self.approachTable = QTableWidget(0, 5)
         self.approachTable.setHorizontalHeaderLabels([
             self.lan.get("batchApproachLabel", "Label"),
-            self.lan.get("cant_def", "I"), self.lan.get("abrupt_cant_def", "dI"),
-            self.lan.get("nLin", "nLin"), self.lan.get("nILin", "nILin"),
+            self.lan.get("batchColumnI", "I"), self.lan.get("batchColumnDI", "ΔI"),
+            self.lan.get("batchColumnN", "n"), self.lan.get("batchColumnNI", "nI"),
         ])
-        self.approachTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        # The symbol fits the column, its tooltip says the full name
+        for column, nameKey in enumerate(("cant_def", "abrupt_cant_def", "nLin", "nILin"), start=1):
+            self.approachTable.horizontalHeaderItem(column).setToolTip(self.lan.get(nameKey, nameKey))
+        self.approachTable.verticalHeader().setDefaultSectionSize(CONTROL_ROW_HEIGHT)
+        self.approachTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.approachTable.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.approachTable, 1)
 
-        buttonsRow = QHBoxLayout()
         self.addApproachButton = QPushButton(self.lan.get("addRow", "Add Row"))
         self.addApproachButton.clicked.connect(lambda: self.addApproachRow())
-        buttonsRow.addWidget(self.addApproachButton)
         self.removeApproachButton = QPushButton(self.lan.get("removeRow", "Remove Row"))
         self.removeApproachButton.clicked.connect(self.removeApproachRow)
-        buttonsRow.addWidget(self.removeApproachButton)
-        layout.addLayout(buttonsRow)
+        layout.addLayout(buttonRow(self.addApproachButton, self.removeApproachButton))
 
         self.tabs.addTab(tab, self.lan.get("batchTabApproaches", "Design approaches"))
 
         # Seeded with three representative combinations, all editable and removable
-        self.addApproachRow("CSN standard", "standard", "standard", "standard", "standard")
-        self.addApproachRow("CSN limit", "limit", "limit", "limit", "limit")
-        self.addApproachRow("Marginal I", "minmax", "limit", "limit", "limit")
+        self.addApproachRow(self.lan.get("batchApproachStandard", "Standard values"), "standard", "standard", "standard", "standard")
+        self.addApproachRow(self.lan.get("batchApproachLimit", "Limit values"), "limit", "limit", "limit", "limit")
+        self.addApproachRow(self.lan.get("batchApproachMarginal", "Maximum I"), "minmax", "limit", "limit", "limit")
 
     def buildApproachLevelCombo(self, currentLevel):
         combo = QComboBox()
@@ -359,17 +351,15 @@ class BatchProcessingDialog(QDialog):
             self.lan.get("batchScenarioRMax", "R_max [m]"),
             self.lan.get("batchScenarioRatioC", "Ratio C [%]"),
         ])
-        self.scenarioTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.scenarioTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.scenarioTable.verticalHeader().setDefaultSectionSize(CONTROL_ROW_HEIGHT)
         layout.addWidget(self.scenarioTable, 1)
 
-        buttonsRow = QHBoxLayout()
         self.addScenarioButton = QPushButton(self.lan.get("batchAddScenario", "Add scenario"))
         self.addScenarioButton.clicked.connect(lambda: self.addOptimizationScenarioRow())
-        buttonsRow.addWidget(self.addScenarioButton)
         self.removeScenarioButton = QPushButton(self.lan.get("batchRemoveScenario", "Remove"))
         self.removeScenarioButton.clicked.connect(self.removeOptimizationScenarioRow)
-        buttonsRow.addWidget(self.removeScenarioButton)
-        layout.addLayout(buttonsRow)
+        layout.addLayout(buttonRow(self.addScenarioButton, self.removeScenarioButton))
 
         self.tabs.addTab(tab, self.lan.get("batchTabOptimization", "Optimization"))
 

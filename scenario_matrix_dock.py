@@ -1,6 +1,6 @@
 # Scenario matrix results panel and the dialog that chooses what a matrix run covers
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog,
                                QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
                                QPushButton, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
@@ -12,7 +12,7 @@ import scenario_matrix
 import schedule_rules
 import simulation_runner
 import stops_model
-from ui_kit import patternCaptionFor, stopsCountText
+from ui_kit import WindowFooter, patternCaptionFor, scrolledPage, stopsCountText
 
 # Value modes of the matrix table
 VALUE_MODE_RAW = "raw"
@@ -460,8 +460,10 @@ class ScenarioMatrixDialog(QDialog):
 
         self.setWindowTitle(self.lan.get("matrixDialogTitle", "Scenario matrix"))
         self.setMinimumWidth(460)
+        self.resize(480, 620)
 
-        layout = QVBoxLayout(self)
+        outerLayout = QVBoxLayout(self)
+        layout = scrolledPage(outerLayout)
         hintLabel = QLabel(self.lan.get(
             "matrixDialogHint",
             "Raw theoretical travel times for every combination below, in both directions."))
@@ -515,15 +517,13 @@ class ScenarioMatrixDialog(QDialog):
             patternLayout.addWidget(check)
             self.patternChecks[patternKey] = check
         layout.addWidget(patternGroup)
+        layout.addStretch(1)
 
         self.summaryLabel = QLabel()
-        layout.addWidget(self.summaryLabel)
+        outerLayout.addWidget(self.summaryLabel)
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                          | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.accept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, self.lan, self.lan.get("mainMatrix", "Calculate scenarios"), self.accept, isEnterMain=True)
+        outerLayout.addWidget(self.footer)
 
         self.updateSummary()
 
@@ -547,7 +547,7 @@ class ScenarioMatrixDialog(QDialog):
         template = self.lan.get("matrixPassCount", "{count} engine passes, both directions included")
         self.summaryLabel.setText(template.format(count=passCount))
         isRunnable = bool(passCount and self.selectedVehicleIndices())
-        self.buttonBox.button(QDialogButtonBox.StandardButton.Ok).setEnabled(isRunnable)
+        self.footer.mainButton.setEnabled(isRunnable)
 
     # The request the main window starts the worker with
     def getRequest(self):

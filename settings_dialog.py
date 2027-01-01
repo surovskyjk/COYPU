@@ -2,20 +2,28 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QTableWidget, QTableWidgetItem,
-                               QHeaderView, QDialogButtonBox, QMessageBox, QKeySequenceEdit,
+                               QHeaderView, QMessageBox, QKeySequenceEdit,
                                QCheckBox)
+
+from ui_kit import WindowFooter
 
 COLUMN_COMMAND = 0
 COLUMN_ALIAS = 1
 COLUMN_SHORTCUT = 2
 
+# The name a command has in the file of the shortcuts, the table shows its caption
+COMMAND_NAME_ROLE = Qt.ItemDataRole.UserRole + 1
+
 
 class ShortcutSettingsDialog(QDialog):
-    def __init__(self, commands, floatingInputEnabled, lan, parent=None):
+    def __init__(self, commands, floatingInputEnabled, lan, parent=None, captions=None):
         super().__init__(parent)
         self.lan = lan
+        # Names of the commands as the ribbon shows them, by the name of the action
+        self.captions = captions or {}
         self.setWindowTitle(lan.get("shortcutSettings", "Shortcuts"))
         self.setMinimumSize(520, 400)
+        self.resize(820, 600)
 
         layout = QVBoxLayout(self)
 
@@ -25,7 +33,10 @@ class ShortcutSettingsDialog(QDialog):
             lan.get("shortcutAlias", "Alias"),
             lan.get("shortcutKey", "Shortcut"),
         ])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(COLUMN_COMMAND, QHeaderView.ResizeMode.Stretch)
+        self.table.setColumnWidth(COLUMN_ALIAS, 150)
+        self.table.setColumnWidth(COLUMN_SHORTCUT, 220)
         self.populateTable(commands)
         layout.addWidget(self.table)
 
@@ -34,15 +45,15 @@ class ShortcutSettingsDialog(QDialog):
         self.floatingInputCheckBox.setChecked(floatingInputEnabled)
         layout.addWidget(self.floatingInputCheckBox)
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.validateAndAccept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, lan, lan.get("mainShortcuts", "Save shortcuts"), self.validateAndAccept)
+        layout.addWidget(self.footer)
 
     # Fill the table with one row per command, the command name column stays read only
     def populateTable(self, commands):
         for row, command in enumerate(commands):
-            nameItem = QTableWidgetItem(command.get("commandName", ""))
+            commandName = command.get("commandName", "")
+            nameItem = QTableWidgetItem(self.captions.get(command.get("action", "")) or commandName)
+            nameItem.setData(COMMAND_NAME_ROLE, commandName)
             nameItem.setFlags(nameItem.flags() & ~Qt.ItemFlag.ItemIsEditable)
             nameItem.setData(Qt.ItemDataRole.UserRole, command.get("action", ""))
             self.table.setItem(row, COLUMN_COMMAND, nameItem)
@@ -74,7 +85,7 @@ class ShortcutSettingsDialog(QDialog):
             aliasItem = self.table.item(row, COLUMN_ALIAS)
             keyEditor = self.table.cellWidget(row, COLUMN_SHORTCUT)
             commands.append({
-                "commandName": nameItem.text(),
+                "commandName": nameItem.data(COMMAND_NAME_ROLE),
                 "action": nameItem.data(Qt.ItemDataRole.UserRole),
                 "alias": aliasItem.text().strip(),
                 "shortcut": keyEditor.keySequence().toString(),

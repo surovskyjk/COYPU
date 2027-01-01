@@ -208,11 +208,11 @@ The lowest and the highest stationing are the endpoints and default to on in all
 Os. Manual Sp and Ex ticks are shown in italics with a tooltip. The Stops Settings
 dialog has the table, the active pattern selector (the pattern the simulation, the map and the statistics use), the
 Sp threshold with its automatic switch, live counters such as "Os 12 - Sp 5 - Ex 2", a CSV import and export, and a
-warning on OK when a pattern has fewer than two stops. The engine, the map and the reports keep reading the active
+warning on confirming when a pattern has fewer than two stops. The engine, the map and the reports keep reading the active
 pattern as a plain list of stops, so nothing downstream changed. Changing the active pattern re-runs an existing
 simulation. The same pattern can be chosen from the **Stopping pattern** selector next to the direction toggle in
-the Simulation ribbon, which shows the stop count of every pattern and stays in step with the dialog. OK without
-any edit changes nothing and re-runs nothing.
+the Simulation ribbon, which shows the stop count of every pattern and stays in step with the dialog. Confirming
+without any edit changes nothing and re-runs nothing.
 
 A `stopId` is never reused: a new stop gets the highest number in use plus one, and a CSV imported into the dialog
 keeps the ids of rows that match an existing stop by name and by stationing within 1 m.
