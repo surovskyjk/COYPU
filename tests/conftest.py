@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QApplication
 import default_values
 import geometry_engine
 import gui  # registers the web engine before the application exists
+import number_format
 import project_file
 import readfile
 import sample_line
@@ -52,8 +53,18 @@ def isolatedSettings(tmp_path_factory):
     patcher.setattr(gui, "QSettings",
                     lambda *_: QSettings(str(folder / "settings.ini"), QSettings.Format.IniFormat))
     patcher.setattr(project_file, "getWritableRoot", lambda: folder)
+    # A snapshot saved by the window of one test would make the next window ask whether to restore it
+    patcher.setattr(project_file, "AUTO_SAVE_INTERVAL_MS", 24 * 60 * 60 * 1000)
     yield
     patcher.undo()
+
+
+# A window of an earlier test leaves its language behind, every test starts with English numbers
+@pytest.fixture(autouse=True)
+def englishNumbers(monkeypatch):
+    monkeypatch.setattr(number_format, "activeLanguageCode", "en")
+
+
 @pytest.fixture(scope="session")
 def landXmlText():
     return sample_line.buildLandXml()
