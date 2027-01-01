@@ -13,7 +13,7 @@
   of its configuration next to the executable (see [Where settings and data live](#where-settings-and-data-live)).
 
 To run COYPU from the source code instead (on any system where PySide6 with Qt WebEngine is available), you
-need Python; version 3.14 was used during development. Install the pinned dependencies and start
+need Python and Git; Python 3.14 was used during development. Install the pinned dependencies and start
 `main.py`:
 
 ```
