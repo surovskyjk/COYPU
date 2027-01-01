@@ -3,73 +3,76 @@ import numpy as np
 import pyqtgraph as pg
 import pyqtgraph.exporters
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor
+from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QFileDialog, QMenu, QToolBar
 
+import design_look
 import icons
+import number_format
 
-# Single source of truth for every series colour used across the application
+# Vehicles that can be drawn together, one form per MAX_VEHICLES slot
+VEHICLE_FORM_COUNT = 5
+
+# Batch variants told apart on one plot before the forms start to repeat
+VARIANT_FORM_COUNT = 10
+
+# Form of every series: "colour" is a position in the chart colours of the active look or the name
+# of a token, "dash" is a position in its line patterns. Two series of one plot always differ in
+# the pattern or the width as well, so a black and white print stays readable
 SERIES_STYLES = {
-    "cant": {"color": "#111111", "width": 2},
-    "cantPossible": {"color": "#2e9e4f", "width": 2},
-    "cDef100": {"color": "#d64545", "width": 2},
-    "cDef130": {"color": "#0f8b8d", "width": 2},
-    "cDef150": {"color": "#8a4fd3", "width": 2},
-    "cDefK": {"color": "#4a7fd4", "width": 2},
-    "cantDef100": {"color": "#e8734a", "width": 2, "dash": True},
-    "cantDef130": {"color": "#35b6c4", "width": 2, "dash": True},
-    "cantDef150": {"color": "#b06fe0", "width": 2, "dash": True},
-    "cantDefK": {"color": "#5b8ede", "width": 2, "dash": True},
-    "curvature": {"color": "#00b4d8", "width": 3},
-    "curvatureBaseline": {"color": "#888888", "width": 2, "dash": True},
-    "speedLimits": {"color": "#111111", "width": 2},
-    "speedLimits100": {"color": "#d64545", "width": 2},
-    "speedLimits130": {"color": "#0f8b8d", "width": 2},
-    "speedLimits150": {"color": "#8a4fd3", "width": 2},
-    "speedLimitsK": {"color": "#4a7fd4", "width": 2},
-    "slewPositive": {"color": "#e0703d", "width": 2},
-    "slewNegative": {"color": "#3d8fe0", "width": 2},
-    "slewThreshold": {"color": "#d64545", "width": 1, "dash": True},
-    "profile": {"color": "#8a8a8a", "width": 2},
-    "simulated": {"color": "#d19a66", "width": 2},
+    "cant": {"colour": 0, "width": 2},
+    "cantPossible": {"colour": 0, "width": 2, "dash": 1},
+    "cDef100": {"colour": 1, "width": 1.5, "dash": 1},
+    "cDef130": {"colour": 1, "width": 1.5, "dash": 2},
+    "cDef150": {"colour": 1, "width": 1.5, "dash": 3},
+    "cDefK": {"colour": 1, "width": 1.5},
+    "cantDef100": {"colour": 2, "width": 1.5, "dash": 1},
+    "cantDef130": {"colour": 2, "width": 1.5, "dash": 2},
+    "cantDef150": {"colour": 2, "width": 1.5, "dash": 3},
+    "cantDefK": {"colour": 2, "width": 1.5},
+    "curvature": {"colour": 3, "width": 3},
+    "curvatureBaseline": {"colour": 3, "width": 1, "dash": 1},
+    "speedLimits": {"colour": 1, "width": 1.5},
+    "speedLimits100": {"colour": 2, "width": 1.5, "dash": 1},
+    "speedLimits130": {"colour": 2, "width": 1.5, "dash": 2},
+    "speedLimits150": {"colour": 2, "width": 1.5, "dash": 3},
+    "speedLimitsK": {"colour": 2, "width": 1.5},
+    "slewPositive": {"colour": 0, "width": 2},
+    "slewNegative": {"colour": 1, "width": 2, "dash": 1},
+    "profile": {"colour": 0, "width": 2},
 }
 
-# Per vehicle colour banks mirroring the previous matplotlib palettes, one entry per MAX_VEHICLES slot
-VEHICLE_SPEED_COLORS = ["#d64545", "#2e9e4f", "#4a7fd4", "#a04fd6", "#d68f2e"]
-VEHICLE_LIMIT_COLORS = ["#f0a0a0", "#a8dcae", "#a8c8ef", "#d4a8ef", "#f0d0a0"]
-VEHICLE_TRACTION_COLORS = ["#2e9e4f", "#63d17c", "#1c6b34", "#7fd68a", "#0f7a2e"]
-VEHICLE_BRAKING_COLORS = ["#d64545", "#8f2020", "#f08e8e", "#b03030", "#f0aaaa"]
-VEHICLE_RESISTANCE_COLORS = ["#e08a2e", "#f0a95c", "#c9a227", "#f0c67a", "#b8801a"]
+# Speed is the thick line of a vehicle, the permitted speed the thin one. Forces keep one colour
+# per kind and take the pattern from the vehicle
+for vehicleSlot in range(VEHICLE_FORM_COUNT):
+    slotColour, slotDash = vehicleSlot % 4, vehicleSlot % 4
+    slotWidth = 2 if vehicleSlot < 4 else 3
+    SERIES_STYLES[f"vehicleSpeed{vehicleSlot}"] = {"colour": slotColour, "width": slotWidth, "dash": slotDash}
+    SERIES_STYLES[f"vehicleLimit{vehicleSlot}"] = {"colour": slotColour if vehicleSlot else "ink", "width": 1,
+                                                   "dash": slotDash}
+    for forceSlot, forceName in enumerate(("vehicleTraction", "vehicleBraking", "vehicleResistance")):
+        SERIES_STYLES[f"{forceName}{vehicleSlot}"] = {"colour": forceSlot, "width": slotWidth - vehicleSlot % 2,
+                                                      "dash": (forceSlot + vehicleSlot) % 4}
 
-# Qualitative colour bank for overlaying an arbitrary number of batch variants on one plot
-VARIANT_COLORS = ["#d64545", "#2e9e4f", "#4a7fd4", "#a04fd6", "#d68f2e",
-                   "#0f8b8d", "#e377c2", "#8c564b", "#bcbd22", "#17becf"]
-
-# Series that keep the theme foreground colour so they stay readable on both themes
-FOREGROUND_SERIES = ("cant", "speedLimits")
+# The first four variants take a colour and a pattern each, the next ones mix them and get thinner
+for variantSlot in range(VARIANT_FORM_COUNT):
+    SERIES_STYLES[f"variant{variantSlot}"] = {
+        "colour": variantSlot % 4, "dash": (variantSlot + variantSlot // 4) % 4,
+        "width": (2, 1.25, 3)[variantSlot // 4]}
 
 # Interaction mode identifiers exposed through the plot context menu
 MODE_BOX_ZOOM = "boxZoom"
 MODE_PAN = "pan"
 MODE_AXIS_LOCK = "axisLock"
 
-# Matplotlib tableau colour names still used by the popup series descriptors
-TAB_COLORS = {
-    "tab:blue": "#1f77b4",
-    "tab:orange": "#ff7f0e",
-    "tab:green": "#2ca02c",
-    "tab:red": "#d62728",
-    "tab:purple": "#9467bd",
-    "tab:brown": "#8c564b",
-    "tab:pink": "#e377c2",
-    "tab:gray": "#7f7f7f",
-    "tab:grey": "#7f7f7f",
-    "tab:olive": "#bcbd22",
-    "tab:cyan": "#17becf",
-}
+# Token of a line that belongs to no series
+FALLBACK_COLOR = "inkSoft"
 
-# Colour used when a descriptor names something Qt cannot resolve
-FALLBACK_COLOR = "#888888"
+# Thin lines of stations, so nobody takes them for the cursor
+STATION_MARKER_COLOR = "lineStrong"
+
+# The cursor shared by every plot
+CURSOR_LINE_WIDTH = 2
 
 # Captions of vertical markers hug the bottom axis, clear of a top corner legend
 MARKER_LABEL_POSITION_VERTICAL = 0.02
@@ -96,29 +99,38 @@ LEGEND_OFFSETS = {
 }
 
 
-# Translate a colour name into something QColor accepts
+# Colour of the active look by a position in the chart colours or by the name of a token
 def resolveColor(color):
-    if not isinstance(color, str):
-        return color if color is not None else FALLBACK_COLOR
-
-    mapped = TAB_COLORS.get(color.lower())
-    if mapped is not None:
-        return mapped
-    if QColor.isValidColorName(color):
-        return color
-    return FALLBACK_COLOR
+    tokens = design_look.currentTokens()
+    if color is None:
+        color = FALLBACK_COLOR
+    if isinstance(color, int):
+        return tokens["series"][color]
+    # Anything else is already a colour Qt understands
+    return tokens[color] if isinstance(color, str) and color in tokens else color
 
 
-# Build a pen from the shared style table with optional overrides
-def penFor(seriesKey, color=None, width=None, dash=None):
+# Pen of one series from the shared style table, in the colours of the active look
+def penFor(seriesKey, width=None, alpha=None):
     style = SERIES_STYLES.get(seriesKey, {})
-    penColor = resolveColor(color or style.get("color", FALLBACK_COLOR))
     penWidth = width if width is not None else style.get("width", 2)
-    useDash = style.get("dash", False) if dash is None else dash
 
-    if useDash:
-        return pg.mkPen(penColor, width=penWidth, style=Qt.PenStyle.DashLine)
-    return pg.mkPen(penColor, width=penWidth)
+    pen = pg.mkPen(resolveColor(style.get("colour")), width=penWidth)
+    # The patterns are in pixels, Qt counts them in widths of the pen
+    dashPattern = design_look.currentTokens()["dash"][style.get("dash", 0)]
+    if dashPattern:
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setDashPattern([length / penWidth for length in dashPattern])
+    if alpha is not None:
+        penColor = pen.color()
+        penColor.setAlphaF(float(alpha))
+        pen.setColor(penColor)
+    return pen
+
+
+# Colour of one series, for a caption that belongs to its line
+def seriesColor(seriesKey):
+    return resolveColor(SERIES_STYLES.get(seriesKey, {}).get("colour"))
 
 
 # Translate a matplotlib style line style string into a Qt pen style
@@ -138,7 +150,18 @@ def symbolFromMarker(marker):
     return markerMap.get(marker)
 
 
-class FractionAxisItem(pg.AxisItem):
+class LocalAxisItem(pg.AxisItem):
+    # Values stay in the unit the axis names, never scaled by a power of ten in the caption
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.enableAutoSIPrefix(False)
+
+    # Tick values with the decimal mark, thousands and minus sign of the active language
+    def tickStrings(self, values, scale, spacing):
+        return [number_format.localise(text) for text in super().tickStrings(values, scale, spacing)]
+
+
+class FractionAxisItem(LocalAxisItem):
     # Render curvature tick values as a one over radius fraction
     def tickStrings(self, values, scale, spacing):
         labels = []
@@ -146,8 +169,8 @@ class FractionAxisItem(pg.AxisItem):
             if abs(value) < 1e-9:
                 labels.append("0")
                 continue
-            sign = "-" if value < 0 else ""
-            labels.append(f"{sign}1/{abs(int(round(1.0 / value)))}")
+            sign = number_format.MINUS_SIGN if value < 0 else ""
+            labels.append(f"{sign}1/{number_format.number(abs(int(round(1.0 / value))))}")
         return labels
 
 
@@ -160,7 +183,7 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
 
         self.lan = lan
         self.isDark = False
-        self.tokens = None
+        self.tokens = design_look.currentTokens()
 
         self.plotItems = {}
         self.plotLegends = {}
@@ -201,11 +224,11 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
     # Register a plot row and wire its legend, crosshair and context menu
     def addPlotRow(self, plotKey, row, leftLabel="", bottomLabel="", rightAxis=None,
                    withLegend=True, withCrosshair=True, legendCorner="topLeft"):
-        axisItems = {}
+        axisItems = {side: LocalAxisItem(side) for side in ("left", "bottom")}
         if rightAxis == "fraction":
             axisItems["right"] = FractionAxisItem("right")
 
-        plotItem = self.addPlot(row=row, col=0, axisItems=axisItems or None)
+        plotItem = self.addPlot(row=row, col=0, axisItems=axisItems)
         plotItem.showGrid(x=True, y=True, alpha=0.3)
         plotItem.setLabel("left", leftLabel)
         plotItem.setLabel("bottom", bottomLabel)
@@ -223,7 +246,7 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
         if withLegend:
             # Tight vertical spacing keeps the legend compact over the data
             legend = plotItem.addLegend(offset=LEGEND_OFFSETS.get(legendCorner, (10, 10)),
-                                        verSpacing=-6, horSpacing=6, labelTextSize="7pt")
+                                        verSpacing=-6, horSpacing=6, labelTextSize=f"{design_look.sizePx('note')}px")
             legend.layout.setContentsMargins(2, 1, 2, 1)
             self.plotLegends[plotKey] = legend
 
@@ -341,8 +364,8 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
             self.zeroLockBusy.discard(plotKey)
 
     # Add or replace one curve, the registry keeps everything needed to redraw it
-    def setSeriesData(self, plotKey, seriesKey, x, y, name="", styleKey=None, color=None,
-                      width=None, dash=None, step=False, symbol=None, onRight=False,
+    def setSeriesData(self, plotKey, seriesKey, x, y, name="", styleKey=None,
+                      width=None, step=False, symbol=None, onRight=False,
                       isVisible=True, alpha=None):
         plotItem = self.plotItems.get(plotKey)
         if plotItem is None:
@@ -353,11 +376,8 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
         if xValues.size == 0 or yValues.size == 0:
             return None
 
-        pen = penFor(styleKey or seriesKey, color=color, width=width, dash=dash)
-        if alpha is not None:
-            penColor = pen.color()
-            penColor.setAlphaF(float(alpha))
-            pen.setColor(penColor)
+        formKey = styleKey or seriesKey
+        pen = penFor(formKey, width=width, alpha=alpha)
 
         plotArgs = {"pen": pen, "connect": "finite", "name": name or None}
         if step:
@@ -381,6 +401,7 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
             "item": item,
             "name": name,
             "pen": pen,
+            "form": (formKey, width, alpha),
             "step": step,
             "symbol": symbol,
             "onRight": onRight,
@@ -448,8 +469,6 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
 
     # Draw one labelled vertical line per station on every registered plot
     def refreshStationMarkers(self):
-        foreground = self.tokens["plotForeground"] if self.tokens else "#666666"
-
         for plotKey, plotItem in self.plotItems.items():
             for marker in self.plotStationMarkers.get(plotKey, []):
                 plotItem.removeItem(marker)
@@ -460,8 +479,8 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
                 continue
 
             for stationKm, stationName in self.stationList:
-                marker = self.buildMarker(plotItem, float(stationKm), 90, "#8a8a8a",
-                                          stationName, foreground)
+                marker = self.buildMarker(plotItem, float(stationKm), 90, STATION_MARKER_COLOR,
+                                          stationName, "ink")
                 self.plotStationMarkers[plotKey].append(marker)
 
         self.updateMarkerAnchors()
@@ -476,19 +495,33 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
             # Captions stay horizontal, a rotated caption is taller than a stacked plot
             labelPosition = (MARKER_LABEL_POSITION_VERTICAL if isVertical
                              else MARKER_LABEL_POSITION_HORIZONTAL)
-            labelOpts = {"position": labelPosition, "color": labelColor,
+            labelOpts = {"position": labelPosition, "color": resolveColor(labelColor),
                          "fill": None, "anchor": (0.0, 1.0)}
 
         marker = pg.InfiniteLine(pos=float(position), angle=angle, movable=False,
-                                 pen=pg.mkPen(color, width=1, style=penStyle),
+                                 pen=pg.mkPen(resolveColor(color), width=1, style=penStyle),
                                  label=label or None, labelOpts=labelOpts)
         plotItem.addItem(marker, ignoreBounds=True)
+        # Names of the colours, read again when the look changes
+        marker.colourRoles = (color, labelColor, penStyle)
+        # Text for a detached window, also where this plot does not draw it
+        marker.caption = label
 
         if label:
             self.managedMarkers.append((plotItem, marker, isVertical))
             self.trackPlotRange(plotItem)
 
         return marker
+
+    # Give one marker line and its caption the colours of the active look
+    def recolourMarker(self, item):
+        roles = getattr(item, "colourRoles", None)
+        if roles is None:
+            return
+        color, labelColor, penStyle = roles
+        item.setPen(pg.mkPen(resolveColor(color), width=1, style=penStyle))
+        if getattr(item, "label", None) is not None:
+            item.label.setColor(resolveColor(labelColor))
 
     # Drop a marker from the anchor bookkeeping when its plot is cleared
     def forgetMarker(self, marker):
@@ -537,38 +570,48 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
     # Apply the active theme to the canvas, the axes and the crosshairs
     def applyTheme(self, isDark, tokens=None):
         self.isDark = isDark
-        self.tokens = tokens
+        self.tokens = tokens or design_look.currentTokens()
+        foreground = self.tokens["ink"]
 
-        background = tokens["plotBackground"] if tokens else ("#1e1e1e" if isDark else "#ffffff")
-        foreground = tokens["plotForeground"] if tokens else ("#e6e6e6" if isDark else "#1c1c1c")
-
-        self.setBackground(background)
+        self.setBackground(self.tokens["surface"])
 
         for plotItem in self.plotItems.values():
             for axisName in ("left", "bottom", "right", "top"):
                 axis = plotItem.getAxis(axisName)
                 if axis is None:
                     continue
-                axis.setPen(foreground)
+                axis.setPen(self.tokens["lineStrong"])
                 axis.setTextPen(foreground)
 
-        crosshairPen = pg.mkPen(color="#4a90d9" if isDark else "#2f6fb5", width=1,
-                                style=Qt.PenStyle.DashLine)
+        crosshairPen = pg.mkPen(color=self.tokens["accent"], width=CURSOR_LINE_WIDTH)
         for crosshair in self.plotCrosshairs.values():
             crosshair.setPen(crosshairPen)
 
         if self.readoutLabel is not None:
             self.readoutLabel.setColor(foreground)
 
-        # Series drawn in the foreground colour need a new pen on every theme switch
-        for plotKey, seriesMap in self.plotSeries.items():
-            for seriesKey, entry in seriesMap.items():
-                if seriesKey in FOREGROUND_SERIES:
-                    entry["pen"] = pg.mkPen(foreground, width=2)
-                    entry["item"].setPen(entry["pen"])
+        # Every curve takes its colour from the look, so all of them need a new pen
+        for seriesMap in self.plotSeries.values():
+            for entry in seriesMap.values():
+                formKey, width, alpha = entry["form"]
+                entry["pen"] = penFor(formKey, width=width, alpha=alpha)
+                entry["item"].setPen(entry["pen"])
+                if entry["symbol"]:
+                    entry["item"].setSymbolPen(pg.mkPen(entry["pen"].color()))
+                    entry["item"].setSymbolBrush(entry["pen"].color())
 
-        for legend in self.plotLegends.values():
+        for plotItem in self.plotItems.values():
+            for item in plotItem.items:
+                self.recolourMarker(item)
+
+        for plotKey, seriesKey in self.highlightedSeries.items():
+            if seriesKey is not None:
+                self.highlightSeries(plotKey, seriesKey)
+
+        # The captions keep the colour they were created with, so the legends are built again
+        for plotKey, legend in self.plotLegends.items():
             legend.setLabelTextColor(foreground)
+            self.rebuildLegend(plotKey)
 
         self.refreshStationMarkers()
 
@@ -651,8 +694,8 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
     # Chainage formatted in the active distance unit, used by every readout
     def formatChainage(self, stationKm):
         if self.useKmh:
-            return f"{stationKm:.3f} {self.distanceUnitLabel()}"
-        return f"{stationKm * 1000.0:.1f} {self.distanceUnitLabel()}"
+            return number_format.chainage(stationKm)
+        return f"{number_format.number(stationKm * 1000.0, 1)} {self.distanceUnitLabel()}"
 
     # Value of one registered curve at a chainage, NaN outside the range it actually covers
     def seriesValueAt(self, plotKey, seriesKey, stationKm):
@@ -785,11 +828,11 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
             penColor = pen.color()
 
             if seriesKey is None:
+                entry["item"].setPen(pen)
+                continue
+            if currentKey == seriesKey:
                 penColor.setAlphaF(1.0)
-                pen.setWidth(entry["pen"].width())
-            elif currentKey == seriesKey:
-                penColor.setAlphaF(1.0)
-                pen.setWidth(max(entry["pen"].width() + 1, 3))
+                pen.setWidthF(max(entry["pen"].widthF() + 1, 3))
             else:
                 penColor.setAlphaF(0.25)
 
@@ -886,7 +929,7 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
                 "x": entry["x"],
                 "y": entry["y"],
                 "label": entry["name"],
-                "color": entry["pen"].color().name(),
+                "form": entry["form"],
                 "step": entry["step"],
                 "marker": entry["symbol"],
             }
@@ -946,14 +989,11 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
         for item in plotItem.items:
             if not item.isVisible() or any(item is skipped for skipped in skippedItems):
                 continue
-            if isinstance(item, pg.InfiniteLine):
+            if hasattr(item, "colourRoles"):
                 # Stop lines and threshold guides a dock drew itself, rebuilt with the same look
-                label = getattr(item, "label", None)
                 targetWidget.buildMarker(
-                    targetPlot, item.value(), item.angle, item.pen.color(),
-                    label.format if label is not None else "",
-                    label.color if label is not None else None,
-                    item.pen.style())
+                    targetPlot, item.value(), item.angle, item.colourRoles[0],
+                    item.caption, *item.colourRoles[1:])
             elif isinstance(item, pg.TextItem):
                 # Free captions such as the profile gradients
                 anchor = item.anchor

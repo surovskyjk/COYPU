@@ -1,139 +1,145 @@
-# Modern ribbon style tabbed command bar built from QToolButton groups
-from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy,
-                               QTabWidget, QToolButton, QVBoxLayout, QWidget)
+# Ribbon of the main window: one row of the logo, the tabs and the command field, one row of commands
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QStackedWidget,
+                               QTabBar, QToolButton, QVBoxLayout, QWidget)
 
-# Icon size used by the large buttons of a ribbon group
-LARGE_ICON_SIZE = QSize(26, 26)
+import design_look
+import icons
 
-# Icon size used by the compact buttons of a ribbon group
-COMPACT_ICON_SIZE = QSize(18, 18)
+# Icon size of the commands
+RIBBON_ICON_SIZE = QSize(20, 20)
 
 # Pixels scrolled per wheel notch or per overflow arrow click
 RIBBON_SCROLL_STEP = 80
 
 # Dynamic property marking the independently checkable data series buttons
-SERIES_TOGGLE_PROPERTY = "seriesToggle"
+SERIES_TOGGLE_PROPERTY = "series"
 
-# Dynamic property marking a button whose action discards results, tinted by the theme stylesheet
-DESTRUCTIVE_BUTTON_PROPERTY = "destructiveAction"
+# Dynamic property marking a command of the ribbon, icon above its name
+RIBBON_BUTTON_PROPERTY = "ribbonCommand"
+
+HEADER_HEIGHT = 44
+COMMAND_ROW_HEIGHT = 66
+LOGO_SIZE = 28
+COMMAND_FIELD_WIDTH = 236
+COMMAND_FIELD_MIN_WIDTH = 110
 
 
-class RibbonGroup(QWidget):
-    def __init__(self, title, titleKey=None, parent=None):
-        super().__init__(parent)
-
-        self.titleKey = titleKey
-        self.buttons = []
-
-        outerLayout = QVBoxLayout(self)
-        outerLayout.setContentsMargins(4, 2, 4, 2)
-        outerLayout.setSpacing(2)
-
-        self.buttonRow = QWidget()
-        self.buttonLayout = QHBoxLayout(self.buttonRow)
-        self.buttonLayout.setContentsMargins(0, 0, 0, 0)
-        self.buttonLayout.setSpacing(2)
-        self.buttonLayout.setAlignment(Qt.AlignmentFlag.AlignLeft)
-
-        self.titleLabel = QLabel(title)
-        self.titleLabel.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.titleLabel.setStyleSheet("font-size: 10px; color: palette(mid);")
-
-        outerLayout.addWidget(self.buttonRow, stretch=1)
-        outerLayout.addWidget(self.titleLabel, stretch=0)
-
-    # Add an existing QAction to the group as a large or compact tool button
-    def addAction(self, action, isLarge=True, shortKey=None):
-        button = QToolButton()
-        button.setDefaultAction(action)
-        button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
-
-        if isLarge:
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-            button.setIconSize(LARGE_ICON_SIZE)
-            button.setMinimumWidth(70)
-            button.setMaximumWidth(112)
-        else:
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-            button.setIconSize(COMPACT_ICON_SIZE)
-            button.setMaximumWidth(168)
-
-        # Smaller text buys more characters per line so captions wrap instead of truncating
-        button.setStyleSheet("QToolButton { font-size: 9px; }")
-
-        # The marker lets the stylesheet tint only the data series toggles
-        button.setProperty(SERIES_TOGGLE_PROPERTY,
-                           bool(action.property(SERIES_TOGGLE_PROPERTY)))
-
-        self.buttonLayout.addWidget(button)
-        self.buttons.append((button, action, shortKey))
-        self.applyButtonText(button, action, shortKey, None)
-        return button
-
-    # Add an arbitrary widget such as a combo box to the group
-    def addWidget(self, widget):
-        self.buttonLayout.addWidget(widget)
-        return widget
-
-    # Replace the caption shown under the button row
-    def setTitle(self, title):
-        self.titleLabel.setText(title)
-
-    # Show the compact label on the button and keep the full text as a tooltip
-    def applyButtonText(self, button, action, shortKey, lan):
-        fullText = action.text()
-
-        shortText = fullText
-        if shortKey and lan is not None:
-            shortText = lan.get(shortKey, fullText)
-        elif shortKey:
-            shortText = shortKey
-
-        button.setText(shortText)
-
-        # An action carrying its own tooltip wins over the plain full caption
-        actionToolTip = action.toolTip()
-        button.setToolTip(actionToolTip if actionToolTip and actionToolTip != fullText
-                          else fullText)
-
-    # Refresh every button caption and the group title after a language change
-    def retranslate(self, lan):
-        if self.titleKey:
-            self.titleLabel.setText(lan.get(self.titleKey, self.titleLabel.text()))
-
-        for button, action, shortKey in self.buttons:
-            self.applyButtonText(button, action, shortKey, lan)
+# Give a tool button the form of a command, icon on top and the name in one line below it
+def formCommand(button, isMain=False):
+    button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+    button.setIconSize(RIBBON_ICON_SIZE)
+    button.setProperty(RIBBON_BUTTON_PROPERTY, True)
+    button.setProperty("primary", isMain)
+    button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+    return button
 
 
 class RibbonPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
-
-        self.groups = []
-
+        self.lan = None
+        self.captions = []
+        self.focusOrder = []
         self.pageLayout = QHBoxLayout(self)
-        self.pageLayout.setContentsMargins(4, 4, 4, 2)
-        self.pageLayout.setSpacing(2)
+        self.pageLayout.setContentsMargins(8, 4, 4, 4)
+        self.pageLayout.setSpacing(1)
         self.pageLayout.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
-    # Create a titled group of commands and append a separator after it
-    def addGroup(self, title, titleKey=None):
-        group = RibbonGroup(title, titleKey)
-        self.pageLayout.addWidget(group)
+    # Command of the row. The short caption stands on the button, the full name in its tooltip
+    def addAction(self, action, shortKey=None, mainIcon=None):
+        button = QToolButton()
+        button.setDefaultAction(action)
+        formCommand(button, mainIcon is not None)
+        button.mainIcon = mainIcon
+        self.pageLayout.addWidget(button)
+        self.captions.append((button, action, shortKey))
+        self.applyCaption(button, action, shortKey)
+        # Any change of the action, such as a new icon, would put its full name back on the button
+        action.changed.connect(lambda: self.restoreCaption(button, action, shortKey))
+        self.enterFocusOrder(button)
+        return button
 
+    # Command that opens a menu, its caption and icon belong to the button alone
+    def addMenu(self, button, shortKey, mainIcon=None):
+        formCommand(button, mainIcon is not None)
+        button.mainIcon = mainIcon
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.pageLayout.addWidget(button)
+        self.captions.append((button, None, shortKey))
+        self.applyCaption(button, None, shortKey)
+        self.enterFocusOrder(button)
+        return button
+
+    # Choice with its name above it
+    def addSelector(self, label, combo):
+        host = QWidget()
+        layout = QVBoxLayout(host)
+        layout.setContentsMargins(6, 0, 6, 0)
+        layout.setSpacing(1)
+        layout.addWidget(label)
+        layout.addWidget(combo)
+        layout.addStretch(1)
+        label.setBuddy(combo)
+        self.pageLayout.addWidget(host)
+        self.enterFocusOrder(combo)
+        return host
+
+    def addSeparator(self):
         separator = QFrame()
-        separator.setFrameShape(QFrame.Shape.VLine)
-        separator.setFrameShadow(QFrame.Shadow.Sunken)
+        separator.setProperty("ribbonSeparator", True)
+        separator.setFixedWidth(1)
+        self.pageLayout.addSpacing(3)
         self.pageLayout.addWidget(separator)
+        self.pageLayout.addSpacing(3)
 
-        self.groups.append(group)
-        return group
+    def restoreCaption(self, button, action, shortKey):
+        try:
+            self.applyCaption(button, action, shortKey)
+        except RuntimeError:
+            # Actions still report changes while the window is being closed
+            return
 
-    # Refresh every group of this page after a language change
+    def applyCaption(self, button, action, shortKey):
+        fullText = action.text() if action is not None else button.text()
+        shortText = self.lan.get(shortKey, fullText) if shortKey and self.lan is not None else fullText
+        button.setText(shortText)
+        # The filled button needs its icon in the colour of its text
+        if button.mainIcon:
+            button.setIcon(icons.makeIconOnFill(button.mainIcon))
+        if action is not None:
+            tip = action.toolTip() or fullText
+            shortcut = action.shortcut().toString() if not action.shortcut().isEmpty() else ""
+            button.setToolTip(f"{tip} ({shortcut})" if shortcut else tip)
+        button.setAccessibleName(fullText or shortText)
+
     def retranslate(self, lan):
-        for group in self.groups:
-            group.retranslate(lan)
+        self.lan = lan
+        for button, action, shortKey in self.captions:
+            self.applyCaption(button, action, shortKey)
+
+    # Tab enters the row once, the arrows move inside it
+    def enterFocusOrder(self, widget):
+        self.focusOrder.append(widget)
+        widget.setFocusPolicy(Qt.FocusPolicy.TabFocus if len(self.focusOrder) == 1 else Qt.FocusPolicy.ClickFocus)
+        widget.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+            self.moveFocus(watched, -1 if event.key() == Qt.Key.Key_Left else 1)
+            return True
+        return super().eventFilter(watched, event)
+
+    def moveFocus(self, widget, step):
+        index = self.focusOrder.index(widget) + step
+        while 0 <= index < len(self.focusOrder):
+            target = self.focusOrder[index]
+            if target.isEnabled():
+                widget.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+                target.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+                target.setFocus(Qt.FocusReason.TabFocusReason)
+                return
+            index += step
 
 
 class RibbonPageContainer(QWidget):
@@ -152,6 +158,7 @@ class RibbonPageContainer(QWidget):
         self.scrollArea.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scrollArea.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.scrollArea.setWidget(page)
+        self.scrollArea.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scrollArea.viewport().installEventFilter(self)
 
         self.leftArrowButton = QToolButton()
@@ -209,48 +216,153 @@ class RibbonPageContainer(QWidget):
         self.updateArrowState()
 
 
-class RibbonBar(QTabWidget):
+class ProjectNameLabel(QLabel):
+    # Name of the project, shortened in the middle when the row has no room for all of it
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.fullText = ""
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.setProperty("soft", True)
 
+    def setFullText(self, text):
+        self.fullText = text
+        self.setToolTip(text)
+        self.elide()
+
+    def elide(self):
+        self.setText(self.fontMetrics().elidedText(self.fullText, Qt.TextElideMode.ElideMiddle, self.width()))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.elide()
+
+
+class RibbonBar(QWidget):
+    currentPageChanged = Signal(str)
+
+    def __init__(self, commandField, lookButton, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ribbonBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.commandField = commandField
         self.pages = {}
-        self.pageContainers = {}
+        self.pageKeys = []
         self.pageTitleKeys = {}
-        self.setDocumentMode(True)
+        self.lookButton = formCommand(lookButton)
+        self.lookButton.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
 
-        # Two line compact labels need a little more room than a single line
-        self.setMaximumHeight(140)
-        self.setMinimumHeight(140)
+        rootLayout = QVBoxLayout(self)
+        rootLayout.setContentsMargins(0, 0, 0, 0)
+        rootLayout.setSpacing(0)
+
+        header = QWidget()
+        header.setFixedHeight(HEADER_HEIGHT)
+        headerLayout = QHBoxLayout(header)
+        headerLayout.setContentsMargins(14, 0, 14, 0)
+        headerLayout.setSpacing(10)
+        self.logoLabel = QLabel()
+        self.logoLabel.setFixedSize(LOGO_SIZE, LOGO_SIZE)
+        self.nameLabel = QLabel("<b>COYPU</b> Speed")
+        self.nameLabel.setProperty("appName", True)
+        self.tabBar = QTabBar()
+        self.tabBar.setExpanding(False)
+        self.tabBar.setUsesScrollButtons(False)
+        self.tabBar.setElideMode(Qt.TextElideMode.ElideNone)
+        self.projectLabel = ProjectNameLabel()
+        headerLayout.addWidget(self.logoLabel)
+        headerLayout.addWidget(self.nameLabel)
+        headerLayout.addWidget(self.tabBar, 0, Qt.AlignmentFlag.AlignBottom)
+        headerLayout.addWidget(self.projectLabel, 1)
+        headerLayout.addWidget(commandField)
+        rootLayout.addWidget(header)
+
+        commandRow = QWidget()
+        commandRow.setObjectName("ribbonRow")
+        commandRow.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        commandRow.setFixedHeight(COMMAND_ROW_HEIGHT)
+        rowLayout = QHBoxLayout(commandRow)
+        rowLayout.setContentsMargins(0, 0, 8, 1)
+        rowLayout.setSpacing(0)
+        self.pageStack = QStackedWidget()
+        rowLayout.addWidget(self.pageStack, 1)
+        lookHost = QVBoxLayout()
+        lookHost.setContentsMargins(4, 4, 0, 4)
+        lookHost.addWidget(self.lookButton)
+        rowLayout.addLayout(lookHost)
+        rootLayout.addWidget(commandRow)
+
+        self.tabBar.currentChanged.connect(self.onTabChanged)
+        self.applyTheme()
+
+    def onTabChanged(self, index):
+        self.pageStack.setCurrentIndex(index)
+        self.tabBar.updateGeometry()
+        if 0 <= index < len(self.pageKeys):
+            self.currentPageChanged.emit(self.pageKeys[index])
 
     # Register a new ribbon tab and return its page for populating
     def addPage(self, pageKey, title, titleKey=None):
         page = RibbonPage()
-        container = RibbonPageContainer(page)
-        self.addTab(container, title)
         self.pages[pageKey] = page
-        self.pageContainers[pageKey] = container
+        self.pageKeys.append(pageKey)
         self.pageTitleKeys[pageKey] = titleKey
+        self.pageStack.addWidget(RibbonPageContainer(page))
+        self.tabBar.addTab(title)
         return page
+
+    # Tab goes from the tabs to the field, over the commands and ends at the look
+    def orderFocus(self):
+        chain = [self.tabBar, self.commandField]
+        for page in self.pages.values():
+            chain.extend(page.focusOrder)
+        chain.append(self.lookButton)
+        for first, second in zip(chain, chain[1:]):
+            QWidget.setTabOrder(first, second)
 
     # Retrieve a previously created page by its key
     def page(self, pageKey):
         return self.pages.get(pageKey)
 
-    # Update the tab captions after a language change
-    def setPageTitle(self, pageKey, title):
-        container = self.pageContainers.get(pageKey)
-        if container is None:
-            return
-        index = self.indexOf(container)
-        if index >= 0:
-            self.setTabText(index, title)
+    def setCurrentPage(self, pageKey):
+        if pageKey in self.pageKeys:
+            self.tabBar.setCurrentIndex(self.pageKeys.index(pageKey))
 
-    # Refresh every tab, group caption and button caption after a language change
+    def currentPageKey(self):
+        return self.pageKeys[self.tabBar.currentIndex()]
+
+    def setProjectName(self, text):
+        self.projectLabel.setFullText(text)
+
+    # In a narrow window the field gives way before the tabs do
+    def fitHeader(self):
+        # The tab bar keeps the width of the former texts unless it is told to measure again
+        self.tabBar.updateGeometry()
+        taken = LOGO_SIZE + self.nameLabel.sizeHint().width() + self.tabBar.sizeHint().width() + 80
+        # Scroll buttons take the room of the last tab, so they are there only when the tabs do not fit
+        self.tabBar.setUsesScrollButtons(self.width() - taken < COMMAND_FIELD_MIN_WIDTH)
+        self.commandField.setFixedWidth(max(COMMAND_FIELD_MIN_WIDTH, min(COMMAND_FIELD_WIDTH, self.width() - taken)))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fitHeader()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.fitHeader()
+
+    # The logo has a drawing of its own for a dark ground, the main buttons an icon of their own
+    def applyTheme(self):
+        for page in self.pages.values():
+            for button, action, shortKey in page.captions:
+                page.applyCaption(button, action, shortKey)
+        self.logoLabel.setPixmap(design_look.logoPixmap(LOGO_SIZE, self.devicePixelRatioF()))
+
+    # Refresh every tab and button caption after a language change
     def retranslate(self, lan):
-        for pageKey, page in self.pages.items():
+        for index, pageKey in enumerate(self.pageKeys):
             titleKey = self.pageTitleKeys.get(pageKey)
             if titleKey:
-                container = self.pageContainers.get(pageKey)
-                fallbackIndex = self.indexOf(container) if container is not None else -1
-                self.setPageTitle(pageKey, lan.get(titleKey, self.tabText(fallbackIndex)))
-            page.retranslate(lan)
+                self.tabBar.setTabText(index, lan.get(titleKey, self.tabBar.tabText(index)))
+            self.pages[pageKey].retranslate(lan)
+        self.fitHeader()

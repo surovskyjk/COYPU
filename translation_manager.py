@@ -6,6 +6,9 @@ TRANSLATIONS_DIRECTORY = "translations"
 DISPLAY_NAME_KEY = "_languageDisplayName"
 FALLBACK_LANGUAGE_CODE = "en"
 
+# Wording that written files and reports keep when the wording on screen changes
+FILE_KEY_PREFIX = "file."
+
 
 class TranslationManager:
     def __init__(self):
@@ -48,3 +51,15 @@ class TranslationManager:
         if not languageDict and langCode != FALLBACK_LANGUAGE_CODE:
             return self.getLanguage(FALLBACK_LANGUAGE_CODE)
         return languageDict
+
+    # The same dict for text that goes into files, so exports never change with the interface
+    def getFileLanguage(self, langCode):
+        return fileWording(self.getLanguage(langCode))
+
+
+# Put the frozen file wording over the wording shown on screen
+def fileWording(languageDict):
+    languageDict = languageDict or {}
+    frozen = {key[len(FILE_KEY_PREFIX):]: text for key, text in languageDict.items()
+              if key.startswith(FILE_KEY_PREFIX)}
+    return {**languageDict, **frozen}

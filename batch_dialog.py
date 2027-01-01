@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, Q
 
 import batch_config
 import geometry_engine
+import number_format
 import readfile
 import stops_model
 from ui_kit import stopsCountText
@@ -400,7 +401,7 @@ class BatchProcessingDialog(QDialog):
         self.scenarioTable.setCellWidget(row, 1, self.buildOptModeCombo(geometry_engine.LCL_OPTIMIZATION_MODES, modeLcl))
         self.scenarioTable.setCellWidget(row, 2, self.buildOptModeCombo(geometry_engine.OPTIMIZATION_MODES, modeLscsl))
         for column, value in ((3, dMaxM), (4, lMinM), (5, lkMaxM), (7, rMaxM), (8, ratioCPercent)):
-            valueInput = QLineEdit(str(value))
+            valueInput = QLineEdit(number_format.inputText(value))
             valueInput.textChanged.connect(self.refreshVariantPreview)
             self.scenarioTable.setCellWidget(row, column, valueInput)
 
@@ -431,14 +432,14 @@ class BatchProcessingDialog(QDialog):
             rMaxInput = self.scenarioTable.cellWidget(row, 7)
             ratioCInput = self.scenarioTable.cellWidget(row, 8)
             try:
-                dMaxM = float(dMaxInput.text())
-                lMinM = float(lMinInput.text())
-                lkMaxM = float(lkMaxInput.text())
+                dMaxM = number_format.parseInput(dMaxInput.text())
+                lMinM = number_format.parseInput(lMinInput.text())
+                lkMaxM = number_format.parseInput(lkMaxInput.text())
             except ValueError:
                 dMaxM, lMinM, lkMaxM = 0.0, 0.0, 0.0
             try:
-                rMaxM = float(rMaxInput.text())
-                ratioCPercent = int(float(ratioCInput.text()))
+                rMaxM = number_format.parseInput(rMaxInput.text())
+                ratioCPercent = int(number_format.parseInput(ratioCInput.text()))
             except ValueError:
                 # A malformed ceiling or ratio is reported by validateConfig, not silently defaulted
                 rMaxM, ratioCPercent = 0.0, -1
@@ -494,9 +495,9 @@ class BatchProcessingDialog(QDialog):
     def collectSweepConfig(self):
         isEnabled = self.sweepEnabledCheck.isChecked()
         try:
-            minValue = float(self.sweepMinInput.text())
-            maxValue = float(self.sweepMaxInput.text())
-            stepValue = float(self.sweepStepInput.text())
+            minValue = number_format.parseInput(self.sweepMinInput.text())
+            maxValue = number_format.parseInput(self.sweepMaxInput.text())
+            stepValue = number_format.parseInput(self.sweepStepInput.text())
         except ValueError:
             minValue = maxValue = stepValue = 0.0
             isEnabled = False
@@ -654,9 +655,9 @@ class BatchProcessingDialog(QDialog):
         paramIndex = self.sweepParamCombo.findData(sweep.get("paramKey", ""))
         if paramIndex >= 0:
             self.sweepParamCombo.setCurrentIndex(paramIndex)
-        self.sweepMinInput.setText(str(sweep.get("minValue", 0.0)))
-        self.sweepMaxInput.setText(str(sweep.get("maxValue", 0.0)))
-        self.sweepStepInput.setText(str(sweep.get("stepValue", 1.0)))
+        self.sweepMinInput.setText(number_format.inputText(sweep.get("minValue", 0.0)))
+        self.sweepMaxInput.setText(number_format.inputText(sweep.get("maxValue", 0.0)))
+        self.sweepStepInput.setText(number_format.inputText(sweep.get("stepValue", 1.0)))
 
         self.calculationModeCombo.setCurrentIndex(max(0, self.calculationModeCombo.findData(
             configData.get("calculationMode", "design"))))

@@ -15,7 +15,7 @@ class PresetManager:
         return {
             "presetVersion": PRESET_VERSION,
             "layoutGeometry": self.encodeBytes(mainWindow.saveGeometry()),
-            "layoutState": self.encodeBytes(mainWindow.saveState()),
+            "layoutState": self.encodeBytes(mainWindow.saveState(mainWindow.LAYOUT_VERSION)),
             "themeMode": mainWindow.themeManager.currentMode,
             "unitsKmh": mainWindow.toggleUnitsAction.isChecked(),
             "commands": list(mainWindow.shortcutManager.commands),
@@ -50,7 +50,8 @@ class PresetManager:
 
         layoutState = payload.get("layoutState")
         if layoutState:
-            mainWindow.restoreState(self.decodeBytes(layoutState))
+            # An arrangement saved by the older window has another number and is left alone
+            mainWindow.restoreState(self.decodeBytes(layoutState), mainWindow.LAYOUT_VERSION)
 
         themeMode = payload.get("themeMode", theme_manager.MODE_AUTO)
         if themeMode not in (theme_manager.MODE_AUTO, theme_manager.MODE_LIGHT, theme_manager.MODE_DARK):

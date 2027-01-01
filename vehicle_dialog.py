@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog
                                QWidget)
 
 import default_values
+import number_format
 import readfile
 import stops_model
 from plot_widgets import CoypuPlotWidget
@@ -50,13 +51,18 @@ class TractiveCurveWidget(CoypuPlotWidget):
 
         self.setSeriesData("traction", "tractiveEffort", speeds, forces,
                            name=vehicleName or self.lan.get("tractiveEffortPlot", "Tractive effort"),
-                           styleKey="simulated")
+                           styleKey="vehicleTraction0")
 
         peak = max(forces)
         self.plotTraction.vb.setYRange(0, max(peak * 1.05, 1.0), padding=0)
 
 
 # Read-only browser over the vehicles/ folder with KPI cards and the F(v) diagram
+# Caption of a figure without the unit, which already stands behind the value
+def cardCaption(text):
+    return text.split(" [")[0]
+
+
 class VehicleCatalogDialog(QDialog):
     def __init__(self, catalog, lan, isDarkActive=False, tokens=None, parent=None):
         super().__init__(parent)
@@ -84,11 +90,11 @@ class VehicleCatalogDialog(QDialog):
 
         cardsLayout = QGridLayout()
         cardsLayout.setSpacing(6)
-        self.maxSpeedCard = MetricCard(lan.get("max_train_speed", "Max Train Speed [km/h]:"))
-        self.massCard = MetricCard(lan.get("vehicleMass", "Mass [t]"))
-        self.lengthCard = MetricCard(lan.get("vehicleLengthM", "Length [m]"))
-        self.brakeCard = MetricCard(lan.get("vehicleBrakeDecel", "Braking Deceleration [m/s2]:"))
-        self.peakForceCard = MetricCard(lan.get("maxTractiveForce", "Peak tractive force [kN]"))
+        self.maxSpeedCard = MetricCard(cardCaption(lan.get("max_train_speed", "Max Train Speed [km/h]:")))
+        self.massCard = MetricCard(cardCaption(lan.get("vehicleMass", "Mass [t]")))
+        self.lengthCard = MetricCard(cardCaption(lan.get("vehicleLengthM", "Length [m]")))
+        self.brakeCard = MetricCard(cardCaption(lan.get("vehicleBrakeDecel", "Braking Deceleration [m/s2]:")))
+        self.peakForceCard = MetricCard(cardCaption(lan.get("maxTractiveForce", "Peak tractive force [kN]")))
         for column, card in enumerate((self.maxSpeedCard, self.massCard, self.lengthCard,
                                        self.brakeCard, self.peakForceCard)):
             cardsLayout.addWidget(card, 0, column)
@@ -149,11 +155,11 @@ class VehicleCatalogDialog(QDialog):
         catalogVehicle = self.catalog.vehicles[row]
         self.selectedVehicleName = catalogVehicle.vehicleName
 
-        self.maxSpeedCard.setValue(f"{catalogVehicle.maxSpeedKmh:.0f} km/h")
-        self.massCard.setValue(f"{catalogVehicle.massTonnes:.1f} t")
-        self.lengthCard.setValue(f"{catalogVehicle.lengthM:.1f} m")
-        self.brakeCard.setValue(f"{catalogVehicle.brakeDecelMs2:.2f} m/s²")
-        self.peakForceCard.setValue(f"{catalogVehicle.peakTractiveForceKN():.1f} kN")
+        self.maxSpeedCard.setValue(f"{number_format.number(catalogVehicle.maxSpeedKmh)} km/h")
+        self.massCard.setValue(f"{number_format.number(catalogVehicle.massTonnes, 1)} t")
+        self.lengthCard.setValue(f"{number_format.number(catalogVehicle.lengthM, 1)} m")
+        self.brakeCard.setValue(f"{number_format.number(catalogVehicle.brakeDecelMs2, 2)} m/s²")
+        self.peakForceCard.setValue(f"{number_format.number(catalogVehicle.peakTractiveForceKN(), 1)} kN")
         self.curveWidget.showBands(catalogVehicle.tracBands, catalogVehicle.vehicleName)
 
     # Reread the vehicles/ folders and rebuild the list
@@ -167,12 +173,9 @@ class VehicleCatalogDialog(QDialog):
             return None
         return self.catalog.vehicleByName(self.selectedVehicleName)
 
-    # Restyle the KPI cards and the plot with the active theme's tokens
+    # Recolour the plot with the active theme's tokens, the style sheet takes care of the rest
     def applyTheme(self, isDark, tokens=None):
         self.curveWidget.applyTheme(isDark, tokens)
-        for card in (self.maxSpeedCard, self.massCard, self.lengthCard,
-                    self.brakeCard, self.peakForceCard):
-            card.applyTheme(isDark, tokens)
 
 
 # Editor for a single vehicle's kinematic and physical parameters
@@ -211,13 +214,13 @@ class VehicleTab(QWidget):
 
         self.inputVehicleName = QLineEdit(initialName)
 
-        self.inputMaxSpeed = QLineEdit(str(self.vehicleData.get("trainMaxSpeed", 120.0)))
-        self.inputMass = QLineEdit(str(initialMass))
-        self.inputLength = QLineEdit(str(initialLength))
-        self.inputBrakeDecel = QLineEdit(str(self.vehicleData.get(
+        self.inputMaxSpeed = QLineEdit(number_format.inputText(self.vehicleData.get("trainMaxSpeed", 120.0)))
+        self.inputMass = QLineEdit(number_format.inputText(initialMass))
+        self.inputLength = QLineEdit(number_format.inputText(initialLength))
+        self.inputBrakeDecel = QLineEdit(number_format.inputText(self.vehicleData.get(
             "trainBrakeDecel", default_values.defVal.get("trainBrakeDecel", 0.45))))
-        self.inputInitialSpeed = QLineEdit(str(self.vehicleData.get("trainInitialSpeed", 0.0)))
-        self.inputFinalSpeed = QLineEdit(str(self.vehicleData.get("trainFinalSpeed", 0.0)))
+        self.inputInitialSpeed = QLineEdit(number_format.inputText(self.vehicleData.get("trainInitialSpeed", 0.0)))
+        self.inputFinalSpeed = QLineEdit(number_format.inputText(self.vehicleData.get("trainFinalSpeed", 0.0)))
 
         # The shared profile switcher owns the tier now, only the two per vehicle overrides remain here
         self.comboProfile = QComboBox()
@@ -235,7 +238,7 @@ class VehicleTab(QWidget):
                 break
 
         self.inputMaxCantDeficiency = QLineEdit(
-            str(self.vehicleData.get("maxCantDeficiencyMm", DEFAULT_MAX_CANT_DEFICIENCY_MM)))
+            number_format.inputText(self.vehicleData.get("maxCantDeficiencyMm", DEFAULT_MAX_CANT_DEFICIENCY_MM)))
         self.inputMaxCantDeficiency.setToolTip(lan.get(
             "vehicleMaxCantDeficiencyTip",
             "Highest cant deficiency this vehicle is certified for, gating the design speed profiles"))
@@ -344,7 +347,9 @@ class VehicleTab(QWidget):
         tableWidget.setRowCount(len(data))
         for row, rowData in enumerate(data):
             for col, value in enumerate(rowData):
-                tableWidget.setItem(row, col, QTableWidgetItem(str(value)))
+                # The first column holds the vehicle name, everything after it is a number
+                text = str(value) if col == 0 else number_format.inputText(value)
+                tableWidget.setItem(row, col, QTableWidgetItem(text))
 
     # Build the F(v) plot the first time its collapsible section is expanded
     def buildCurveWidget(self):
@@ -366,11 +371,11 @@ class VehicleTab(QWidget):
         for row in range(self.tableTrac.rowCount()):
             try:
                 bands.append([
-                    float(self.tableTrac.item(row, 1).text()),
-                    float(self.tableTrac.item(row, 2).text()),
-                    float(self.tableTrac.item(row, 3).text()),
-                    float(self.tableTrac.item(row, 4).text()),
-                    float(self.tableTrac.item(row, 5).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 1).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 2).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 3).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 4).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 5).text()),
                 ])
             except (ValueError, AttributeError):
                 continue
@@ -394,11 +399,11 @@ class VehicleTab(QWidget):
         settings = catalogVehicle.toVehicleSettings()
 
         self.inputVehicleName.setText(catalogVehicle.vehicleName)
-        self.inputMaxSpeed.setText(f"{catalogVehicle.maxSpeedKmh:g}")
-        self.inputBrakeDecel.setText(f"{catalogVehicle.brakeDecelMs2:g}")
-        self.inputMass.setText(f"{catalogVehicle.massTonnes:g}")
-        self.inputLength.setText(f"{catalogVehicle.lengthM:g}")
-        self.inputMaxCantDeficiency.setText(f"{catalogVehicle.maxCantDeficiencyMm:g}")
+        self.inputMaxSpeed.setText(number_format.inputText(f"{catalogVehicle.maxSpeedKmh:g}"))
+        self.inputBrakeDecel.setText(number_format.inputText(f"{catalogVehicle.brakeDecelMs2:g}"))
+        self.inputMass.setText(number_format.inputText(f"{catalogVehicle.massTonnes:g}"))
+        self.inputLength.setText(number_format.inputText(f"{catalogVehicle.lengthM:g}"))
+        self.inputMaxCantDeficiency.setText(number_format.inputText(f"{catalogVehicle.maxCantDeficiencyMm:g}"))
 
         self.populateTable(self.tableRes, settings["trainRes"])
         self.populateTable(self.tableTrac, settings["trainTrac"])
@@ -423,7 +428,7 @@ class VehicleTab(QWidget):
     # Import an extended or legacy vehicle CSV and apply it to this tab
     def importVehicleCSV(self):
         filepath, _ = QFileDialog.getOpenFileName(
-            self, self.lan.get("importVehicleCSV", "Import vehicle from CSV"), "", "CSV Files (*.csv)")
+            self, self.lan.get("importVehicleCSV", "Import vehicle from CSV"), "", self.lan.get("csvFileFilter", "CSV files (*.csv)"))
         if not filepath:
             return
 
@@ -448,7 +453,7 @@ class VehicleTab(QWidget):
     # Export this tab's current settings as an extended vehicle CSV
     def exportVehicleCSV(self):
         filepath, _ = QFileDialog.getSaveFileName(
-            self, self.lan.get("exportVehicleCSV", "Export vehicle to CSV"), "", "CSV Files (*.csv)")
+            self, self.lan.get("exportVehicleCSV", "Export vehicle to CSV"), "", self.lan.get("csvFileFilter", "CSV files (*.csv)"))
         if not filepath:
             return
 
@@ -482,40 +487,40 @@ class VehicleTab(QWidget):
             settingsData["speedLimitPlot"] = list(overrideProfile)
 
         try:
-            settingsData["maxCantDeficiencyMm"] = float(self.inputMaxCantDeficiency.text())
+            settingsData["maxCantDeficiencyMm"] = number_format.parseInput(self.inputMaxCantDeficiency.text())
         except ValueError:
             settingsData["maxCantDeficiencyMm"] = DEFAULT_MAX_CANT_DEFICIENCY_MM
 
         try:
-            settingsData["trainMaxSpeed"] = float(self.inputMaxSpeed.text())
+            settingsData["trainMaxSpeed"] = number_format.parseInput(self.inputMaxSpeed.text())
         except ValueError:
             pass
         try:
-            settingsData["trainInitialSpeed"] = float(self.inputInitialSpeed.text())
+            settingsData["trainInitialSpeed"] = number_format.parseInput(self.inputInitialSpeed.text())
         except ValueError:
             pass
         try:
-            settingsData["trainFinalSpeed"] = float(self.inputFinalSpeed.text())
+            settingsData["trainFinalSpeed"] = number_format.parseInput(self.inputFinalSpeed.text())
         except ValueError:
             pass
         try:
-            settingsData["trainBrakeDecel"] = float(self.inputBrakeDecel.text())
+            settingsData["trainBrakeDecel"] = number_format.parseInput(self.inputBrakeDecel.text())
         except ValueError:
             pass
 
         rotMassItem = self.tableParam.item(0, 1) if self.tableParam.rowCount() > 0 else None
-        rotMassFactor = toFloat(rotMassItem.text() if rotMassItem else None, DEFAULT_ROT_MASS_FACTOR)
-        massTonnes = toFloat(self.inputMass.text(), 0.0)
-        lengthM = toFloat(self.inputLength.text(), 0.0)
+        rotMassFactor = toFloat(number_format.fileText(rotMassItem.text()) if rotMassItem else None, DEFAULT_ROT_MASS_FACTOR)
+        massTonnes = toFloat(number_format.fileText(self.inputMass.text()), 0.0)
+        lengthM = toFloat(number_format.fileText(self.inputLength.text()), 0.0)
         settingsData["trainParam"] = [[vehicleName, rotMassFactor, massTonnes, lengthM]]
 
         for row in range(self.tableRes.rowCount()):
             try:
                 settingsData["trainRes"].append([
                     vehicleName,
-                    float(self.tableRes.item(row, 1).text()),
-                    float(self.tableRes.item(row, 2).text()),
-                    float(self.tableRes.item(row, 3).text())
+                    number_format.parseInput(self.tableRes.item(row, 1).text()),
+                    number_format.parseInput(self.tableRes.item(row, 2).text()),
+                    number_format.parseInput(self.tableRes.item(row, 3).text())
                 ])
             except (ValueError, AttributeError):
                 continue
@@ -524,11 +529,11 @@ class VehicleTab(QWidget):
             try:
                 settingsData["trainTrac"].append([
                     vehicleName,
-                    float(self.tableTrac.item(row, 1).text()),
-                    float(self.tableTrac.item(row, 2).text()),
-                    float(self.tableTrac.item(row, 3).text()),
-                    float(self.tableTrac.item(row, 4).text()),
-                    float(self.tableTrac.item(row, 5).text())
+                    number_format.parseInput(self.tableTrac.item(row, 1).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 2).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 3).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 4).text()),
+                    number_format.parseInput(self.tableTrac.item(row, 5).text())
                 ])
             except (ValueError, AttributeError):
                 continue

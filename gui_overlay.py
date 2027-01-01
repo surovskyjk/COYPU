@@ -12,6 +12,7 @@ import pyqtgraph as pg
 
 import basemap_key
 import landxml_seam
+import number_format
 import plot_widgets
 
 import csv
@@ -128,18 +129,18 @@ class SeamResolutionDialog(QDialog):
 
         overlapM = report.get("overlapM", 0.0)
         jumpM = report.get("jumpM", 0.0)
-        station = f"{report.get('seamStationKm', 0.0):.3f}"
+        station = number_format.number(report.get("seamStationKm", 0.0), 3)
         isInside = report.get("addsNothing", False)
         hasOverlap = overlapM > landxml_seam.OVERLAP_NOTICE_M
 
         if isInside:
             heading = lan.get("seamHeadingInside", "The new file lies entirely within the existing alignment.")
         elif hasOverlap:
-            heading = lan.get("seamHeadingOverlap", "The new file overlaps the existing alignment by {overlap} m of chainage.").format(overlap=f"{overlapM:.3f}")
+            heading = lan.get("seamHeadingOverlap", "The new file overlaps the existing alignment by {overlap} m of chainage.").format(overlap=number_format.number(overlapM, 3))
         elif overlapM < -landxml_seam.OVERLAP_NOTICE_M:
-            heading = lan.get("seamHeadingGap", "There is a chainage gap of {gap} m.").format(gap=f"{-overlapM:.3f}")
+            heading = lan.get("seamHeadingGap", "There is a chainage gap of {gap} m.").format(gap=number_format.number(-overlapM, 3))
         else:
-            heading = lan.get("seamHeadingJump", "The new file is {jump} m away at the seam.").format(jump=f"{jumpM:.3f}")
+            heading = lan.get("seamHeadingJump", "The new file is {jump} m away at the seam.").format(jump=number_format.number(jumpM, 3))
         self.headingLabel = QLabel(heading)
         self.headingLabel.setWordWrap(True)
         layout.addWidget(self.headingLabel)
@@ -150,12 +151,12 @@ class SeamResolutionDialog(QDialog):
                                  else ("seamJoinBefore", "before the existing alignment, at km {station}"))
         form.addRow(lan.get("seamRowJoin", "Joins"), QLabel(lan.get(joinKey, joinFallback).format(station=station)))
         if overlapM >= 0:
-            form.addRow(lan.get("seamRowOverlap", "Chainage overlap"), QLabel(f"{overlapM:.3f} m"))
+            form.addRow(lan.get("seamRowOverlap", "Chainage overlap"), QLabel(f"{number_format.number(overlapM, 3)} m"))
         else:
-            form.addRow(lan.get("seamRowGap", "Chainage gap"), QLabel(f"{-overlapM:.3f} m"))
-        form.addRow(lan.get("seamRowJump", "Offset at the seam"), QLabel(f"{jumpM:.3f} m"))
+            form.addRow(lan.get("seamRowGap", "Chainage gap"), QLabel(f"{number_format.number(-overlapM, 3)} m"))
+        form.addRow(lan.get("seamRowJump", "Offset at the seam"), QLabel(f"{number_format.number(jumpM, 3)} m"))
         form.addRow(lan.get("seamRowDeviation", "Change of direction"),
-                    QLabel(f"{report.get('tangentDeviationDeg', 0.0):.3f}°"))
+                    QLabel(f"{number_format.number(report.get('tangentDeviationDeg', 0.0), 3)}°"))
         for rowKey, rowFallback, elementKey in (("seamRowExisting", "Existing element at the seam", "existingElement"),
                                                 ("seamRowIncoming", "New element at the seam", "incomingElement")):
             if report.get(elementKey):
@@ -179,10 +180,10 @@ class SeamResolutionDialog(QDialog):
         if jumpM > landxml_seam.GAP_WARN_M:
             warnings.append(lan.get("seamWarnLargeGap", "The files are more than 100 m apart."))
         elif jumpM > landxml_seam.JUMP_NOTICE_M:
-            warnings.append(lan.get("seamWarnJump", "The two files are {jump} m apart at the seam.").format(jump=f"{jumpM:.3f}"))
+            warnings.append(lan.get("seamWarnJump", "The two files are {jump} m apart at the seam.").format(jump=number_format.number(jumpM, 3)))
         self.warningLabel = QLabel("\n".join(warnings))
         self.warningLabel.setWordWrap(True)
-        self.warningLabel.setStyleSheet("font-weight: bold;")
+        self.warningLabel.setStyleSheet("font-weight: 600;")
         self.warningLabel.setVisible(bool(warnings))
         layout.addWidget(self.warningLabel)
 
@@ -204,11 +205,11 @@ class SeamResolutionDialog(QDialog):
         typeKeys = {"Line": ("elemLine", "Line"), "Spiral": ("elemSpiral", "Spiral"), "Curve": ("elemCurve", "Curve")}
         typeKey, typeFallback = typeKeys.get(element.get("type"), ("", element.get("type", "")))
         typeCaption = lan.get(typeKey, typeFallback)
-        length = f"{element.get('lengthM', 0.0):.3f}"
+        length = number_format.number(element.get("lengthM", 0.0), 3)
         radius = element.get("radiusM", np.inf)
         if radius is not None and np.isfinite(radius):
             return lan.get("seamElementWithRadius", "{type}, R = {radius} m, {length} m long").format(
-                type=typeCaption, radius=f"{radius:.1f}", length=length)
+                type=typeCaption, radius=number_format.number(radius, 1), length=length)
         return lan.get("seamElementStraight", "{type}, {length} m long").format(type=typeCaption, length=length)
 
 class MapSettingsDialog(QDialog):
@@ -317,6 +318,7 @@ class GeometrySettingsDialog(QDialog):
     def __init__(self, settingsData, lan, parent=None):
         super().__init__(parent)
         self.settingsData = settingsData
+        self.lan = lan
 
         self.setWindowTitle(lan["geometrySettings"])
         self.setMinimumSize(600,400)
@@ -328,20 +330,20 @@ class GeometrySettingsDialog(QDialog):
         if isinstance(currentMaxD, list):
             currentMaxD = currentMaxD[0]
             
-        self.inputMaxD = QLineEdit(str(currentMaxD))
-        formLayout.addRow(QLabel(lan.get("maxCant", "Maximum cant D_max [mm]:")), self.inputMaxD)
+        self.inputMaxD = QLineEdit(number_format.inputText(currentMaxD))
+        formLayout.addRow(QLabel(lan.get("max_cant", "Maximum cant D max [mm]:")), self.inputMaxD)
         
         currentVInit = self.settingsData.get("vInit", [120.0])
         if isinstance(currentVInit, list): currentVInit = currentVInit[0]
-        self.inputVInit = QLineEdit(str(currentVInit))
+        self.inputVInit = QLineEdit(number_format.inputText(currentVInit))
         formLayout.addRow(QLabel(lan.get("vInitLabel", "Initial Speed v_init [km/h]:")), self.inputVInit)
 
         currentIterStep = self.settingsData.get("iterationStep", 5.0)
-        self.inputIterStep = QLineEdit(str(currentIterStep))
+        self.inputIterStep = QLineEdit(number_format.inputText(currentIterStep))
         formLayout.addRow(QLabel(lan.get("iterationStepLabel", "Iteration speed reduction step [km/h]:")), self.inputIterStep)
 
         currentMaxIter = self.settingsData.get("maxIterations", 50)
-        self.inputMaxIter = QLineEdit(str(currentMaxIter))
+        self.inputMaxIter = QLineEdit(number_format.inputText(currentMaxIter))
         formLayout.addRow(QLabel(lan.get("maxIterationsLabel", "Maximum number of iterations [-]:")), self.inputMaxIter)
 
         layout.addLayout(formLayout)
@@ -460,11 +462,12 @@ class GeometrySettingsDialog(QDialog):
         tableWidget.setRowCount(len(data))
         for row, rowData in enumerate(data):
             for col, value in enumerate(rowData):
-                item = QTableWidgetItem(str(value))
+                item = QTableWidgetItem(number_format.inputText(value))
                 tableWidget.setItem(row, col, item)
 
     def importGeometryCSV(self):
-        filepath, _ = QFileDialog.getOpenFileName(self, "Open File", "", "CSV Files (*.csv)")
+        filepath, _ = QFileDialog.getOpenFileName(self, self.lan.get("openFileTitle", "Open file"), "",
+                                                  self.lan.get("csvFileFilter", "CSV files (*.csv)"))
         
         # If cancelled, do nothing
         if not filepath:
@@ -475,7 +478,7 @@ class GeometrySettingsDialog(QDialog):
         
         if fileContent.startswith("Error"):
             err = QMessageBox()
-            err.setWindowTitle("Error")
+            err.setWindowTitle(self.lan.get("error", "Error"))
             err.setIcon(QMessageBox.Icon.Warning)
             err.exec()
             return
@@ -510,11 +513,12 @@ class GeometrySettingsDialog(QDialog):
             if nilinData: self.populateTable(self.tableNIlin, nilinData)
             
         except Exception as e:
-            QMessageBox.critical(self, "Error", str(e))
+            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
             return
         
     def exportGeometryCSV(self):
-        filepath, _ = QFileDialog.getSaveFileName(self, "Save File", "", "CSV Files (*.csv)")
+        filepath, _ = QFileDialog.getSaveFileName(self, self.lan.get("saveFileTitle", "Save file"), "",
+                                                  self.lan.get("csvFileFilter", "CSV files (*.csv)"))
         
         # If cancelled, do nothing
         if not filepath:
@@ -527,23 +531,23 @@ class GeometrySettingsDialog(QDialog):
                 writer.writerow(headers)
 
                 for row in range(self.tableI.rowCount()):
-                    rowData = ["I"] + [self.tableI.item(row, col).text() if self.tableI.item(row, col) else "" for col in range(self.tableI.columnCount())]
+                    rowData = ["I"] + [number_format.fileText(self.tableI.item(row, col).text()) if self.tableI.item(row, col) else "" for col in range(self.tableI.columnCount())]
                     writer.writerow(rowData)
 
                 for row in range(self.tableDI.rowCount()):
-                    rowData = ["DI"] + [self.tableDI.item(row, col).text() if self.tableDI.item(row, col) else "" for col in range(self.tableDI.columnCount())]
+                    rowData = ["DI"] + [number_format.fileText(self.tableDI.item(row, col).text()) if self.tableDI.item(row, col) else "" for col in range(self.tableDI.columnCount())]
                     writer.writerow(rowData)
 
                 for row in range(self.tableNlin.rowCount()):
-                    rowData = ["nLin"] + [self.tableNlin.item(row, col).text() if self.tableNlin.item(row, col) else "" for col in range(self.tableNlin.columnCount())]
+                    rowData = ["nLin"] + [number_format.fileText(self.tableNlin.item(row, col).text()) if self.tableNlin.item(row, col) else "" for col in range(self.tableNlin.columnCount())]
                     writer.writerow(rowData)
 
                 for row in range(self.tableNIlin.rowCount()):
-                    rowData = ["nILin"] + [self.tableNIlin.item(row, col).text() if self.tableNIlin.item(row, col) else "" for col in range(self.tableNIlin.columnCount())]
+                    rowData = ["nILin"] + [number_format.fileText(self.tableNIlin.item(row, col).text()) if self.tableNIlin.item(row, col) else "" for col in range(self.tableNIlin.columnCount())]
                     writer.writerow(rowData)
 
         except Exception as e:
-            QMessageBox.critical(self, "Error", str(e))
+            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
             return
         
     def getSettings(self):
@@ -555,17 +559,17 @@ class GeometrySettingsDialog(QDialog):
         }
 
         try:
-            settingsData["maxD"] = float(self.inputMaxD.text())
+            settingsData["maxD"] = number_format.parseInput(self.inputMaxD.text())
         except ValueError:
             settingsData["maxD"] = 150.0
             
         try:
-            settingsData["vInit"] = [float(self.inputVInit.text())]
+            settingsData["vInit"] = [number_format.parseInput(self.inputVInit.text())]
         except ValueError:
             settingsData["vInit"] = [120.0]
 
         try:
-            settingsData["iterationStep"] = max(0.1, float(self.inputIterStep.text()))
+            settingsData["iterationStep"] = max(0.1, number_format.parseInput(self.inputIterStep.text()))
         except ValueError:
             settingsData["iterationStep"] = 5.0
 
@@ -578,11 +582,11 @@ class GeometrySettingsDialog(QDialog):
         for row in range(self.tableI.rowCount()):
             try:
                 settingsData["I"].append([
-                    float(self.tableI.item(row, 0).text()),
-                    float(self.tableI.item(row, 1).text()),
-                    float(self.tableI.item(row, 2).text()),
-                    float(self.tableI.item(row, 3).text()),
-                    float(self.tableI.item(row, 4).text())
+                    number_format.parseInput(self.tableI.item(row, 0).text()),
+                    number_format.parseInput(self.tableI.item(row, 1).text()),
+                    number_format.parseInput(self.tableI.item(row, 2).text()),
+                    number_format.parseInput(self.tableI.item(row, 3).text()),
+                    number_format.parseInput(self.tableI.item(row, 4).text())
                 ])
 
             except(ValueError, AttributeError):
@@ -592,11 +596,11 @@ class GeometrySettingsDialog(QDialog):
         for row in range(self.tableDI.rowCount()):
             try:
                 settingsData["dI"].append([
-                    float(self.tableDI.item(row, 0).text()),
-                    float(self.tableDI.item(row, 1).text()),
-                    float(self.tableDI.item(row, 2).text()),
-                    float(self.tableDI.item(row, 3).text()),
-                    float(self.tableDI.item(row, 4).text())
+                    number_format.parseInput(self.tableDI.item(row, 0).text()),
+                    number_format.parseInput(self.tableDI.item(row, 1).text()),
+                    number_format.parseInput(self.tableDI.item(row, 2).text()),
+                    number_format.parseInput(self.tableDI.item(row, 3).text()),
+                    number_format.parseInput(self.tableDI.item(row, 4).text())
                 ])
 
             except(ValueError, AttributeError):
@@ -606,14 +610,14 @@ class GeometrySettingsDialog(QDialog):
         for row in range(self.tableNlin.rowCount()):
             try:
                 settingsData["nLin"].append([
-                    float(self.tableNlin.item(row, 0).text()),
-                    float(self.tableNlin.item(row, 1).text()),
-                    float(self.tableNlin.item(row, 2).text()),
-                    float(self.tableNlin.item(row, 3).text()),
-                    float(self.tableNlin.item(row, 4).text()),
-                    float(self.tableNlin.item(row, 5).text()),
-                    float(self.tableNlin.item(row, 6).text()),
-                    float(self.tableNlin.item(row, 7).text())
+                    number_format.parseInput(self.tableNlin.item(row, 0).text()),
+                    number_format.parseInput(self.tableNlin.item(row, 1).text()),
+                    number_format.parseInput(self.tableNlin.item(row, 2).text()),
+                    number_format.parseInput(self.tableNlin.item(row, 3).text()),
+                    number_format.parseInput(self.tableNlin.item(row, 4).text()),
+                    number_format.parseInput(self.tableNlin.item(row, 5).text()),
+                    number_format.parseInput(self.tableNlin.item(row, 6).text()),
+                    number_format.parseInput(self.tableNlin.item(row, 7).text())
                 ])
 
             except(ValueError, AttributeError):
@@ -623,11 +627,11 @@ class GeometrySettingsDialog(QDialog):
         for row in range(self.tableNIlin.rowCount()):
             try:
                 settingsData["nILin"].append([
-                    float(self.tableNIlin.item(row, 0).text()),
-                    float(self.tableNIlin.item(row, 1).text()),
-                    float(self.tableNIlin.item(row, 2).text()),
-                    float(self.tableNIlin.item(row, 3).text()),
-                    float(self.tableNIlin.item(row, 4).text()),
+                    number_format.parseInput(self.tableNIlin.item(row, 0).text()),
+                    number_format.parseInput(self.tableNIlin.item(row, 1).text()),
+                    number_format.parseInput(self.tableNIlin.item(row, 2).text()),
+                    number_format.parseInput(self.tableNIlin.item(row, 3).text()),
+                    number_format.parseInput(self.tableNIlin.item(row, 4).text()),
                 ])
 
             except(ValueError, AttributeError):
@@ -731,19 +735,19 @@ class AlignmentOptimizationDialog(QDialog):
         layout = QVBoxLayout(self)
         formLayout = QFormLayout()
 
-        self.dMaxInput = QLineEdit(str(config.get("dMaxM", 0.5)))
+        self.dMaxInput = QLineEdit(number_format.inputText(config.get("dMaxM", 0.5)))
         formLayout.addRow(QLabel(self.lan.get("optDMaxLabel", "Maximum lateral shift d_max [m]:")), self.dMaxInput)
 
-        self.lMinInput = QLineEdit(str(config.get("lMinM", 25.0)))
+        self.lMinInput = QLineEdit(number_format.inputText(config.get("lMinM", 25.0)))
         formLayout.addRow(QLabel(self.lan.get("optLMinLabel", "Minimum element length L_min [m]:")), self.lMinInput)
 
-        self.lkMaxInput = QLineEdit(str(config.get("lkMaxM", geometry_engine.DEFAULT_LK_MAX_M)))
+        self.lkMaxInput = QLineEdit(number_format.inputText(config.get("lkMaxM", geometry_engine.DEFAULT_LK_MAX_M)))
         formLayout.addRow(QLabel(self.lan.get("optLkMaxLabel", "Maximum transition length L_k,max [m]:")), self.lkMaxInput)
 
         # The radius ceiling is optional, so the value only becomes editable once it is switched on
         self.rMaxEnableCheck = QCheckBox(self.lan.get("optRMaxEnable", "Limit the maximum curve radius"))
         self.rMaxEnableCheck.setChecked(bool(config.get("isRMaxEnabled", False)))
-        self.rMaxInput = QDoubleSpinBox()
+        self.rMaxInput = number_format.DecimalSpinBox()
         self.rMaxInput.setRange(R_MAX_MINIMUM_M, R_MAX_MAXIMUM_M)
         self.rMaxInput.setDecimals(0)
         self.rMaxInput.setSingleStep(100.0)
@@ -859,20 +863,20 @@ class AlignmentOptimizationDialog(QDialog):
     def validate(self):
         problems = []
         try:
-            dMax = float(self.dMaxInput.text())
+            dMax = number_format.parseInput(self.dMaxInput.text())
             if not (0.05 <= dMax <= 1.50):
                 problems.append("optErrorDMaxRange")
         except ValueError:
             problems.append("optErrorDMaxRange")
         lMin = None
         try:
-            lMin = float(self.lMinInput.text())
+            lMin = number_format.parseInput(self.lMinInput.text())
             if lMin <= 0:
                 problems.append("optErrorLMinRange")
         except ValueError:
             problems.append("optErrorLMinRange")
         try:
-            lkMax = float(self.lkMaxInput.text())
+            lkMax = number_format.parseInput(self.lkMaxInput.text())
             if lkMax <= 0 or (lMin is not None and lkMax < lMin):
                 problems.append("optErrorLkMaxRange")
         except ValueError:
@@ -900,9 +904,9 @@ class AlignmentOptimizationDialog(QDialog):
 
     def getOptimizationConfig(self):
         return {
-            "dMaxM": float(self.dMaxInput.text()),
-            "lMinM": float(self.lMinInput.text()),
-            "lkMaxM": float(self.lkMaxInput.text()),
+            "dMaxM": number_format.parseInput(self.dMaxInput.text()),
+            "lMinM": number_format.parseInput(self.lMinInput.text()),
+            "lkMaxM": number_format.parseInput(self.lkMaxInput.text()),
             "isRMaxEnabled": self.rMaxEnableCheck.isChecked(),
             "rMaxM": float(self.rMaxInput.value()),
             "ratioCPercent": int(self.ratioCInput.value()),
@@ -926,7 +930,7 @@ MANUAL_FLAG_ROLE = Qt.ItemDataRole.UserRole + 1
 
 # Number as the shortest text that reads back as exactly the same float, so an untouched cell never drifts
 def exactNumberText(value):
-    return stops_model.formatCsvNumber(value)
+    return number_format.inputText(stops_model.formatCsvNumber(value))
 
 
 class StopsSettingsDialog(QDialog):
@@ -942,7 +946,7 @@ class StopsSettingsDialog(QDialog):
         layout = QVBoxLayout(self)
 
         formLayout = QFormLayout()
-        self.inputDwellTime = QLineEdit(str(self.settingsData.get("defaultDwellTime", 30.0)))
+        self.inputDwellTime = QLineEdit(number_format.inputText(self.settingsData.get("defaultDwellTime", 30.0)))
         formLayout.addRow(QLabel(lan.get("defaultDwellTime", "Default Dwell Time [s]:")), self.inputDwellTime)
 
         self.comboActivePattern = QComboBox()
@@ -1055,7 +1059,7 @@ class StopsSettingsDialog(QDialog):
             isActive = patternKey == activeKey
             tipText = self.patternCaption(patternKey)
             if isActive:
-                tipText += " - " + self.lan.get("stopPatternActiveMark", "active pattern")
+                tipText += " – " + self.lan.get("stopPatternActiveMark", "active pattern")
             headerItem.setToolTip(tipText)
             headerFont = headerItem.font()
             headerFont.setBold(isActive)
@@ -1334,7 +1338,7 @@ class ScheduleSettingsDialog(QDialog):
             gridLayout.addWidget(QLabel(self.lan.get(f"stopPattern{patternKey}", patternKey)), row, 0)
             margin = scheduleSettings["recoveryMargins"][patternKey]
             for column, fieldKey in enumerate(("percent", "minutesPer100Km", "fixedMinutes"), start=1):
-                spin = QDoubleSpinBox()
+                spin = number_format.DecimalSpinBox()
                 spin.setRange(0.0, 1000.0)
                 spin.setDecimals(2)
                 spin.setSingleStep(0.5)
@@ -1344,7 +1348,7 @@ class ScheduleSettingsDialog(QDialog):
         layout.addLayout(gridLayout)
 
         formLayout = QFormLayout()
-        self.spinRoundingStep = QDoubleSpinBox()
+        self.spinRoundingStep = number_format.DecimalSpinBox()
         self.spinRoundingStep.setRange(0.05, 60.0)
         self.spinRoundingStep.setDecimals(2)
         self.spinRoundingStep.setSingleStep(0.5)
@@ -1384,6 +1388,7 @@ class SpeedSettingsDialog(QDialog):
     def __init__(self, settingsData, lan, parent=None):
         super().__init__(parent)
         self.settingsData = settingsData
+        self.lan = lan
         
         self.setWindowTitle(lan.get("speedSettings", "Speed Limits Settings"))
         self.setMinimumSize(400, 400)
@@ -1447,41 +1452,43 @@ class SpeedSettingsDialog(QDialog):
         tableWidget.setRowCount(len(data))
         for row, rowData in enumerate(data):
             for col, value in enumerate(rowData):
-                item = QTableWidgetItem(str(value))
+                item = QTableWidgetItem(number_format.inputText(value))
                 tableWidget.setItem(row, col, item)
 
     def importSpeedsCSV(self):
-        filepath, _ = QFileDialog.getOpenFileName(self, "Open File", "", "CSV Files (*.csv)")
+        filepath, _ = QFileDialog.getOpenFileName(self, self.lan.get("openFileTitle", "Open file"), "",
+                                                  self.lan.get("csvFileFilter", "CSV files (*.csv)"))
         if not filepath: return
         fileContent = readfile.ReadFile().Read(filepath)
         if fileContent.startswith("Error"):
-            err = QMessageBox(); err.setWindowTitle("Error"); err.setIcon(QMessageBox.Icon.Warning); err.exec(); return
+            err = QMessageBox(); err.setWindowTitle(self.lan.get("error", "Error")); err.setIcon(QMessageBox.Icon.Warning); err.exec(); return
         try:
             reader = csv.reader(io.StringIO(fileContent), delimiter=',')
             next(reader, None) # Skip header
             dataList = [row[:2] for row in reader] # Take only first two columns
             self.populateTable(self.tableSpeeds, dataList)
         except Exception as e:
-            QMessageBox.critical(self, "Error", str(e))
+            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
             
     def exportSpeedsCSV(self):
-        filepath, _ = QFileDialog.getSaveFileName(self, "Save File", "", "CSV Files (*.csv)")
+        filepath, _ = QFileDialog.getSaveFileName(self, self.lan.get("saveFileTitle", "Save file"), "",
+                                                  self.lan.get("csvFileFilter", "CSV files (*.csv)"))
         if not filepath: return
         try:
             with open(filepath, "w", newline="", encoding="utf-8") as file:
                 writer = csv.writer(file)
                 writer.writerow(["Station", "Speed"])
                 for row in range(self.tableSpeeds.rowCount()):
-                    writer.writerow([self.tableSpeeds.item(row, col).text() for col in range(self.tableSpeeds.columnCount())])
+                    writer.writerow([number_format.fileText(self.tableSpeeds.item(row, col).text()) for col in range(self.tableSpeeds.columnCount())])
         except Exception as e:
-            QMessageBox.critical(self, "Error", str(e))
+            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
             
     def getSettings(self):
         settingsData = {"manualSpeedLimits": []}
         for row in range(self.tableSpeeds.rowCount()):
             try: 
-                station = float(self.tableSpeeds.item(row, 0).text())
-                speed = float(self.tableSpeeds.item(row, 1).text())
+                station = number_format.parseInput(self.tableSpeeds.item(row, 0).text())
+                speed = number_format.parseInput(self.tableSpeeds.item(row, 1).text())
                 settingsData["manualSpeedLimits"].append([station, speed])
             except (ValueError, AttributeError): 
                 continue
@@ -1607,15 +1614,17 @@ class PopupPlotWindow(QDialog):
                 continue
 
             axisPrefix = "right" if onRight else "left"
+            # Style key, width and alpha, the last two only when they differ from the style
+            form = series.get("form", ("cant", None, None))
             self.plotWidget.setSeriesData(
                 "main", f"{axisPrefix}{seriesIndex}", xValues, yValues,
                 name=series.get("label", ""),
-                color=series.get("color", "#3b7dd8"),
-                dash=series.get("linestyle", "-") != "-",
+                styleKey=form[0],
+                width=form[1],
                 step=bool(series.get("step", False)),
                 symbol=plot_widgets.symbolFromMarker(series.get("marker")),
                 onRight=onRight,
-                alpha=series.get("alpha"),
+                alpha=form[2],
             )
 
     # Place free text labels such as the profile gradient annotations
@@ -1630,7 +1639,7 @@ class PopupPlotWindow(QDialog):
     def drawMarkerLines(self, axlines):
         for axline in axlines or []:
             axisDirection = axline.get("axis", "x")
-            lineColor = plot_widgets.resolveColor(axline.get("color", "#8a8a8a"))
+            lineColor = plot_widgets.resolveColor(axline.get("color"))
             penStyle = plot_widgets.penStyleFromLineStyle(axline.get("linestyle", "--"))
 
             markerPen = pg.mkPen(lineColor, width=1, style=penStyle)

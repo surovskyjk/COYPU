@@ -1,16 +1,19 @@
 # Track Statistics panel summarising length, design/actual speed maxima and travel times
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 import numpy as np
 
 from profile_state import DEFAULT_PROFILE_KEY, ProfileSelectorBar
-from ui_kit import CollapsibleSection, DARK_CARD_TOKENS, LIGHT_CARD_TOKENS, MetricCard
+from ui_kit import CollapsibleSection, MetricCard
 from vehicle_catalog import MAX_VEHICLES
 import batch_metrics
+import number_format
 import schedule_rules
 
 # Row height used to size the segment tables without letting them grow unbounded
 TABLE_ROW_HEIGHT_PX = 22
+TABLE_HEADER_HEIGHT_PX = 30
 
 # Most rows a segment table shows before it starts scrolling internally
 TABLE_MAX_VISIBLE_ROWS = 6
@@ -73,16 +76,19 @@ class TrackStatisticsWidget(QWidget):
 
         # Detail tables live in collapsible sections, built eagerly so refreshes always find them
         self.designSegmentTable = self.buildSegmentTable(3)
+        self.designSegmentTable.setAlternatingRowColors(True)
         self.designSection = CollapsibleSection()
         self.designSection.setContentWidget(self.designSegmentTable)
         outerLayout.addWidget(self.designSection)
 
         self.actualSegmentTable = self.buildSegmentTable(3)
+        self.actualSegmentTable.setAlternatingRowColors(True)
         self.actualSection = CollapsibleSection()
         self.actualSection.setContentWidget(self.actualSegmentTable)
         outerLayout.addWidget(self.actualSection)
 
         self.interstationTable = self.buildSegmentTable(2)
+        self.interstationTable.setAlternatingRowColors(True)
         self.interstationSection = CollapsibleSection(startExpanded=True)
         self.interstationSection.setContentWidget(self.interstationTable)
         outerLayout.addWidget(self.interstationSection)
@@ -97,7 +103,7 @@ class TrackStatisticsWidget(QWidget):
         table = QTableWidget(0, columnCount)
         table.verticalHeader().setVisible(False)
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        table.horizontalHeader().setFixedHeight(20)
+        table.horizontalHeader().setFixedHeight(TABLE_HEADER_HEIGHT_PX)
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT_PX)
         return table
@@ -115,9 +121,23 @@ class TrackStatisticsWidget(QWidget):
     def noDataText(self):
         return self.lan.get("statsNoData", "No data")
 
-    # Render a duration in seconds as MM:SS, or the no-data placeholder
+    # Running time with its unit, or the no-data placeholder
     def formatDuration(self, seconds):
-        return batch_metrics.formatDuration(seconds, self.noDataText())
+        return number_format.runningTimeWithUnit(self.lan, seconds, self.noDataText())
+
+    # Table item with the number on the right, so the digits stand under each other
+    def numberItem(self, text):
+        item = QTableWidgetItem(text)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        return item
+
+    # One form of the running time for the whole column, named in its heading
+    def updateInterstationHeader(self, withHours=False):
+        unit = number_format.runningTimeUnit(self.lan, withHours)
+        self.interstationTable.setHorizontalHeaderLabels([
+            self.lan.get("statsSegmentColumn", "Section"),
+            f'{self.lan.get("statsTravelTimeColumn", "Running time")} [{unit}]',
+        ])
 
     # Scheduled stops in the order they were imported, never sorted by chainage
     def stopsList(self, dataStorage):
@@ -174,12 +194,10 @@ class TrackStatisticsWidget(QWidget):
         return float(stationKm) if self.useKmh else float(stationKm) * 1000.0
 
     def formatDesignSpeed(self, speedKmh):
-        return f"{self.designSpeedForDisplay(speedKmh):.0f}" if self.useKmh \
-            else f"{self.designSpeedForDisplay(speedKmh):.1f}"
+        return number_format.number(self.designSpeedForDisplay(speedKmh), 0 if self.useKmh else 1)
 
     def formatDesignDistance(self, stationKm):
-        return f"{self.designDistanceForDisplay(stationKm):.3f}" if self.useKmh \
-            else f"{self.designDistanceForDisplay(stationKm):.1f}"
+        return number_format.number(self.designDistanceForDisplay(stationKm), 3 if self.useKmh else 1)
 
     # Header labels for the design table, tracking whichever unit system is active
     def designSegmentHeaders(self):
@@ -190,10 +208,15 @@ class TrackStatisticsWidget(QWidget):
         ]
 
     def formatActualSpeed(self, value):
-        return f"{value:.0f}" if self.useKmh else f"{value:.1f}"
+        return number_format.number(value, 0 if self.useKmh else 1)
 
     def formatActualDistance(self, value):
-        return f"{value:.3f}" if self.useKmh else f"{value:.0f}"
+        return number_format.number(value, 3 if self.useKmh else 0)
+
+    # Place of a maximum as shown under a figure, "v km 13,300" or "v 13 300 m"
+    def placeText(self, distanceText):
+        place = f"km {distanceText}" if self.useKmh else f"{distanceText} {self.actualDistanceUnitLabel()}"
+        return f'{self.lan.get("placeAt", "at")} {place}'
 
     # Highest value in a speed array and the chainage at which it occurs
     def globalMax(self, speeds, stations):
@@ -205,8 +228,8 @@ class TrackStatisticsWidget(QWidget):
     # Fill a Segment / Max speed / Chainage table from consecutive stop boundaries, in the units the
     # caller already scaled speeds/stations/boundaries to (formatSpeed/formatDistance default to km/h, km)
     def fillSegmentTable(self, table, speeds, stations, boundaries, formatSpeed=None, formatDistance=None):
-        formatSpeed = formatSpeed or (lambda value: f"{value:.0f}")
-        formatDistance = formatDistance or (lambda value: f"{value:.3f}")
+        formatSpeed = formatSpeed or number_format.number
+        formatDistance = formatDistance or (lambda value: number_format.number(value, 3))
 
         table.setRowCount(0)
         if not self.hasData(speeds) or len(boundaries) < 2:
@@ -224,11 +247,11 @@ class TrackStatisticsWidget(QWidget):
             table.setItem(row, 0, QTableWidgetItem(label))
             if np.any(mask):
                 bestIndex = int(np.argmax(speeds[mask]))
-                table.setItem(row, 1, QTableWidgetItem(formatSpeed(speeds[mask][bestIndex])))
-                table.setItem(row, 2, QTableWidgetItem(formatDistance(stations[mask][bestIndex])))
+                table.setItem(row, 1, self.numberItem(formatSpeed(speeds[mask][bestIndex])))
+                table.setItem(row, 2, self.numberItem(formatDistance(stations[mask][bestIndex])))
             else:
-                table.setItem(row, 1, QTableWidgetItem("-"))
-                table.setItem(row, 2, QTableWidgetItem("-"))
+                table.setItem(row, 1, self.numberItem(number_format.NO_VALUE_TEXT))
+                table.setItem(row, 2, self.numberItem(number_format.NO_VALUE_TEXT))
 
         self.constrainTableHeight(table)
 
@@ -295,7 +318,7 @@ class TrackStatisticsWidget(QWidget):
             maxSpeed, location = peak
             self.designMaxCard.setValue(
                 f"{self.formatDesignSpeed(maxSpeed)} {self.actualSpeedUnitLabel()}",
-                f"@ {self.formatDesignDistance(location)} {self.actualDistanceUnitLabel()}")
+                self.placeText(self.formatDesignDistance(location)))
 
         boundaries = [(km, name) for km, dwell, name in self.stopsList(dataStorage)]
         self.fillSegmentTable(self.designSegmentTable, speeds, stations, boundaries,
@@ -328,7 +351,7 @@ class TrackStatisticsWidget(QWidget):
             maxSpeed, location = peak
             self.actualMaxCard.setValue(
                 f"{self.formatActualSpeed(maxSpeed)} {self.actualSpeedUnitLabel()}",
-                f"@ {self.formatActualDistance(location)} {self.actualDistanceUnitLabel()}")
+                self.placeText(self.formatActualDistance(location)))
 
         # Stop boundaries are recorded in km; scale to metres to match stations when not using km/h
         distanceScale = 1.0 if self.useKmh else 1000.0
@@ -351,11 +374,14 @@ class TrackStatisticsWidget(QWidget):
         self.refreshScheduledCard()
 
         self.interstationTable.setRowCount(0)
+        withHours = number_format.needsHours([legTime for _, legTime in legs])
+        self.updateInterstationHeader(withHours)
         for label, legTime in legs:
             row = self.interstationTable.rowCount()
             self.interstationTable.insertRow(row)
             self.interstationTable.setItem(row, 0, QTableWidgetItem(label))
-            self.interstationTable.setItem(row, 1, QTableWidgetItem(self.formatDuration(legTime)))
+            self.interstationTable.setItem(row, 1, self.numberItem(
+                number_format.runningTime(legTime, withHours=withHours)))
         self.constrainTableHeight(self.interstationTable)
 
     # Scheduled origin to destination time of the active stopping pattern and the selected vehicle
@@ -417,29 +443,7 @@ class TrackStatisticsWidget(QWidget):
         self.interstationSection.setTitle(self.lan.get("statsSectionInterstation", "Inter-station times"))
 
         # Both segment tables follow the active units toggle, refreshed by their own sections
-        self.interstationTable.setHorizontalHeaderLabels([
-            self.lan.get("statsSegmentColumn", "Segment"),
-            self.lan.get("statsTravelTimeColumn", "Travel time [mm:ss]"),
-        ])
+        self.updateInterstationHeader()
 
         self.rebuildVehicleCombo()
         self.updateStatisticsView()
-
-    # Restyle the KPI cards and the tables with the active theme's tokens
-    def applyTheme(self, isDark, tokens=None):
-        tokens = tokens or (DARK_CARD_TOKENS if isDark else LIGHT_CARD_TOKENS)
-        backgroundColor = tokens.get("base", "#1e1e1e" if isDark else "#ffffff")
-        textColor = tokens.get("text", "#1c1c1c")
-        borderColor = tokens.get("border", "#c4c4c4")
-
-        for card in (self.lengthCard, self.designMaxCard, self.actualMaxCard,
-                    self.totalTimeCard, self.originDestCard, self.scheduledCard):
-            card.applyTheme(isDark, tokens)
-
-        # Setting only the background would leave the cell text on whatever the style last used
-        for table in (self.designSegmentTable, self.actualSegmentTable, self.interstationTable):
-            table.setAlternatingRowColors(True)
-            table.setStyleSheet(
-                f"QTableWidget {{ background: {backgroundColor}; color: {textColor};"
-                f" gridline-color: {borderColor}; }}"
-                f"QTableWidget::item {{ color: {textColor}; }}")

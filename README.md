@@ -1,4 +1,4 @@
-# COYPU
+# COYPU Speed
 
 **https://github.com/surovskyjk/COYPU**
 
@@ -25,14 +25,27 @@ pip install -r requirements.txt
 python main.py
 ```
 
+Git must be installed: the shared calculation engines come from the [COYPU Builder](https://github.com/surovskyjk/COYPU_Builder) repository.
+
 Building the single-file executable yourself:
 
 ```
-pip install pyinstaller
+pip install pyinstaller pillow
 pyinstaller --clean --noconfirm COYPU.spec
 ```
 
 The result is `dist/COYPU.exe`. The version shown in its file properties, written into saved `.coypu` projects and into the header of exported LandXML files comes from one place, `app_version.py`.
+
+### Automated tests
+
+GitHub runs the tests in `tests/` on Windows for every pull request and every change of `main`, builds `COYPU.exe` and checks that it starts. The built program can be downloaded for 14 days from the run's page under [Actions](https://github.com/surovskyjk/COYPU/actions). To run the tests yourself:
+
+```
+pip install -r requirements.txt -r ci/requirements.txt
+python -m pytest tests
+```
+
+The tests use made-up lines, for example `tests/sample_line.py`. The reference speeds, cant and travel times are those of version 0.4.0, so a test that fails on them means the calculation gives a different result. If the change was intended, update the reference values in `tests/`.
 
 ---
 
@@ -47,8 +60,13 @@ The result is `dist/COYPU.exe`. The version shown in its file properties, writte
 - Enforce norm limits: cant ramp gradient (n), rate of change of cant deficiency (nI), abrupt change of cant deficiency (deltaI)
 - Simulate train kinematics using a forward-backward pass algorithm with traction, resistance, and braking
 - Interactive map viewer showing the alignment coloured by selected speed profile (TTP, V100, V130, V150, VK) with a colour-scale legend, a basemap selector, an OpenRailwayMap overlay with adjustable transparency, and markers for every scheduled stop
-- Ribbon command bar (Project, Geometry, Simulation, View, Data series, Settings) with generated vector icons, compact labels and full-text tooltips
-- Dockable, floatable and tabbed panels: workflow guide, XML source viewers with code folding, parsed data tables, plots and help
+- One sheet with one chainage for the map, curvature, cant, vertical alignment, speed, forces and slews, each row can be switched off
+- Steps of the work with their results on the left, the element at the cursor and the summary of the run on the right
+- Verification of the cant deficiency of a curve: formula, numbers and the stored value
+- Places to check: a permitted speed that drops by 20 km/h or more for 50 m or less is marked on the sheet
+- Command field (Ctrl+K) for a command, a station or a chainage such as `km 6.45`
+- Ribbon command bar (Project, Geometry, Simulation, Batch, View) with icons, one filled main command per tab and full-text tooltips
+- Dockable, floatable and tabbed panels: XML source viewers with code folding, parsed data tables, plots over time, scenario matrix and help
 - All plots rendered with pyqtgraph, each with its own context menu offering the native export (SVG / PNG / CSV) plus detach to a large window, interaction modes, grid and station marker toggles, and series highlighting
 - Chainage crosshair synchronised between the geometry plot, the speed profile, the longitudinal profile and the map
 - Light and dark themes following the operating system, with a manual override
@@ -346,7 +364,9 @@ parameter, the length of the longer one, with the shorter following at the impor
 **Mode 4** reduces the radius while lengthening the transitions, both from one parameter
 `s`: `R = R₀ − s` and `L = sqrt(24 R (ΔR₀ + 2s))` for the longer transition, the shorter one
 following at the imported ratio. It trades curvature for a gentler cant ramp, which helps where the
-ramp gradient rather than the radius is what limits the speed.
+ramp gradient rather than the radius is what limits the speed. The search ends where `d_max` is
+reached or where the transitions can grow no further, so the radius never shrinks without longer
+transitions in return.
 
 **Mode 5** lets the designer split the envelope instead of letting one mechanism take all of it.
 A ratio `C : S` (default 50 : 50, set in the optimization dialog) partitions `d_max` into an arc
@@ -529,7 +549,7 @@ cell has one of these statuses: `ok`, `notCertified` (the vehicle's certified ca
 `zeroSpeedSection` (the cant design permits no speed somewhere), `noTrackData`, `tooFewStops` or `trainTooLong`
 (the train is longer than the simulated line).
 
-The **Scenario matrix** dock (tabbed with Track Statistics) shows vehicle and pattern down and the tiers across,
+The **Scenario matrix** dock (View > Panels) shows vehicle and pattern down and the tiers across,
 with a Raw / Scheduled switch, a direction selector labelled with the vehicle's direction labels, a leg table for
 the selected cell (raw and scheduled running time, raw and scheduled dwell, highest speed, with a total row) and a
 CSV export. Before a first run the dock shows a message with a button
@@ -543,7 +563,7 @@ the last selection. The numbers are kept and never silently dropped.
 
 ## Scheduled Travel Time
 
-**Timetable margins...** (Simulation and Settings ribbons) sets, for each pattern, a recovery margin of a
+**Timetable margins...** (Simulation ribbon) sets, for each pattern, a recovery margin of a
 percentage, minutes per 100 km and a fixed number of minutes, plus a rounding step (0.5 min by default) and mode
 (nearest, up, down). For one origin to destination journey with legs of raw running time r_i, R = sum of r_i,
 intermediate dwell time D and length L:
@@ -646,10 +666,10 @@ Rounding: latitude and longitude 7 decimals, easting and northing 3, kilometres 
 - `COYPU.spec` - PyInstaller build specification of the single-file Windows executable
 - `gui.py` - main window, ribbon, docks and data flow
 - `gui_overlay.py` - settings and vehicle dialogs, detached plot window
-- `geometry_engine.py` - cant design, permissible speed calculation and the alignment optimizer
+- `geometry_engine.py` - cant design, permissible speed calculation and the alignment optimizer, taken from the package `coypu-engines` shared with COYPU Builder
 - `optimization_runner.py` - isolated background execution of the alignment optimization
 - `slew_report.py` - lateral slew summary table and its window
-- `vehicle_engine.py` - train kinematics simulation
+- `vehicle_engine.py` - train kinematics simulation, taken from the same shared package
 - `simulation_runner.py` - isolated multi profile kinematics evaluation, both directions, on a background thread
 - `stops_model.py` - stop records, Os / Sp / Ex patterns, stops CSV parsing and legacy migration
 - `schedule_rules.py` - recovery margins, one time rounding and the largest remainder split over the legs
@@ -661,10 +681,11 @@ Rounding: latitude and longitude 7 decimals, easting and northing 3, kilometres 
 - `map_viewer.py` - interactive Folium map widget with floating map controls
 - `basemap_key.py` - CARTO basemap key storage in the operating system credential vault
 - `plot_widgets.py` - shared pyqtgraph base widget, context menus and navigation toolbar
-- `graphs_dock.py` - linked track geometry and speed profile plots
-- `profile_dock.py` - longitudinal profile plot with gradient annotations
+- `track_sheet.py` - sheet with the map and every plot over one chainage
+- `track_elements.py` - look-ups of one element, its verification and the places to check
+- `side_panels.py` - element panel, summary of the run and the strip with the calculation
 - `kinematics_dock.py` - four linked kinematics plots
-- `workflow_dock.py` - seven step workflow guide
+- `workflow_dock.py` - left column with the steps of the work and the rows of the sheet
 - `help_dock.py` - in-application documentation panel rendering this file
 - `xml_editor.py` - XML source viewer with folding and syntax highlighting
 - `ribbon.py` - ribbon command bar widgets

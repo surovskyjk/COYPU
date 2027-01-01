@@ -184,6 +184,7 @@ class ProfileSelectorBar(QWidget):
         rootLayout.setSpacing(4)
 
         self.captionLabel = QLabel()
+        self.captionLabel.setProperty("role", "note")
         self.profileCombo = QComboBox()
         # An explicit model removes the dependency on whichever model QComboBox happens to default to
         self.profileCombo.setModel(QStandardItemModel(self.profileCombo))
@@ -195,7 +196,7 @@ class ProfileSelectorBar(QWidget):
         rootLayout.addWidget(self.captionLabel)
         rootLayout.addWidget(self.profileCombo, 0 if self.isCompact else 1)
         if self.isCompact:
-            self.profileCombo.setMinimumWidth(150)
+            self.profileCombo.setMinimumWidth(92)
             self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         else:
             rootLayout.addStretch(1)
@@ -204,6 +205,9 @@ class ProfileSelectorBar(QWidget):
 
     # Caption of one tier, falling back to the bare key when a locale is missing the entry
     def profileCaption(self, profileKey):
+        # The ribbon has room for the name only, the unit and the rest stand in the statistics
+        if self.isCompact:
+            return profileShortName(profileKey)
         labelKey = PROFILE_LABEL_KEYS.get(profileKey, profileKey)
         return self.lan.get(labelKey, profileKey)
 
@@ -235,8 +239,3 @@ class ProfileSelectorBar(QWidget):
             "Design speed profile driving the simulation, the plots and the statistics"))
         for row in range(self.profileCombo.count()):
             self.profileCombo.setItemText(row, self.profileCaption(self.profileCombo.itemData(row)))
-
-    # Follow the active theme, the caption would otherwise fall back to an unreadable palette default
-    def applyTheme(self, isDark, tokens=None):
-        mutedColor = (tokens or {}).get("mutedText", "#9a9a9a" if isDark else "#5a5a5a")
-        self.captionLabel.setStyleSheet(f"font-size: 10px; color: {mutedColor};")

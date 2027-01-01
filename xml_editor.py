@@ -6,6 +6,8 @@ from PySide6.QtGui import (QColor, QFont, QFontMetrics, QPainter, QSyntaxHighlig
                            QTextCharFormat, QTextCursor)
 from PySide6.QtWidgets import QPlainTextEdit, QWidget
 
+import design_look
+
 # Matches an XML tag and captures the closing slash, the name and the self closing slash
 TAG_PATTERN = re.compile(r"<(/?)([A-Za-z_][\w.:-]*)([^<>]*?)(/?)>")
 
@@ -18,19 +20,19 @@ DECLARATION_PATTERN = re.compile(r"<\?.*?\?>")
 
 
 class XmlHighlighter(QSyntaxHighlighter):
-    def __init__(self, document, isDark=False):
+    def __init__(self, document):
         super().__init__(document)
-        self.applyTheme(isDark)
+        self.applyTheme()
 
-    # Rebuild the character formats for the active theme
-    def applyTheme(self, isDark):
-        self.isDark = isDark
-
-        tagColor = "#4ec9b0" if isDark else "#0b6a58"
-        attributeColor = "#9cdcfe" if isDark else "#7a3e9d"
-        valueColor = "#ce9178" if isDark else "#a31515"
-        commentColor = "#6a9955" if isDark else "#4f8a3f"
-        bracketColor = "#808080" if isDark else "#666666"
+    # Rebuild the character formats for the active look. Weight and slant tell the parts apart
+    # as well, so the source stays readable without colours
+    def applyTheme(self):
+        tokens = design_look.currentTokens()
+        tagColor = tokens["accent"]
+        attributeColor = tokens["inkSoft"]
+        valueColor = tokens["ink"]
+        commentColor = tokens["inkSoft"]
+        bracketColor = tokens["inkOff"]
 
         self.tagFormat = self.buildFormat(tagColor, bold=True)
         self.attributeFormat = self.buildFormat(attributeColor)
@@ -45,7 +47,7 @@ class XmlHighlighter(QSyntaxHighlighter):
         charFormat = QTextCharFormat()
         charFormat.setForeground(QColor(color))
         if bold:
-            charFormat.setFontWeight(QFont.Weight.Bold)
+            charFormat.setFontWeight(QFont.Weight.DemiBold)
         if italic:
             charFormat.setFontItalic(True)
         return charFormat
@@ -95,35 +97,24 @@ class XmlCodeEditor(QPlainTextEdit):
         self.setReadOnly(True)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
 
-        editorFont = QFont("Consolas")
-        editorFont.setStyleHint(QFont.StyleHint.Monospace)
-        editorFont.setPointSize(9)
-        self.setFont(editorFont)
-
         # Maps the first line of a foldable region to its last line
         self.foldRanges = {}
         self.foldedStarts = set()
-        self.isDark = False
 
         self.marginArea = FoldingMarginArea(self)
-        self.highlighter = XmlHighlighter(self.document(), self.isDark)
+        self.highlighter = XmlHighlighter(self.document())
 
         self.blockCountChanged.connect(self.updateMarginWidth)
         self.updateRequest.connect(self.updateMarginArea)
         self.updateMarginWidth()
 
     # Repaint the editor and highlighter using the active theme colours
-    def applyTheme(self, isDark, tokens=None):
-        self.isDark = isDark
-        self.highlighter.applyTheme(isDark)
-        if tokens:
-            self.marginBackground = QColor(tokens["alternateBase"])
-            self.marginForeground = QColor(tokens["disabledText"])
-            self.markerColor = QColor(tokens["text"])
-        else:
-            self.marginBackground = QColor("#333333" if isDark else "#e9e9ec")
-            self.marginForeground = QColor("#7a7a7a" if isDark else "#9a9a9a")
-            self.markerColor = QColor("#e6e6e6" if isDark else "#1c1c1c")
+    def applyTheme(self, isDark=False, tokens=None):
+        tokens = tokens or design_look.currentTokens()
+        self.highlighter.applyTheme()
+        self.marginBackground = QColor(tokens["sunken"])
+        self.marginForeground = QColor(tokens["inkSoft"])
+        self.markerColor = QColor(tokens["ink"])
         self.marginArea.update()
         self.viewport().update()
 

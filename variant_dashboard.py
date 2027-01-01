@@ -3,11 +3,13 @@ from pathlib import Path
 
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QListWidget, QListWidgetItem, QLabel
 
+import icons
+import plot_widgets
 from plot_widgets import CoypuPlotWidget
 import batch_metrics
+import number_format
 
 
 class VariantOverlayPlotWidget(CoypuPlotWidget):
@@ -43,12 +45,12 @@ class VariantOverlayPlotWidget(CoypuPlotWidget):
             stationKm = series.get("stationKm")
             speedProfile = series.get("speedProfile")
             cantDeficiency = series.get("cantDeficiency")
-            color = resultStore.colorFor(result["variantId"])
+            styleKey = resultStore.styleFor(result["variantId"])
             label = result.get("spec", {}).get("label", result["variantId"])
             if self.hasData(stationKm) and self.hasData(speedProfile):
-                self.setSeriesData("speed", result["variantId"], stationKm, speedProfile, name=label, color=color)
+                self.setSeriesData("speed", result["variantId"], stationKm, speedProfile, name=label, styleKey=styleKey)
             if self.hasData(stationKm) and self.hasData(cantDeficiency):
-                self.setSeriesData("cantDef", result["variantId"], stationKm, cantDeficiency, name=label, color=color)
+                self.setSeriesData("cantDef", result["variantId"], stationKm, cantDeficiency, name=label, styleKey=styleKey)
 
 
 class VariantDashboardWidget(QWidget):
@@ -107,6 +109,17 @@ class VariantDashboardWidget(QWidget):
 
     def applyTheme(self, isDark, tokens=None):
         self.overlayPlot.applyTheme(isDark, tokens)
+        if self.resultStore is None:
+            return
+        # The line samples in the list follow the colours of the curves
+        self.variantList.blockSignals(True)
+        for row in range(self.variantList.count()):
+            item = self.variantList.item(row)
+            variantId = item.data(Qt.ItemDataRole.UserRole)
+            if variantId is not None:
+                item.setIcon(icons.makeLineSample(
+                    plot_widgets.penFor(self.resultStore.styleFor(variantId))))
+        self.variantList.blockSignals(False)
 
     def setCursorStation(self, stationKm):
         self.overlayPlot.setCursorStation(stationKm)
@@ -144,7 +157,8 @@ class VariantDashboardWidget(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, result["variantId"])
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Checked if result["status"] == "ok" else Qt.CheckState.Unchecked)
-                item.setForeground(QColor(self.resultStore.colorFor(result["variantId"])))
+                item.setIcon(icons.makeLineSample(
+                    plot_widgets.penFor(self.resultStore.styleFor(result["variantId"]))))
                 if result["status"] != "ok":
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
                 self.variantList.addItem(item)
@@ -178,10 +192,10 @@ class VariantDashboardWidget(QWidget):
                 variantColumn: label,
                 self.lan.get("statsCardDesignSpeed", "Max design speed"): self.formatSpeed(metrics.get("maxSpeedDesignKmh")),
                 self.lan.get("statsCardActualSpeed", "Max achieved speed"): self.formatSpeed(metrics.get("maxSpeedActualKmh")),
-                self.lan.get("statsCardTotalTime", "Total travel time"): batch_metrics.formatDuration(metrics.get("totalTimeS")),
-                "Max I [mm]": self.formatNumber(metrics.get("maxCantDefMm")),
-                "Max D [mm]": self.formatNumber(metrics.get("maxCantMm")),
-                "Max slew [m]": self.formatNumber(metrics.get("maxSlewM")),
+                self.lan.get("statsCardTotalTime", "Total travel time"): number_format.runningTimeWithUnit(self.lan, metrics.get("totalTimeS")),
+                self.lan.get("summaryMaxCantDef", "Maximum I [mm]"): self.formatNumber(metrics.get("maxCantDefMm")),
+                self.lan.get("summaryMaxCant", "Maximum D [mm]"): self.formatNumber(metrics.get("maxCantMm")),
+                self.lan.get("summaryMaxShift", "Maximum shift [m]"): self.formatNumber(metrics.get("maxSlewM")),
             })
         self.summaryTable.setData(rows)
 
@@ -207,15 +221,16 @@ class VariantDashboardWidget(QWidget):
         for legLabel in legLabelsInOrder:
             row = {legColumn: legLabel}
             for variantLabel in variantColumns:
-                row[variantLabel] = batch_metrics.formatDuration(perVariantLegTimes[variantLabel].get(legLabel))
+                row[variantLabel] = number_format.runningTimeWithUnit(
+                    self.lan, perVariantLegTimes[variantLabel].get(legLabel))
             rows.append(row)
         self.interstationTable.setData(rows)
 
     def formatSpeed(self, value):
-        return f"{value:.0f} km/h" if value is not None else "-"
+        return f"{number_format.number(value)} km/h" if value is not None else number_format.NO_VALUE_TEXT
 
     def formatNumber(self, value):
-        return f"{value:.0f}" if value is not None else "-"
+        return number_format.number(value)
 
     # Export the overlay panels to the given directory, returns the list of files written
     def exportPlotImages(self, directoryPath, formats):

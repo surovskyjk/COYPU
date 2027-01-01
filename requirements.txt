@@ -25,3 +25,7 @@ branca==0.8.2
 
 # Operating system credential vault for the CARTO basemap key (Windows Credential Manager)
 keyring==25.7.0
+
+# Shared vehicle engine and permissible-speed design: COYPU v0.4.0 modules, with optimization mode 4
+# corrected, in the COYPU Builder repository
+coypu-engines @ git+https://github.com/surovskyjk/COYPU_Builder.git@5a08d7ecc2a96268991a747ab9a9831a226045e6#subdirectory=backend/packages/engines

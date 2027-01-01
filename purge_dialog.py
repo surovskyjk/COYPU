@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHeaderView,
                                QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
+import number_format
 from source_stack import LANDXML_KIND, TTP_KIND
 
 
@@ -73,7 +74,7 @@ class PurgeDataDialog(QDialog):
 
     # Append one leaf row for a source stack entry, carrying its id for removal
     def addSourceItem(self, parentItem, entry):
-        child = QTreeWidgetItem([entry.fileName, f"{entry.stationStart:.3f} - {entry.stationEnd:.3f} km"])
+        child = QTreeWidgetItem([entry.fileName, number_format.chainageRange(entry.stationStart, entry.stationEnd)])
         child.setData(0, Qt.ItemDataRole.UserRole, entry.sourceId)
         parentItem.addChild(child)
 

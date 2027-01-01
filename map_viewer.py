@@ -20,8 +20,10 @@ import branca.colormap as bcm
 from branca.element import MacroElement, Template
 
 import basemap_key
+import design_look
 import icons
 import karto_export
+import number_format
 from geometry_engine import SLEW_VISIBLE_THRESHOLD_MM
 from ribbon import SERIES_TOGGLE_PROPERTY
 
@@ -62,7 +64,6 @@ def registerMapPageScheme():
 registerMapPageScheme()
 
 # The imported axis is kept only as a faint reference under the active one
-BASELINE_ALIGNMENT_COLOR = "#888888"
 BASELINE_ALIGNMENT_OPACITY = 0.6
 BASELINE_ALIGNMENT_DASH = "6,6"
 
@@ -71,12 +72,18 @@ SLEW_INDICATOR_WEIGHT = 7
 SLEW_INDICATOR_OPACITY = 0.55
 
 # A file waiting in the seam dialog, dashed so it never reads as part of the alignment yet
-SEAM_PREVIEW_COLOR = "#0a9396"
 SEAM_PREVIEW_DASH = "8,6"
 SEAM_PREVIEW_WEIGHT = 3
 
-# Outline of each seam marker by its role: the existing end, the new file's edge, the seam chainage
-SEAM_MARKER_COLORS = {"existing": "#c1121f", "incoming": SEAM_PREVIEW_COLOR, "atSeam": "#ee9b00"}
+# Token of the outline of each seam marker: the existing end, the new file's edge, the seam chainage
+SEAM_MARKER_TOKENS = {"existing": "ink", "incoming": "accent", "atSeam": "warning"}
+
+# White edge under the active axis, so it is found on a map, on an aerial photo and on a dark ground
+ALIGNMENT_CASING_WEIGHT = 7
+ALIGNMENT_CASING_OPACITY = 0.85
+
+# Weight and pattern of each element type, told apart without the colour too
+ELEMENT_TYPE_FORMS = {"Line": (1, 3, None), "Spiral": (2, 4, "8,5"), "Curve": (0, 5, None)}
 
 # Base maps offered by the overlay selector, the value is stored in currentBaseMap
 BASEMAP_CHOICES = [
@@ -153,11 +160,16 @@ window.coypuMeasureLayer = null;
 window.coypuMeasureMode = false;
 window.coypuDetailsEnabled = true;
 
-// Railway style chainage caption, 12.345 km becomes km 12+345
+// Number in the form of the chosen language, the same rules as number_format.py
+window.coypuNumber = function (value, decimals) {{
+    var parts = Math.abs(value).toFixed(decimals).split('.');
+    var whole = parts[0].replace(/\\B(?=(\\d{{3}})+(?!\\d))/g, window.coypuLabels.thousands);
+    return (value < 0 ? '\u2212' : '') + whole + (parts.length > 1 ? window.coypuLabels.decimal + parts[1] : '');
+}};
+
+// Chainage with its unit in front, km 12,345
 window.coypuFormatChainage = function (stationKm) {{
-    var whole = Math.floor(stationKm);
-    var metres = (stationKm - whole) * 1000.0;
-    return 'km ' + whole + '+' + ('00' + metres.toFixed(0)).slice(-3);
+    return 'km ' + window.coypuNumber(stationKm, 3);
 }};
 
 window.coypuHideTooltip = function () {{
@@ -169,8 +181,8 @@ window.coypuUpdateTooltip = function (event, point) {{
     if (window.coypuTooltip === null) {{
         window.coypuTooltip = document.createElement('div');
         window.coypuTooltip.style.cssText = 'position:fixed;z-index:10000;pointer-events:none;' +
-            'padding:3px 7px;border-radius:3px;font:11px sans-serif;white-space:nowrap;' +
-            'background:rgba(30,30,30,0.88);color:#ffffff;';
+            'padding:3px 7px;border-radius:3px;font:12px sans-serif;white-space:nowrap;' +
+            'background:{tooltipGround};color:{tooltipInk};';
         document.body.appendChild(window.coypuTooltip);
     }}
 
@@ -184,10 +196,10 @@ window.coypuUpdateTooltip = function (event, point) {{
     }}
 
     if (point.length > 4 && point[4] !== null && isFinite(point[4])) {{
-        var radiusText = point[4].toFixed(0);
+        var radiusText = window.coypuNumber(point[4], 0);
         if (point.length > 5 && point[5] !== null && isFinite(point[5]) &&
             Math.abs(point[5] - point[4]) > 0.5) {{
-            radiusText += ' \u2192 ' + point[5].toFixed(0);
+            radiusText += ' \u2192 ' + window.coypuNumber(point[5], 0);
         }}
         parts.push(window.coypuLabels.radius + ' ' + radiusText + ' m');
     }} else if (point.length > 7 && point[7]) {{
@@ -195,18 +207,18 @@ window.coypuUpdateTooltip = function (event, point) {{
         parts.push(window.coypuLabels.radius + ' \u221e');
     }}
     if (point.length > 8 && point[8] !== null) {{
-        parts.push(window.coypuLabels.length + ' ' + point[8].toFixed(1) + ' m');
+        parts.push(window.coypuLabels.length + ' ' + window.coypuNumber(point[8], 1) + ' m');
     }}
     // Stationing range of the whole element, with the hovered chainage after it
     if (point.length > 10 && point[9] !== null && point[10] !== null) {{
-        parts.push(window.coypuFormatChainage(point[9]) + ' \u2013 ' + window.coypuFormatChainage(point[10]));
+        parts.push(window.coypuFormatChainage(point[9]) + '\u2013' + window.coypuNumber(point[10], 3));
     }}
     parts.push(window.coypuLabels.chainage + ' ' + window.coypuFormatChainage(point[0]));
     if (point.length > 3 && point[3] !== null && Math.abs(point[3]) >= 1.0) {{
-        parts.push(window.coypuLabels.slew + ': ' + point[3].toFixed(0) + ' mm');
+        parts.push(window.coypuLabels.slew + ': ' + window.coypuNumber(point[3], 0) + ' mm');
     }}
 
-    window.coypuTooltip.textContent = parts.join(' | ');
+    window.coypuTooltip.textContent = parts.join(' \u00b7 ');
     window.coypuTooltip.style.display = 'block';
     window.coypuTooltip.style.left = (event.originalEvent.clientX + 14) + 'px';
     window.coypuTooltip.style.top = (event.originalEvent.clientY + 14) + 'px';
@@ -217,8 +229,8 @@ window.setTrackCursor = function (lat, lon) {{
     if (!mapObject) {{ return; }}
     if (window.coypuCursorMarker === null) {{
         window.coypuCursorMarker = L.circleMarker([lat, lon], {{
-            radius: 7, color: '#2f6fb5', weight: 3,
-            fillColor: '#ffffff', fillOpacity: 1.0
+            radius: 7, color: '{accentColour}', weight: 3,
+            fillColor: '{markerFill}', fillOpacity: 1.0
         }}).addTo(mapObject);
     }} else {{
         window.coypuCursorMarker.setLatLng([lat, lon]);
@@ -327,8 +339,8 @@ window.coypuRenderMeasure = function () {{
     var total = 0.0;
     for (var i = 0; i < window.coypuMeasurePoints.length; i++) {{
         L.circleMarker(window.coypuMeasurePoints[i], {{
-            radius: 4, color: '#2f6fb5', weight: 2,
-            fillColor: '#ffffff', fillOpacity: 1.0
+            radius: 4, color: '{accentColour}', weight: 2,
+            fillColor: '{markerFill}', fillOpacity: 1.0
         }}).addTo(window.coypuMeasureLayer);
         if (i > 0) {{
             total += {mapName}.distance(window.coypuMeasurePoints[i - 1],
@@ -337,7 +349,7 @@ window.coypuRenderMeasure = function () {{
     }}
     if (window.coypuMeasurePoints.length > 1) {{
         L.polyline(window.coypuMeasurePoints, {{
-            color: '#2f6fb5', weight: 2, dashArray: '5,5'
+            color: '{accentColour}', weight: 2, dashArray: '5,5'
         }}).addTo(window.coypuMeasureLayer);
     }}
     if (window.coypuBridge) {{ window.coypuBridge.reportMeasureDistance(total); }}
@@ -437,7 +449,7 @@ class MapControlsPanel(QFrame):
 
         panelLayout = QVBoxLayout(self)
         panelLayout.setContentsMargins(6, 6, 6, 6)
-        panelLayout.setSpacing(4)
+        panelLayout.setSpacing(3)
 
         # Every group heading is retranslated together, so they are tracked as one list
         self.groupLabels = []
@@ -530,7 +542,7 @@ class MapControlsPanel(QFrame):
         panelLayout.addWidget(self.measureButton)
 
         self.measureReadoutLabel = QLabel()
-        self.measureReadoutLabel.setObjectName("mapMeasureReadout")
+        self.measureReadoutLabel.setProperty("role", "note")
         self.measureReadoutLabel.setVisible(False)
         panelLayout.addWidget(self.measureReadoutLabel)
 
@@ -542,7 +554,7 @@ class MapControlsPanel(QFrame):
     # Build one heading and remember it so a language change can retranslate it
     def makeGroupLabel(self, languageKey, fallbackText):
         groupLabel = QLabel(self.lan.get(languageKey, fallbackText))
-        groupLabel.setObjectName("mapGroupLabel")
+        groupLabel.setProperty("role", "note")
         self.groupLabels.append((groupLabel, languageKey, fallbackText))
         return groupLabel
 
@@ -675,23 +687,6 @@ class MapControlsPanel(QFrame):
         self.detailsButton.setIcon(icons.makeIcon("details"))
         self.measureButton.setIcon(icons.makeIcon("measure"))
 
-        background = "rgba(43, 43, 43, 235)" if isDark else "rgba(255, 255, 255, 235)"
-        border = tokens["border"] if tokens else "#999999"
-        mutedText = tokens["mutedText"] if tokens else "#777777"
-        activeBorder = tokens["accentDone"] if tokens else "#2e7d32"
-        activeBackground = tokens["accentDoneBackground"] if tokens else "#e6f4e6"
-
-        # An armed toggle carries the theme accent so its state reads without hovering it
-        self.setStyleSheet(
-            f"#mapControlsPanel {{ background: {background};"
-            f" border: 1px solid {border}; border-radius: 4px; }}"
-            f" #mapGroupLabel {{ color: {mutedText}; font-size: 10px;"
-            f" text-transform: uppercase; }}"
-            f" #mapMeasureReadout {{ color: {mutedText}; font-size: 10px; }}"
-            f" #mapControlsPanel QPushButton:checked {{ background: {activeBackground};"
-            f" border: 1px solid {activeBorder}; }}"
-            f" #mapControlsPanel QPushButton:disabled {{ color: {mutedText}; }}")
-
 
 class MapPageHandler(QWebEngineUrlSchemeHandler):
     """Serves the last rendered page over the private map scheme."""
@@ -764,6 +759,8 @@ class MapWidget(QWidget):
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.mapBrowser = QWebEngineView()
+        # Tab passes over the page, its controls have buttons of their own in the panel of the layers
+        self.mapBrowser.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.layout.addWidget(self.mapBrowser)
         self.currentBaseMap = "positron"
         self.drawMode = "single"
@@ -779,7 +776,8 @@ class MapWidget(QWidget):
         self.isMapReady = False
         self.wasDarkTheme = False
         self.lan = lan or {}
-        self.themeTokens = None
+        # Colours the page is drawn with, independent of the theme because the ground is the base map
+        self.mapColours = design_look.mapTokens()
         # CARTO key from the credential vault, held in memory only and never written to a project
         self.cartoApiKey = basemap_key.loadKey()
         # Active unit system, km/h when true and m/s when false
@@ -934,8 +932,8 @@ class MapWidget(QWidget):
     # Metres below a kilometre and kilometres above it, matching how the rest of the app reads
     def formatMeasureDistance(self, distanceMeters):
         if distanceMeters < 1000.0:
-            return f"{distanceMeters:.1f} m"
-        return f"{distanceMeters / 1000.0:.3f} km"
+            return f"{number_format.number(distanceMeters, 1)} m"
+        return f"{number_format.number(distanceMeters / 1000.0, 3)} km"
 
     def setBaseMap(self, baseMap):
         # The dedicated rail overlay replaced the former combined orm base map
@@ -1037,6 +1035,10 @@ class MapWidget(QWidget):
         # With tiles=None folium drops its own zoom arguments, so Leaflet is configured directly
         builtMap.options["maxZoom"] = MAP_MAX_ZOOM
         builtMap.options["minZoom"] = MAP_MIN_ZOOM
+        # Before the tiles arrive, and without a network, the line stands on the colour of the sheet
+        builtMap.get_root().header.add_child(folium.Element(
+            f"<style>.folium-map.leaflet-container {{ background: {self.mapColours['surface']}; }}"
+            ".leaflet-control-attribution { font-size: 11px; }</style>"))
         return builtMap
 
     # Frame the alignment, driven from the floating toolbar without rebuilding the page
@@ -1158,6 +1160,9 @@ class MapWidget(QWidget):
     # Keep the floating controls pinned to the top left corner of the view
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        # On the sheet the controls open from the heading of the map and place themselves
+        if self.controlsPanel.isWindow():
+            return
         self.controlsPanel.adjustSize()
         self.controlsPanel.move(CONTROL_PANEL_MARGIN, CONTROL_PANEL_TOP)
         self.controlsPanel.raise_()
@@ -1176,8 +1181,14 @@ class MapWidget(QWidget):
                 and self.currentBaseMap != "cartodbDark"):
             self.setBaseMap("cartodbDark")
         self.wasDarkTheme = isDark
-        self.themeTokens = tokens
         self.controlsPanel.applyTheme(isDark, tokens)
+
+        # The colours of the alignment are part of the page, a new accent or chart palette redraws it
+        mapColours = design_look.mapTokens()
+        if mapColours != self.mapColours:
+            self.mapColours = mapColours
+            if self.alignment:
+                self.scheduleRedraw()
 
     # Tile template for a base map. The CARTO key goes to the CARTO hosts only, never to a third party
     def basemapTileUrl(self, baseMapKey):
@@ -1267,11 +1278,11 @@ class MapWidget(QWidget):
                 continue
 
             latitude, longitude = position
-            caption = stationName or f"{float(stationKm):.3f} km"
+            caption = stationName or number_format.chainage(stationKm)
             folium.CircleMarker(
-                [latitude, longitude], radius=6, color="#1a3d7c", weight=2,
-                fill=True, fill_color="#ffffff", fill_opacity=1.0,
-                tooltip=f"{caption} ({float(stationKm):.3f} km)",
+                [latitude, longitude], radius=6, color=self.mapColours["ink"], weight=2,
+                fill=True, fill_color=self.mapColours["surface"], fill_opacity=1.0,
+                tooltip=f"{caption} ({number_format.chainage(stationKm)})",
                 popup=caption).add_to(stationGroup)
 
         stationGroup.add_to(m)
@@ -1344,13 +1355,14 @@ class MapWidget(QWidget):
 
     def drawSeamPreview(self, m):
         if self.seamPreviewPolylines:
-            folium.PolyLine(self.seamPreviewPolylines, color=SEAM_PREVIEW_COLOR,
+            folium.PolyLine(self.seamPreviewPolylines, color=self.mapColours["accent"],
                             weight=SEAM_PREVIEW_WEIGHT, opacity=0.9, dash_array=SEAM_PREVIEW_DASH,
                             tooltip=self.lan.get("seamPreviewIncoming", "File being appended")).add_to(m)
         for latitude, longitude, tooltip, role in self.seamPreviewMarkers:
-            folium.CircleMarker([latitude, longitude], radius=6, color=SEAM_MARKER_COLORS.get(role, "#333333"),
-                                weight=2, fill=True, fill_color="#ffffff", fill_opacity=1.0,
-                                tooltip=tooltip).add_to(m)
+            folium.CircleMarker([latitude, longitude], radius=6,
+                                color=self.mapColours[SEAM_MARKER_TOKENS.get(role, "ink")],
+                                weight=2, fill=True, fill_color=self.mapColours["surface"],
+                                fill_opacity=1.0, tooltip=tooltip).add_to(m)
 
     # Frame a box given in degrees, queued so a page still loading applies it once it is live
     def zoomToBounds(self, south, west, north, east):
@@ -1362,25 +1374,29 @@ class MapWidget(QWidget):
 
     # The active axis keeps every rendering style, whether or not it has been optimized
     def drawStyledAlignment(self, m, alignment, lxml):
+        allCoords = [segmentData[0] for segmentData in alignment]
+        folium.PolyLine(allCoords, color=self.mapColours["surface"], weight=ALIGNMENT_CASING_WEIGHT,
+                        opacity=ALIGNMENT_CASING_OPACITY, interactive=False).add_to(m)
+
         if self.drawMode == DRAW_MODE_TYPE:
-            typeColors = {"Line": "blue", "Spiral": "orange", "Curve": "purple"}
             for segmentCoords, segmentType in alignment:
-                folium.PolyLine(segmentCoords, color=typeColors.get(segmentType, "gray"),
-                                weight=3, opacity=1, tooltip=segmentType).add_to(m)
+                seriesIndex, weight, dashArray = ELEMENT_TYPE_FORMS.get(segmentType, (3, 3, "2,4"))
+                folium.PolyLine(segmentCoords, color=self.mapColours["series"][seriesIndex],
+                                weight=weight, opacity=1, dash_array=dashArray,
+                                tooltip=segmentType).add_to(m)
             return
 
         if self.drawMode == DRAW_MODE_SPEED and lxml:
             self.drawSpeedColoredAlignment(m, lxml)
             return
 
-        allCoords = [segmentData[0] for segmentData in alignment]
-        folium.PolyLine(allCoords, color="red", weight=3, opacity=1,
+        folium.PolyLine(allCoords, color=self.mapColours["series"][0], weight=3, opacity=1,
                         tooltip=self.lan.get("mapNewAlignment", "Alignment")).add_to(m)
 
     # The imported axis, a subtle dashed guide the active one is compared against
     def drawBaselineOverlay(self, m, baselineAlignment):
         baselineCoords = [segmentData[0] for segmentData in baselineAlignment]
-        folium.PolyLine(baselineCoords, color=BASELINE_ALIGNMENT_COLOR, weight=2,
+        folium.PolyLine(baselineCoords, color=self.mapColours["inkSoft"], weight=2,
                         opacity=BASELINE_ALIGNMENT_OPACITY, dash_array=BASELINE_ALIGNMENT_DASH,
                         tooltip=self.lan.get("mapBaselineAlignment", "Baseline alignment")).add_to(m)
 
@@ -1402,7 +1418,7 @@ class MapWidget(QWidget):
             return
 
         colorMap = bcm.LinearColormap(
-            ['#ffd166', '#ef7d3b', '#c1121f'],
+            self.sequentialScale("violet"),
             vmin=SLEW_VISIBLE_THRESHOLD_MM, vmax=peakMm,
             caption=self.lan.get("mapSlewLegend", "Lateral slew [mm]"))
         colorMap.add_to(m)
@@ -1420,10 +1436,16 @@ class MapWidget(QWidget):
                 runCoords, runPeakMm = [], 0.0
         self.addSlewRun(m, runCoords, runPeakMm, colorMap)
 
+    # Scale of one colour that gets darker with the value, readable without telling colours apart
+    def sequentialScale(self, accentName):
+        return [design_look.accentColours(accentName, "dark")["accent"],
+                design_look.accentColours(accentName, "light")["accent"],
+                self.mapColours["ink"]]
+
     def addSlewRun(self, m, runCoords, runPeakMm, colorMap):
         if len(runCoords) < 2:
             return
-        tooltip = f"{self.lan.get('mapSlewSection', 'Slew section')}: {runPeakMm:.0f} mm"
+        tooltip = f"{self.lan.get('mapSlewSection', 'Slew section')}: {number_format.number(runPeakMm)} mm"
         folium.PolyLine(runCoords, color=colorMap(runPeakMm), weight=SLEW_INDICATOR_WEIGHT,
                         opacity=SLEW_INDICATOR_OPACITY, tooltip=tooltip).add_to(m)
 
@@ -1450,7 +1472,7 @@ class MapWidget(QWidget):
                     (hasattr(speeds, '__len__') and len(speeds) == 0))
         if missing:
             allCoords = [seg[0] for seg in self.alignment]
-            folium.PolyLine(allCoords, color="gray", weight=2.5, opacity=0.6,
+            folium.PolyLine(allCoords, color=self.mapColours["inkSoft"], weight=2.5, opacity=0.6,
                             tooltip="Speed data not yet calculated").add_to(m)
             return
 
@@ -1466,7 +1488,7 @@ class MapWidget(QWidget):
             speeds = speeds / 3.6
         if len(speeds) == 0:
             allCoords = [seg[0] for seg in self.alignment]
-            folium.PolyLine(allCoords, color="gray", weight=2.5, opacity=0.6,
+            folium.PolyLine(allCoords, color=self.mapColours["inkSoft"], weight=2.5, opacity=0.6,
                             tooltip="Speed data not yet calculated").add_to(m)
             return
 
@@ -1475,10 +1497,10 @@ class MapWidget(QWidget):
         if maxSpd <= minSpd:
             maxSpd = minSpd + 1.0
 
-        # Branca colormap: red (slow) → yellow → green (fast).
+        # One colour from pale (slow) to dark (fast), so no speed looks like a warning
         # Adding it to the map automatically renders a colour-scale legend.
         cmapBc = bcm.LinearColormap(
-            ['#d73027', '#fee08b', '#1a9850'],
+            self.sequentialScale("blue"),
             vmin=minSpd,
             vmax=maxSpd,
             caption=self.speedLegendCaption(),
@@ -1509,6 +1531,10 @@ class MapWidget(QWidget):
         # Expose the JavaScript hooks that drive the crosshair in both directions
         cursorScript = CURSOR_SCRIPT_TEMPLATE.format(
             mapName=m.get_name(),
+            accentColour=self.mapColours["accent"],
+            markerFill=self.mapColours["surface"],
+            tooltipGround=self.mapColours["ink"],
+            tooltipInk=self.mapColours["surface"],
             webChannelSource=self.webChannelSource,
             lookupPoints=json.dumps(self.buildLookupPoints()),
             # Layer variables are emitted as bare identifiers, they are page globals and not strings
@@ -1521,6 +1547,8 @@ class MapWidget(QWidget):
                 "radius": self.lan.get("mapTipRadius", "R"),
                 "length": self.lan.get("mapTipLength", "L"),
                 "chainage": self.lan.get("mapTipChainage", "at"),
+                "decimal": number_format.decimalMark(),
+                "thousands": number_format.thousandsSeparator(),
             }),
         )
         CoypuCursorScript(cursorScript).add_to(m)
@@ -1645,6 +1673,9 @@ class MapWidget(QWidget):
 
     # The JavaScript hook only exists once the page has finished loading
     def onMapLoadFinished(self, isOk):
+        pageWidget = self.mapBrowser.focusProxy()
+        if pageWidget is not None:
+            pageWidget.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.isMapReady = bool(isOk)
 
         if not self.isMapReady:

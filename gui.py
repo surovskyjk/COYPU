@@ -1,11 +1,12 @@
 # PySide6 imports
-from PySide6.QtCore import QSettings, QSize, Qt, QTimer, QUrl, QEvent, Signal
-from PySide6.QtWidgets import (QTabWidget, QApplication, QMainWindow, QPushButton, QWidget,
-                                QHBoxLayout, QVBoxLayout, QLabel, QPlainTextEdit, QFileDialog,
-                                QSplitter, QMessageBox, QStyle, QToolBar, QMenu, QStackedWidget,
+from PySide6.QtCore import QLibraryInfo, QSettings, QTranslator, QSize, Qt, QTimer, QUrl, QEvent, Signal
+from PySide6.QtWidgets import (QApplication, QMainWindow, QPushButton, QWidget,
+                                QVBoxLayout, QLabel, QPlainTextEdit, QFileDialog,
+                                QSplitter, QMessageBox, QStyle, QMenu, QStackedWidget,
                                 QStatusBar, QLineEdit, QTextEdit, QComboBox, QAbstractItemView,
-                                QToolButton, QSizePolicy, QProgressBar, QDialog)
-from PySide6.QtGui import QAction, QActionGroup, QIcon, QCursor, QDesktopServices
+                                QToolButton, QProgressBar, QDialog)
+from PySide6.QtGui import (QAction, QActionGroup, QIcon, QCursor, QDesktopServices, QKeySequence,
+                           QShortcut)
 
 # pyqtgraph imports
 import pyqtgraph as pg
@@ -14,6 +15,8 @@ import pyqtgraph as pg
 import numpy as np
 
 import json
+import re
+import unicodedata
 from pathlib import Path
 # Local imports
 import readfile
@@ -29,15 +32,19 @@ import theme_manager
 import icons
 from theme_manager import ThemeManager
 from lazy_dock import LazyDockWidget
-from ribbon import RibbonBar, SERIES_TOGGLE_PROPERTY, DESTRUCTIVE_BUTTON_PROPERTY, COMPACT_ICON_SIZE
-from workflow_dock import WorkflowStepperWidget
-from graphs_dock import PerformanceGraphsWidget, BASELINE_STATION_KEYS
-from profile_dock import ProfilePlotWidget
+import app_version
+import track_elements
+import track_sheet
+import workflow_dock
+from ribbon import RibbonBar, SERIES_TOGGLE_PROPERTY
+from side_panels import ColumnTitleBar, ElementPanel, RunPanel, VerificationStrip
+from track_sheet import TrackSheetWidget, BASELINE_STATION_KEYS
+from workflow_dock import LeftColumnWidget
 from kinematics_dock import KinematicsPlotWidget
 from help_dock import HelpWidget
 from track_stats_dock import TrackStatisticsWidget
 from scenario_matrix_dock import ScenarioMatrixDialog, ScenarioMatrixWidget
-from ui_kit import patternCaptionFor, stopsCountText
+from ui_kit import patternCaptionFor
 from xml_editor import XmlCodeEditor
 from translation_manager import TranslationManager
 from shortcut_manager import ShortcutManager
@@ -57,7 +64,10 @@ import batch_results
 import batch_metrics
 import batch_runner
 import landxml_merger
+import design_look
 import landxml_seam
+import number_format
+import plot_widgets
 from batch_dialog import BatchProcessingDialog
 from batch_progress import BatchProgressDialog
 from variant_dashboard import VariantDashboardWidget
@@ -78,51 +88,71 @@ VIEW_MAP = 0
 VIEW_REPORT = 1
 VIEW_DASHBOARD = 2
 
+# Number of the arrangement of the panels. A saved arrangement with another number is left alone,
+# so files and settings of the older window neither break this one nor are lost
+LAYOUT_VERSION = 1
+
+# Size of the first window, and the room left for its title bar and the edge of the screen
+FIRST_WINDOW_SIZE = QSize(1400, 900)
+FIRST_WINDOW_MARGIN = QSize(32, 64)
+
+# Widths of the two columns beside the sheet, and the height the element takes of the right one
+LEFT_COLUMN_WIDTH = 210
+RIGHT_COLUMN_WIDTH = 268
+ELEMENT_PANEL_HEIGHT = 470
+STATUS_BAR_HEIGHT = 30
+RUN_PANEL_HEIGHT = 230
+
+# Part of the status bar a long message may take
+ENGINE_STATUS_SHARE = 0.55
+
+# A typed chainage such as "km 6,45" or "6.45"
+CHAINAGE_PATTERN = re.compile(r"^(?:km\s*)?(\d+(?:[.,]\d+)?)$", re.IGNORECASE)
+
+# The page of the map learns its new size with a delay
+MAP_RESIZE_WAIT_MS = 250
+
 # How long a transient status bar confirmation stays visible in milliseconds
 SERIES_STATUS_TIMEOUT = 4000
 
 # Vector icon assigned to each ribbon action, regenerated on every theme switch
 ACTION_ICONS = {
-    "openFileAction": "openText",
-    "autodetectXMLAction": "open",
-    "openParseLandXMLAction": "openLandxml",
-    "openParseXMLTTPAction": "openTtp",
-    "appendAutodetectXMLAction": "append",
-    "appendLandXMLAction": "appendLandxml",
-    "appendXMLTTPAction": "appendTtp",
-    "exitAction": "exit",
+    "openFileAction": "file",
+    "autodetectXMLAction": "import",
+    "openParseLandXMLAction": "file",
+    "openParseXMLTTPAction": "file",
+    "appendAutodetectXMLAction": "add",
+    "appendLandXMLAction": "file",
+    "appendXMLTTPAction": "file",
+    "exitAction": "close",
     "helpAction": "help",
-    "openCoypuFeederAction": "detach",
+    "openCoypuFeederAction": "link",
     "openShortcutSettingsAction": "settings",
     "calculateGeometryAction": "calculate",
-    "calculateGeometryIAction": "calculateAlt",
-    "calculateTrainSpeedAction": "run",
+    "calculateGeometryIAction": "check",
+    "calculateTrainSpeedAction": "calculate",
     "cleanTTPDataAction": "cleanPart",
     "cleanLandXMLDataAction": "cleanPart",
     "cleanDataAction": "clean",
     "cleanCalculatedCantsAction": "cleanPart",
     "cleanCalculatedSpeedsAction": "cleanPart",
-    "mapSettingsAction": "map",
+    "mapSettingsAction": "layers",
     "geometrySettingsAction": "settings",
     "vehicleSettingsAction": "vehicle",
     "reverseDirectionAction": "direction",
-    "scenarioMatrixAction": "grid",
-    "scheduleSettingsAction": "clock",
-    "stopsSettingsAction": "stops",
-    "speedSettingsAction": "settings",
-    "designApproachAction": "settings",
-    "alignmentOptimizationAction": "optimize",
-    "clearOptimizationAction": "cleanPart",
-    "slewReportAction": "report",
+    "scenarioMatrixAction": "scenario",
+    "scheduleSettingsAction": "time",
+    "stopsSettingsAction": "stop",
+    "speedSettingsAction": "edit",
+    "designApproachAction": "guide",
+    "alignmentOptimizationAction": "alignment",
+    "clearOptimizationAction": "undo",
+    "slewReportAction": "measure",
     "toggleSlewPlotAction": "style",
     "includeSlewSectionAction": "layers",
-    "toggleUnitsAction": "units",
-    "themeAutoAction": "themeAuto",
-    "themeLightAction": "themeLight",
-    "themeDarkAction": "themeDark",
-    "showMapAction": "viewMap",
-    "showReportAction": "viewReport",
-    "resetLayoutAction": "resetLayout",
+    "showMapAction": "alignment",
+    "showReportAction": "report",
+    "resetLayoutAction": "home",
     "foldAllAction": "foldAll",
     "unfoldAllAction": "unfoldAll",
     "reportGeometryAction": "report",
@@ -133,40 +163,28 @@ ACTION_ICONS = {
     "reportVehicleButton": "report",
     "exportVehicleButton": "export",
     "exportPresetsAction": "export",
-    "importPresetsAction": "open",
-    "newProjectAction": "openText",
+    "importPresetsAction": "import",
+    "newProjectAction": "newProject",
     "openProjectAction": "open",
-    "saveProjectAction": "export",
-    "saveProjectAsAction": "export",
-    "projectPropertiesAction": "report",
-    "exportLandXmlAction": "openLandxml",
-    "recentProjectsButton": "open",
-}
-
-# Compact ribbon captions for the data series toggles, full text stays in the tooltip
-SERIES_SHORT_KEYS = {
-    "toggleCantAction": "shortSeriesCant",
-    "toggleCantPossibleAction": "shortSeriesCantPossible",
-    "toggleCDef100Action": "shortSeriesCDef100",
-    "toggleCDef130Action": "shortSeriesCDef130",
-    "toggleCDef150Action": "shortSeriesCDef150",
-    "toggleCDefKAction": "shortSeriesCDefK",
-    "toggleCantDef100Action": "shortSeriesCantDef100",
-    "toggleCantDef130Action": "shortSeriesCantDef130",
-    "toggleCantDef150Action": "shortSeriesCantDef150",
-    "toggleCantDefKAction": "shortSeriesCantDefK",
-    "toggleCurvatureAction": "shortSeriesCurvature",
-    "toggleCurvatureBaselineAction": "shortSeriesCurvatureBaseline",
-    "toggleSpeedAction": "shortSeriesSpeed",
-    "toggleSpeed100Action": "shortSeriesSpeed100",
-    "toggleSpeed130Action": "shortSeriesSpeed130",
-    "toggleSpeed150Action": "shortSeriesSpeed150",
-    "toggleSpeedKAction": "shortSeriesSpeedK",
-    "toggleProfileAction": "shortSeriesProfile",
-    "toggleKinematicsSpeedLimitTrackAction": "shortSeriesTachoTrack",
-    "toggleKinematicsSpeedLimitTimeAction": "shortSeriesTachoTime",
-    "toggleKinematicsDistanceTimeAction": "shortSeriesDistTime",
-    "toggleKinematicsForcesAction": "shortSeriesForces",
+    "saveProjectAction": "save",
+    "saveProjectAsAction": "saveAs",
+    "projectPropertiesAction": "project",
+    "exportLandXmlAction": "export",
+    "recentProjectsButton": "time",
+    "lookButton": "settings",
+    "openVehicleCatalogAction": "library",
+    "openPurgeDialogAction": "clean",
+    "loadBatchVariantAction": "import",
+    "loadMenuButton": "import",
+    "appendMenuButton": "add",
+    "clearMenuButton": "delete",
+    "helpMenuButton": "help",
+    "clearResultsMenuButton": "delete",
+    "geometryExportButton": "export",
+    "panelsMenuButton": "show",
+    "xmlMenuButton": "file",
+    "presetsMenuButton": "settings",
+    "aboutAction": "help",
 }
 
 # Geometry arrays kept as a muted baseline once an optimization moves the active alignment
@@ -187,34 +205,58 @@ OPTIMIZATION_STATE_KEYS = ("optimizationSummary", "slewProfileStationKm", "slewP
 # Design speed profiles the geometry engine derives, cleared whenever the active geometry moves
 OPTIMIZED_PROFILE_SUFFIXES = ("100", "130", "150", "K")
 
-# Short text badges rendered as icons for the data series toggle actions
-SERIES_BADGES = {
-    "toggleCantAction": "D",
-    "toggleCantPossibleAction": "Dp",
-    "toggleCDef100Action": "I100",
-    "toggleCDef130Action": "I130",
-    "toggleCDef150Action": "I150",
-    "toggleCDefKAction": "IK",
-    "toggleCantDef100Action": "D+I100",
-    "toggleCantDef130Action": "D+I130",
-    "toggleCantDef150Action": "D+I150",
-    "toggleCantDefKAction": "D+IK",
-    "toggleCurvatureAction": "1/R",
-    "toggleCurvatureBaselineAction": "1/Rb",
-    "toggleSpeedAction": "v_lim",
-    "toggleSpeed100Action": "V100",
-    "toggleSpeed130Action": "V130",
-    "toggleSpeed150Action": "V150",
-    "toggleSpeedKAction": "VK",
-    "toggleProfileAction": "H",
-    "toggleKinematicsSpeedLimitTrackAction": "v-s",
-    "toggleKinematicsSpeedLimitTimeAction": "v-t",
-    "toggleKinematicsDistanceTimeAction": "s-t",
-    "toggleKinematicsForcesAction": "F",
+# Translation key of every choice of the look, in the order the menu offers them
+LOOK_THEME_KEYS = {
+    (theme_manager.MODE_AUTO, theme_manager.VARIANT_NONE): "themeAuto",
+    (theme_manager.MODE_LIGHT, theme_manager.VARIANT_NONE): "lookVariantLight",
+    (theme_manager.MODE_LIGHT, design_look.THEME_PAPER): "lookVariantPaper",
+    (theme_manager.MODE_DARK, theme_manager.VARIANT_NONE): "lookVariantDark",
+    (theme_manager.MODE_LIGHT, design_look.THEME_CONTRAST): "lookVariantContrast",
 }
+LOOK_ACCENT_KEYS = {"blue": "lookAccentBlue", "teal": "lookAccentTeal",
+                    "violet": "lookAccentViolet", "graphite": "lookAccentGraphite"}
+LOOK_SERIES_KEYS = {"calm": "lookSeriesCalm", "colourful": "lookSeriesColourful",
+                    "mono": "lookSeriesMono"}
+
+# Series whose line sample stands on each toggle, the kinematics ones show the first vehicle
+SERIES_SAMPLES = {
+    "toggleCantAction": "cant",
+    "toggleCantPossibleAction": "cantPossible",
+    "toggleCDef100Action": "cDef100",
+    "toggleCDef130Action": "cDef130",
+    "toggleCDef150Action": "cDef150",
+    "toggleCDefKAction": "cDefK",
+    "toggleCantDef100Action": "cantDef100",
+    "toggleCantDef130Action": "cantDef130",
+    "toggleCantDef150Action": "cantDef150",
+    "toggleCantDefKAction": "cantDefK",
+    "toggleCurvatureAction": "curvature",
+    "toggleCurvatureBaselineAction": "curvatureBaseline",
+    "toggleSpeedAction": "speedLimits",
+    "toggleSpeed100Action": "speedLimits100",
+    "toggleSpeed130Action": "speedLimits130",
+    "toggleSpeed150Action": "speedLimits150",
+    "toggleSpeedKAction": "speedLimitsK",
+    "toggleProfileAction": "profile",
+    "toggleKinematicsSpeedLimitTrackAction": "vehicleSpeed0",
+    "toggleKinematicsSpeedLimitTimeAction": "vehicleSpeed0",
+    "toggleKinematicsDistanceTimeAction": "vehicleSpeed0",
+    "toggleKinematicsForcesAction": "vehicleTraction0",
+}
+
+# Switches of the plots over time, their panel is a separate one
+KINEMATICS_TOGGLES = ("toggleKinematicsSpeedLimitTrackAction", "toggleKinematicsSpeedLimitTimeAction",
+                      "toggleKinematicsDistanceTimeAction", "toggleKinematicsForcesAction")
+
+# Docks in the order the menu of the panels offers them
+PANEL_DOCKS = ("dockWorkflow", "dockElement", "dockTrackStats", "dockKinematics", "dockScenarioMatrix",
+               "dockHelp")
+XML_DOCKS = ("dockLandXmlRaw", "dockLandXmlParsed", "dockTtpRaw", "dockTtpParsed")
 
 
 class MainWindow(QMainWindow):
+    LAYOUT_VERSION = LAYOUT_VERSION
+
     # Emitted once a cant and speed design finished, whichever loop produced it
     geometryCalculationFinished = Signal()
 
@@ -225,9 +267,12 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         # Window settings
-        self.resize(QSize(1400, 900))
+        self.isRestoringSession = False
+        self.placeFirstWindow()
         self.translationManager = TranslationManager()
         self.currentLanguage = "en"
+        self.qtTranslator = None
+        self.applyLanguageFormat()
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.setWindowTitle(lan["app_title"])
 
@@ -309,6 +354,7 @@ class MainWindow(QMainWindow):
 
         # Set while a report is rebuilt in the background, so the central view is left alone
         self.isReportRefreshSilent = False
+        self.isWorkflowRefreshScheduled = False
 
         # Whichever geometry loop the user last ran, replayed against the optimized geometry
         self.lastCalculationMode = "design"
@@ -351,6 +397,15 @@ class MainWindow(QMainWindow):
         # Deferred so the main window is already visible when the recovery question appears
         QTimer.singleShot(0, self.promptRecoveryIfAvailable)
 
+    # The first window stays within the part of the screen that the task bar leaves free
+    def placeFirstWindow(self):
+        available = self.screen().availableGeometry()
+        size = FIRST_WINDOW_SIZE.boundedTo(available.size() - FIRST_WINDOW_MARGIN)
+        self.resize(size)
+        frameHeight = size.height() + FIRST_WINDOW_MARGIN.height() // 2
+        self.move(available.x() + (available.width() - size.width()) // 2,
+                  available.y() + (available.height() - frameHeight) // 2)
+
     # Create every QAction once and keep a named reference for translation
     def buildActions(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
@@ -381,7 +436,7 @@ class MainWindow(QMainWindow):
 
         # Recent projects live in their own menu button, rebuilt whenever the list changes
         self.recentProjectsMenu = QMenu(self)
-        self.recentProjectsButton = self.buildVehicleMenuButton(
+        self.recentProjectsButton = self.buildMenuButton(
             lan.get("recentProjects", "Recent Projects"), self.recentProjectsMenu)
 
         # File actions
@@ -534,19 +589,11 @@ class MainWindow(QMainWindow):
             "Show the run from the highest chainage towards the lowest, both directions are simulated"))
         self.reverseDirectionAction.toggled.connect(self.onRunDirectionToggled)
 
-        # Compact selector of the active stopping pattern, kept in step with the Stops Settings dialog
-        self.ribbonPatternSelector = QWidget()
-        patternSelectorLayout = QHBoxLayout(self.ribbonPatternSelector)
-        patternSelectorLayout.setContentsMargins(0, 0, 0, 0)
-        patternSelectorLayout.setSpacing(4)
+        # Selector of the active stopping pattern, kept in step with the Stops Settings dialog
         self.ribbonPatternLabel = QLabel()
-        self.ribbonPatternLabel.setStyleSheet("font-size: 10px;")
+        self.ribbonPatternLabel.setProperty("role", "note")
         self.ribbonPatternCombo = QComboBox()
-        self.ribbonPatternCombo.setMinimumWidth(150)
         self.ribbonPatternCombo.currentIndexChanged.connect(self.onRibbonPatternChanged)
-        patternSelectorLayout.addWidget(self.ribbonPatternLabel)
-        patternSelectorLayout.addWidget(self.ribbonPatternCombo)
-        self.ribbonPatternSelector.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
 
         self.scenarioMatrixAction = QAction(lan.get("scenarioMatrix", "Scenario matrix..."), self)
         self.scenarioMatrixAction.triggered.connect(self.openScenarioMatrix)
@@ -587,7 +634,16 @@ class MainWindow(QMainWindow):
             action.setData(mode)
             self.themeGroup.addAction(action)
             action.triggered.connect(lambda checked=False, m=mode: self.applyThemeMode(m))
-        self.themeAutoAction.setChecked(True)
+        self.themeLightAction.setChecked(True)
+
+        # Variant of the light theme, accent and chart colours, three choices in one menu
+        self.lookMenu = QMenu(self)
+        self.lookButton = self.buildMenuButton("", self.lookMenu)
+        self.lookChoices = (
+            (LOOK_THEME_KEYS, "groupTheme", lambda value: self.applyThemeMode(*value)),
+            (LOOK_SERIES_KEYS, "lookSeries", lambda value: self.applyLookColours(seriesPalette=value)),
+            (LOOK_ACCENT_KEYS, "lookAccent", lambda value: self.applyLookColours(accent=value)),
+        )
 
         # Central viewport switching actions
         self.viewGroup = QActionGroup(self)
@@ -596,7 +652,7 @@ class MainWindow(QMainWindow):
         self.showMapAction = QAction(
             QIcon.fromTheme("internet-web-browser",
                             style.standardIcon(QStyle.StandardPixmap.SP_DriveNetIcon)),
-            lan.get("viewMap", "Map"), self)
+            lan.get("viewSheet", "Track sheet"), self)
         self.showMapAction.setCheckable(True)
         self.showMapAction.setChecked(True)
         self.showMapAction.triggered.connect(self.showMapView)
@@ -618,6 +674,8 @@ class MainWindow(QMainWindow):
         # Pulls one finished batch variant back into the standard viewport tabs
         self.batchVariantCombo = QComboBox()
         self.batchVariantCombo.setMinimumWidth(180)
+        self.batchVariantLabel = QLabel(lan.get("batchVariantSelector", "Batch variant"))
+        self.batchVariantLabel.setProperty("role", "note")
         self.batchVariantCombo.setToolTip(lan.get("batchVariantSelector", "Batch variant"))
         # Shared profile switcher shown in the Simulation ribbon tab, mirrored by both docks
         self.ribbonProfileSelector = ProfileSelectorBar(lan, isCompact=True)
@@ -639,17 +697,26 @@ class MainWindow(QMainWindow):
         self.unfoldAllAction = QAction(lan.get("unfoldAll", "Unfold all"), self)
         self.unfoldAllAction.triggered.connect(self.unfoldAllXml)
 
+        self.aboutAction = QAction(lan.get("aboutApplication", "About the application..."), self)
+        self.aboutAction.triggered.connect(self.showAbout)
+
+        # Rows of the sheet follow the active speed profile until the user picks other series
+        self.mainSeriesAction = QAction(lan.get("mainSeriesOnly", "Main series only"), self)
+        self.mainSeriesAction.setCheckable(True)
+        self.mainSeriesAction.setChecked(True)
+        self.mainSeriesAction.triggered.connect(lambda checked=False: self.sheetWidget.requestUpdate())
+
         # Report actions
         self.reportGeometryAction = QAction(lan.get("reportGeometry", "Report - Geometry"), self)
         self.reportGeometryAction.triggered.connect(self.generateGeometryReport)
 
         # Vehicle report menu, rebuilt whenever the active vehicle count or names change
         self.reportVehicleMenu = QMenu(self)
-        self.reportVehicleButton = self.buildVehicleMenuButton(
+        self.reportVehicleButton = self.buildMenuButton(
             lan.get("vehicleReportButton", "Vehicle Report"), self.reportVehicleMenu)
 
         self.exportVehicleMenu = QMenu(self)
-        self.exportVehicleButton = self.buildVehicleMenuButton(
+        self.exportVehicleButton = self.buildMenuButton(
             lan.get("vehicleExportButton", "Export Vehicle Report"), self.exportVehicleMenu)
 
         self.rebuildVehicleReportMenus()
@@ -663,88 +730,136 @@ class MainWindow(QMainWindow):
         self.buildSeriesActions()
         self.refreshPatternCombo()
 
+    # Build the menu of the look again, in the active language and with the values in force ticked
+    def rebuildLookMenu(self, lan):
+        self.lookButton.setText(lan.get("groupLook", "Look"))
+        # The old submenus go later, one of them may be reporting the choice just now
+        for oldMenu in self.lookMenu.findChildren(QMenu):
+            oldMenu.deleteLater()
+        self.lookMenu.clear()
+
+        def addChoices(titleKey, choices, currentValue, onChosen):
+            choiceMenu = self.lookMenu.addMenu(lan.get(titleKey, titleKey))
+            choiceGroup = QActionGroup(choiceMenu)
+            for value, caption in choices:
+                action = choiceMenu.addAction(caption)
+                action.setCheckable(True)
+                action.setChecked(value == currentValue)
+                action.triggered.connect(
+                    lambda checked=False, chosen=value: onChosen(chosen))
+                choiceGroup.addAction(action)
+
+        # The variant refines the light mode only, elsewhere it waits for its return
+        currentMode = self.themeManager.currentMode
+        currentTheme = (currentMode, self.themeManager.currentVariant
+                        if currentMode == theme_manager.MODE_LIGHT else theme_manager.VARIANT_NONE)
+        currentValues = (currentTheme, self.themeManager.currentSeriesPalette, self.themeManager.currentAccent)
+        for (languageKeys, titleKey, onChosen), currentValue in zip(self.lookChoices, currentValues):
+            addChoices(titleKey, [(value, lan.get(languageKey, languageKey))
+                                  for value, languageKey in languageKeys.items()], currentValue, onChosen)
+        self.lookMenu.addSeparator()
+        addChoices("groupLanguage", self.translationManager.availableLanguages(),
+                   self.currentLanguage, self.changeLanguage)
+        addChoices("groupUnits", ((True, lan.get("unitKmh", "km/h")), (False, lan.get("unitMs", "m/s"))),
+                   self.isKmhUnits(), self.toggleUnitsAction.setChecked)
+
     # Create the checkable series visibility actions used by the View ribbon tab
     def buildSeriesActions(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
 
-        # Each entry maps an attribute name to its language key and handler
+        # Each entry maps an attribute name to its language key
         seriesDefinitions = [
-            ("toggleCantAction", "cant", self.toggleCantVisibility),
-            ("toggleCantPossibleAction", "cant_possible", self.toggleCantPossibleVisibility),
-            ("toggleCDef100Action", "cdef_100", self.toggleCDef100Visibility),
-            ("toggleCDef130Action", "cdef_130", self.toggleCDef130Visibility),
-            ("toggleCDef150Action", "cdef_150", self.toggleCDef150Visibility),
-            ("toggleCDefKAction", "cdef_K", self.toggleCDefKVisibility),
-            ("toggleCantDef100Action", "cant_def_100", self.toggleCantDef100Visibility),
-            ("toggleCantDef130Action", "cant_def_130", self.toggleCantDef130Visibility),
-            ("toggleCantDef150Action", "cant_def_150", self.toggleCantDef150Visibility),
-            ("toggleCantDefKAction", "cant_def_K", self.toggleCantDefKVisibility),
-            ("toggleCurvatureAction", "curvature", self.toggleCurvatureVisibility),
-            ("toggleCurvatureBaselineAction", "curvature_baseline", self.toggleCurvatureBaselineVisibility),
-            ("toggleSpeedAction", "speed_lim", self.toggleSpeedVisibility),
-            ("toggleSpeed100Action", "speed_lim_100", self.toggleSpeed100Visibility),
-            ("toggleSpeed130Action", "speed_lim_130", self.toggleSpeed130Visibility),
-            ("toggleSpeed150Action", "speed_lim_150", self.toggleSpeed150Visibility),
-            ("toggleSpeedKAction", "speed_lim_K", self.toggleSpeedKVisibility),
-            ("toggleProfileAction", "profile", self.toggleProfileVisibility),
-            ("toggleKinematicsSpeedLimitTrackAction", "kinematicsSpeedLimitTrack",
-             self.toggleKinematicsSpeedLimitTrackVisibility),
-            ("toggleKinematicsSpeedLimitTimeAction", "kinematicsSpeedLimitTime",
-             self.toggleKinematicsSpeedLimitTimeVisibility),
-            ("toggleKinematicsDistanceTimeAction", "kinematicsDistanceTime",
-             self.toggleKinematicsDistanceTimeVisibility),
-            ("toggleKinematicsForcesAction", "kinematicsForces",
-             self.toggleKinematicsForcesVisibility),
+            ("toggleCantAction", "cant"),
+            ("toggleCantPossibleAction", "cant_possible"),
+            ("toggleCDef100Action", "cdef_100"),
+            ("toggleCDef130Action", "cdef_130"),
+            ("toggleCDef150Action", "cdef_150"),
+            ("toggleCDefKAction", "cdef_K"),
+            ("toggleCantDef100Action", "cant_def_100"),
+            ("toggleCantDef130Action", "cant_def_130"),
+            ("toggleCantDef150Action", "cant_def_150"),
+            ("toggleCantDefKAction", "cant_def_K"),
+            ("toggleCurvatureAction", "curvature"),
+            ("toggleCurvatureBaselineAction", "curvature_baseline"),
+            ("toggleSpeedAction", "speed_lim"),
+            ("toggleSpeed100Action", "speed_lim_100"),
+            ("toggleSpeed130Action", "speed_lim_130"),
+            ("toggleSpeed150Action", "speed_lim_150"),
+            ("toggleSpeedKAction", "speed_lim_K"),
+            ("toggleProfileAction", "profile"),
+            ("toggleKinematicsSpeedLimitTrackAction", "kinematicsSpeedLimitTrack"),
+            ("toggleKinematicsSpeedLimitTimeAction", "kinematicsSpeedLimitTime"),
+            ("toggleKinematicsDistanceTimeAction", "kinematicsDistanceTime"),
+            ("toggleKinematicsForcesAction", "kinematicsForces"),
         ]
 
         # Keyed by attribute name so updateTexts can retranslate them generically
         self.seriesActionKeys = {}
 
-        for attributeName, languageKey, handler in seriesDefinitions:
+        for attributeName, languageKey in seriesDefinitions:
             action = QAction(lan.get(languageKey, languageKey), self)
 
             # Every series toggles on its own, they are deliberately not exclusive
             action.setCheckable(True)
             action.setChecked(True)
             action.setProperty(SERIES_TOGGLE_PROPERTY, True)
-            action.triggered.connect(handler)
             action.triggered.connect(
-                lambda isChecked=False, toggledAction=action:
-                self.announceSeriesToggle(toggledAction, isChecked))
+                lambda isChecked=False, name=attributeName: self.onSeriesToggled(name, isChecked))
             setattr(self, attributeName, action)
             self.seriesActionKeys[attributeName] = languageKey
+
+    # The user switched a series by hand, from now on the choice is theirs
+    def onSeriesToggled(self, attributeName, isChecked):
+        if attributeName in KINEMATICS_TOGGLES:
+            plotKey = dict(zip(KINEMATICS_TOGGLES, ("tachoTrack", "tachoTime", "distTime", "forces")))[attributeName]
+            self.kinematicsWidget.setPlotVisible(plotKey, isChecked)
+        else:
+            self.mainSeriesAction.setChecked(False)
+            self.sheetWidget.requestUpdate()
+        self.announceSeriesToggle(getattr(self, attributeName), isChecked)
+
+    # Show one permitted speed, one cant and its deficiency, those of the active speed profile
+    def syncMainSeries(self):
+        if not self.mainSeriesAction.isChecked():
+            return
+        profileKey = self.profileState.activeProfileKey
+        hasDesign = track_elements.hasValues(self.dataStorage.get("LandXML", {}).get("cantPossible"))
+        shownSeries = {"cantPossible" if hasDesign else "cant", f"cDef{profileKey}", "curvature",
+                       "curvatureBaseline", "profile",
+                       "speedLimits" if profileKey == "TTP" else f"speedLimits{profileKey}"}
+        for attributeName, seriesKey in SERIES_SAMPLES.items():
+            if attributeName not in KINEMATICS_TOGGLES:
+                getattr(self, attributeName).setChecked(seriesKey in shownSeries)
 
     # Report the new visibility of a data series in the status bar
     def announceSeriesToggle(self, action, isChecked):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         stateText = (lan.get("seriesShown", "shown") if isChecked
                      else lan.get("seriesHidden", "hidden"))
-        self.statusBarWidget.showMessage(f"{action.text()}: {stateText}",
-                                         SERIES_STATUS_TIMEOUT)
+        self.showStatusMessage(f"{action.text()}: {stateText}")
 
     # Sync the units button's caption and tooltip to whichever unit system is currently active
     def updateUnitsActionLabel(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
-        isKmh = self.toggleUnitsAction.isChecked()
-        caption = lan.get("unitsKmhShort", "km/h\nkm") if isKmh else lan.get("unitsMsShort", "m/s\nm")
-        tooltip = lan.get("unitsKmhTip", "Units: km/h, km — click for m/s, m") if isKmh \
-            else lan.get("unitsMsTip", "Units: m/s, m — click for km/h, km")
-        self.toggleUnitsAction.setText(caption)
-        self.toggleUnitsAction.setToolTip(tooltip)
-        if getattr(self, "toggleUnitsButton", None) is not None:
-            self.toggleUnitsButton.setText(caption)
-            self.toggleUnitsButton.setToolTip(tooltip)
+        self.toggleUnitsAction.setText(lan.get("groupUnits", "Units"))
+        self.toggleUnitsAction.setToolTip(
+            lan.get("unitsKmhTip", "Units: km/h, km") if self.toggleUnitsAction.isChecked()
+            else lan.get("unitsMsTip", "Units: m/s, m"))
 
     # Refresh the button label and every view that displays a speed or a distance
     def onUnitsToggled(self, checked):
         self.updateUnitsActionLabel()
+        self.rebuildLookMenu(self.translationManager.getLanguage(self.currentLanguage))
         self.refreshUnitDependentViews()
+        # Units read from the settings at the start are no change of the project
+        if self.isRestoringSession:
+            return
         self.markProjectModified()
         if getattr(self, "statusBarWidget", None) is not None:
             lan = self.translationManager.getLanguage(self.currentLanguage)
             stateText = lan.get("unitsKmhTip", "Units: km/h, km") if checked \
                 else lan.get("unitsMsTip", "Units: m/s, m")
-            self.statusBarWidget.showMessage(stateText, SERIES_STATUS_TIMEOUT)
+            self.showStatusMessage(stateText)
 
     # True while the km/h and km unit system is selected
     def isKmhUnits(self):
@@ -767,10 +882,8 @@ class MainWindow(QMainWindow):
     # Every plot axis, table column, readout and report that carries a unit
     def refreshUnitDependentViews(self):
         useKmh = self.isKmhUnits()
-        self.graphsWidget.setUnitSystem(useKmh)
-        self.profileWidget.setUnitSystem(useKmh)
+        self.sheetWidget.setUnitSystem(useKmh)
         self.kinematicsWidget.setUnitSystem(useKmh)
-        self.graphsWidget.updateLabels(self.translationManager.getLanguage(self.currentLanguage))
 
         self.plotKinematics()
         self.plotCant()
@@ -781,36 +894,40 @@ class MainWindow(QMainWindow):
         self.refreshVehicleReport()
         self.refreshSlewReportWindow()
 
-    # Give every ribbon action a generated vector icon or a short text badge
+    # Give every ribbon action its line icon or the sample of its data series
     def applyActionIcons(self):
         for attributeName, iconName in ACTION_ICONS.items():
             action = getattr(self, attributeName, None)
             if action is not None:
                 action.setIcon(icons.makeIcon(iconName))
 
-        for attributeName, badgeText in SERIES_BADGES.items():
+        for attributeName, seriesKey in SERIES_SAMPLES.items():
             action = getattr(self, attributeName, None)
             if action is not None:
-                action.setIcon(icons.makeBadge(badgeText))
-
-        for dock in self.allDocks():
-            dock.toggleViewAction().setIcon(icons.makeIcon("panel"))
+                action.setIcon(icons.makeLineSample(plot_widgets.penFor(seriesKey)))
 
     # Every dock of the main window in a stable order, empty before buildDocks runs
     def allDocks(self):
-        dockNames = ("dockWorkflow", "dockGraphs", "dockProfile", "dockKinematics",
-                     "dockTrackStats", "dockScenarioMatrix", "dockLandXmlRaw", "dockLandXmlParsed",
-                     "dockTtpRaw", "dockTtpParsed", "dockHelp")
-        return tuple(getattr(self, name) for name in dockNames if hasattr(self, name))
+        return tuple(getattr(self, name) for name in PANEL_DOCKS + XML_DOCKS if hasattr(self, name))
 
     # Build the central stacked viewport holding the map and the report page
     def buildCentralViews(self):
         self.centralStack = QStackedWidget()
 
-        # View 1 is the interactive alignment map
-        self.mapWidget = MapWidget(self, self.translationManager.getLanguage(self.currentLanguage))
+        # View 1 is the sheet of the line, the map and every plot over one chainage
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        self.mapWidget = MapWidget(self, lan)
         self.mapWidget.mapFailed.connect(self.onMapFailed)
-        self.centralStack.addWidget(self.mapWidget)
+        self.sheetWidget = TrackSheetWidget(self.mapWidget, lan, self.refreshSheet)
+        self.verificationStrip = VerificationStrip(lan)
+        self.verificationStrip.hide()
+        sheetPage = QWidget()
+        sheetLayout = QVBoxLayout(sheetPage)
+        sheetLayout.setContentsMargins(0, 0, 0, 0)
+        sheetLayout.setSpacing(0)
+        sheetLayout.addWidget(self.sheetWidget, 1)
+        sheetLayout.addWidget(self.verificationStrip)
+        self.centralStack.addWidget(sheetPage)
 
         # View 2 is the generated calculation report
         reportPage = QWidget()
@@ -832,7 +949,25 @@ class MainWindow(QMainWindow):
         self.variantDashboardWidget = VariantDashboardWidget(self.translationManager.getLanguage(self.currentLanguage))
         self.centralStack.addWidget(self.variantDashboardWidget)
 
+        self.centralStack.currentChanged.connect(lambda index: self.updateStatusFacts())
         self.setCentralWidget(self.centralStack)
+
+    # Menu of the series one row of the sheet can show
+    def buildRowMenus(self):
+        self.enlargeMapAction = QAction(self)
+        self.enlargeMapAction.setCheckable(True)
+        self.enlargeMapAction.toggled.connect(self.onMapEnlarged)
+        rowMenus = {rowKey: QMenu(self) for rowKey in track_sheet.ROW_SHARES if rowKey != track_sheet.ROW_SLEW}
+        rowMenus[track_sheet.ROW_MAP].addAction(self.enlargeMapAction)
+        rowMenus[track_sheet.ROW_MAP].addAction(self.mapSettingsAction)
+        for rowKey in (track_sheet.ROW_CANT, track_sheet.ROW_SPEED):
+            rowMenus[rowKey].addAction(self.mainSeriesAction)
+            rowMenus[rowKey].addSeparator()
+        for attributeName, seriesKey in SERIES_SAMPLES.items():
+            rowKey = (track_sheet.ROW_FORCES if attributeName in KINEMATICS_TOGGLES
+                      else track_sheet.SERIES_ROWS.get(seriesKey, track_sheet.ROW_PROFILE))
+            rowMenus[rowKey].addAction(getattr(self, attributeName))
+        return rowMenus
 
     # Build every dockable panel and arrange the default layout
     def buildDocks(self):
@@ -842,306 +977,275 @@ class MainWindow(QMainWindow):
         self.setDockOptions(QMainWindow.DockOption.AllowNestedDocks |
                             QMainWindow.DockOption.AllowTabbedDocks |
                             QMainWindow.DockOption.AnimatedDocks)
+        # Both columns reach down to the status bar, panels at the bottom open under the sheet only
+        self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.setCorner(Qt.Corner.BottomRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
 
-        # Dock 1 - interactive workflow guide
-        self.workflowWidget = WorkflowStepperWidget(lan)
-        self.workflowWidget.stepTriggered.connect(self.onWorkflowStep)
-        self.dockWorkflow = LazyDockWidget(lan.get("dockWorkflow", "Workflow"), "dockWorkflow")
-        self.dockWorkflow.setWidget(self.workflowWidget)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dockWorkflow)
+        def addDock(attributeName, widget, area, refreshCallback=None):
+            dock = LazyDockWidget("", attributeName, refreshCallback)
+            dock.setWidget(widget)
+            self.addDockWidget(area, dock)
+            setattr(self, attributeName, dock)
+            return dock
 
-        # XML source viewers with folding support
-        self.textboxRawLandXML = XmlCodeEditor()
-        self.dockLandXmlRaw = LazyDockWidget(lan.get("dockLandXmlRaw", "LandXML - source"),
-                                             "dockLandXmlRaw")
-        self.dockLandXmlRaw.setWidget(self.textboxRawLandXML)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dockLandXmlRaw)
+        leftArea = Qt.DockWidgetArea.LeftDockWidgetArea
+        rightArea = Qt.DockWidgetArea.RightDockWidgetArea
+        bottomArea = Qt.DockWidgetArea.BottomDockWidgetArea
 
-        self.textboxRawTTP = XmlCodeEditor()
-        self.dockTtpRaw = LazyDockWidget(lan.get("dockTtpRaw", "XML TTP - source"), "dockTtpRaw")
-        self.dockTtpRaw.setWidget(self.textboxRawTTP)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dockTtpRaw)
+        # Left column - steps of the work and the rows of the sheet
+        self.leftColumn = LeftColumnWidget(lan, self.buildRowMenus())
+        self.leftColumn.workflow.stepTriggered.connect(self.onWorkflowStep)
+        self.leftColumn.rowList.rowToggled.connect(self.onSheetRowToggled)
+        self.leftColumn.rowList.gridChanged.connect(self.sheetWidget.setGridMode)
+        addDock("dockWorkflow", self.leftColumn, leftArea)
+        self.workflowTitleBar = ColumnTitleBar()
+        self.dockWorkflow.setTitleBarWidget(self.workflowTitleBar)
 
-        # Parsed XML tables
-        self.tableLandXML = pg.TableWidget(sortable=False)
-        self.dockLandXmlParsed = LazyDockWidget(lan.get("dockLandXmlParsed", "LandXML - data"),
-                                                "dockLandXmlParsed", self.renderTableLandXML)
-        self.dockLandXmlParsed.setWidget(self.tableLandXML)
-        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.dockLandXmlParsed)
+        # Right column - the element at the cursor and the summary of the run
+        self.elementPanel = ElementPanel(lan)
+        self.elementPanel.goRequested.connect(self.goToChainage)
+        self.elementPanel.verifyToggled.connect(self.onVerifyToggled)
+        self.verificationStrip.closeRequested.connect(lambda: self.elementPanel.verifyButton.setChecked(False))
+        addDock("dockElement", self.elementPanel, rightArea)
+        self.dockElement.setTitleBarWidget(self.elementPanel.titleBar)
+        focusChain = (self.elementPanel.previousButton, self.elementPanel.nextButton, self.elementPanel.verifyButton,
+                      self.elementPanel.messages[0].goButton)
+        for first, second in zip(focusChain, focusChain[1:]):
+            QWidget.setTabOrder(first, second)
 
-        self.tableTTP = pg.TableWidget(sortable=False)
-        self.dockTtpParsed = LazyDockWidget(lan.get("dockTtpParsed", "XML TTP - data"),
-                                            "dockTtpParsed")
-        self.dockTtpParsed.setWidget(self.tableTTP)
-        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.dockTtpParsed)
-
-        # Dock 2 - linked track geometry and speed profile graphs, headed by the shared profile switcher
-        self.graphsWidget = PerformanceGraphsWidget(lan)
-        self.graphsProfileSelector = ProfileSelectorBar(lan)
-        graphsContainer = QWidget()
-        graphsContainerLayout = QVBoxLayout(graphsContainer)
-        graphsContainerLayout.setContentsMargins(4, 2, 4, 0)
-        graphsContainerLayout.setSpacing(2)
-        graphsContainerLayout.addWidget(self.graphsProfileSelector)
-        graphsContainerLayout.addWidget(self.graphsWidget, 1)
-        self.dockGraphs = LazyDockWidget(lan.get("dockGraphs", "Track geometry and speed profile"),
-                                         "dockGraphs", self.refreshGraphsDock)
-        self.dockGraphs.setWidget(graphsContainer)
-        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.dockGraphs)
-
-        # Remaining plot docks, all rendered with pyqtgraph
-        self.profileWidget = ProfilePlotWidget(lan)
-        self.dockProfile = LazyDockWidget(lan.get("dockProfile", "Plots - Profile"),
-                                          "dockProfile", self.renderProfile)
-        self.dockProfile.setWidget(self.profileWidget)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dockProfile)
-
-        self.kinematicsWidget = KinematicsPlotWidget(lan)
-        self.dockKinematics = LazyDockWidget(lan.get("dockKinematics", "Plots - Kinematics"),
-                                             "dockKinematics", self.renderKinematics)
-        self.dockKinematics.setWidget(self.kinematicsWidget)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dockKinematics)
-
-        # Track length, design/actual speed maxima and travel time summary
         self.trackStatsWidget = TrackStatisticsWidget(lan)
-        self.dockTrackStats = LazyDockWidget(lan.get("dockTrackStats", "Track Statistics"),
-                                             "dockTrackStats", self.refreshTrackStatsDock)
-        self.dockTrackStats.setWidget(self.trackStatsWidget)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dockTrackStats)
+        self.trackStatsWidget.vehicleCombo.currentIndexChanged.connect(lambda index: self.refreshRunTable())
+        self.runPanel = RunPanel(lan, self.trackStatsWidget)
+        addDock("dockTrackStats", self.runPanel, rightArea, self.refreshTrackStatsDock)
+        self.dockTrackStats.setTitleBarWidget(self.runPanel.titleBar)
+        self.splitDockWidget(self.dockElement, self.dockTrackStats, Qt.Orientation.Vertical)
+
+        # Everything below opens on demand, from the menus of the tab View
+        self.kinematicsWidget = KinematicsPlotWidget(lan)
+        addDock("dockKinematics", self.kinematicsWidget, bottomArea, self.renderKinematics)
 
         # Raw and scheduled travel times over pattern, tier, vehicle and direction
         self.scenarioMatrixWidget = ScenarioMatrixWidget(lan)
         self.scenarioMatrixWidget.runRequested.connect(self.openScenarioMatrix)
         self.scenarioMatrixWidget.marginsRequested.connect(self.openScheduleSettings)
         self.scenarioMatrixWidget.rerunRequested.connect(self.rerunScenarioMatrix)
-        self.dockScenarioMatrix = LazyDockWidget(lan.get("dockScenarioMatrix", "Scenario matrix"),
-                                                 "dockScenarioMatrix", self.refreshScenarioMatrixDock)
-        self.dockScenarioMatrix.setWidget(self.scenarioMatrixWidget)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dockScenarioMatrix)
+        addDock("dockScenarioMatrix", self.scenarioMatrixWidget, bottomArea, self.refreshScenarioMatrixDock)
 
         # Documentation panel rendering the project README
         self.helpWidget = HelpWidget(lan)
-        self.dockHelp = LazyDockWidget(lan.get("dockHelp", "Help"), "dockHelp")
-        self.dockHelp.setWidget(self.helpWidget)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dockHelp)
-        self.dockHelp.hide()
+        addDock("dockHelp", self.helpWidget, bottomArea)
 
-        # Group related docks into tab stacks so the default layout stays readable
-        self.tabifyDockWidget(self.dockLandXmlRaw, self.dockTtpRaw)
-        self.tabifyDockWidget(self.dockLandXmlParsed, self.dockTtpParsed)
-        self.tabifyDockWidget(self.dockLandXmlParsed, self.dockGraphs)
-        self.tabifyDockWidget(self.dockProfile, self.dockKinematics)
-        self.tabifyDockWidget(self.dockProfile, self.dockTrackStats)
-        self.tabifyDockWidget(self.dockProfile, self.dockScenarioMatrix)
-        self.tabifyDockWidget(self.dockProfile, self.dockHelp)
+        # XML source viewers with folding support and the parsed tables
+        self.textboxRawLandXML = XmlCodeEditor()
+        addDock("dockLandXmlRaw", self.textboxRawLandXML, bottomArea)
+        self.tableLandXML = pg.TableWidget(sortable=False)
+        addDock("dockLandXmlParsed", self.tableLandXML, bottomArea, self.renderTableLandXML)
+        self.textboxRawTTP = XmlCodeEditor()
+        addDock("dockTtpRaw", self.textboxRawTTP, bottomArea)
+        self.tableTTP = pg.TableWidget(sortable=False)
+        addDock("dockTtpParsed", self.tableTTP, bottomArea)
 
-        self.dockLandXmlRaw.raise_()
-        self.dockGraphs.raise_()
-        self.dockProfile.raise_()
+        for dock in (self.dockScenarioMatrix, self.dockHelp, *(getattr(self, name) for name in XML_DOCKS)):
+            self.tabifyDockWidget(self.dockKinematics, dock)
+            dock.hide()
+        self.dockKinematics.hide()
 
-        # Every dock builds its own title bar menu from the active translations
-        for dock in self.allDocks():
-            dock.setLanguage(lan)
+        self.updateDockTexts(lan)
+        self.sheetWidget.rowsChanged.connect(self.onSheetRowsChanged)
+        self.sheetWidget.canvas.elementStepRequested.connect(self.elementPanel.step)
 
         # Snapshot of the freshly built arrangement used by the reset action
-        self.defaultLayoutState = self.saveState()
+        self.defaultLayoutState = self.saveState(LAYOUT_VERSION)
         self.defaultGeometry = self.saveGeometry()
+
+    def updateDockTexts(self, lan):
+        for attributeName, languageKey, fallback in (
+                ("dockWorkflow", "dockWorkflow", "Workflow"), ("dockElement", "elementTitle", "Element"),
+                ("dockTrackStats", "dockTrackStats", "Track Statistics"),
+                ("dockKinematics", "dockKinematics", "Plots - Kinematics"),
+                ("dockScenarioMatrix", "dockScenarioMatrix", "Scenario matrix"),
+                ("dockHelp", "dockHelp", "Help"),
+                ("dockLandXmlRaw", "dockLandXmlRaw", "LandXML - source"),
+                ("dockLandXmlParsed", "dockLandXmlParsed", "LandXML - data"),
+                ("dockTtpRaw", "dockTtpRaw", "XML TTP - source"),
+                ("dockTtpParsed", "dockTtpParsed", "XML TTP - data")):
+            dock = getattr(self, attributeName)
+            dock.setWindowTitle(lan.get(languageKey, fallback))
+            dock.setLanguage(lan)
+        self.workflowTitleBar.setTitle(lan.get("dockWorkflow", "Workflow"))
+        self.enlargeMapAction.setText(lan.get("sheetMapWhole", "Map over the whole sheet"))
+
+    # Give both columns the width they are designed for, the sheet takes the rest
+    def applyColumnSizes(self):
+        self.resizeDocks([self.dockWorkflow, self.dockElement], [LEFT_COLUMN_WIDTH, RIGHT_COLUMN_WIDTH],
+                         Qt.Orientation.Horizontal)
+        self.resizeDocks([self.dockElement, self.dockTrackStats], [ELEMENT_PANEL_HEIGHT, RUN_PANEL_HEIGHT],
+                         Qt.Orientation.Vertical)
+
+    # The map takes the whole sheet and shows the whole line in its new size
+    def onMapEnlarged(self, isEnlarged):
+        self.sheetWidget.setMapEnlarged(isEnlarged)
+        if self.mapWidget.alignment:
+            QTimer.singleShot(MAP_RESIZE_WAIT_MS, self.mapWidget.fitToTrackExtent)
+
+    # The list on the left and the rows of the sheet always say the same
+    def onSheetRowToggled(self, rowKey, isChecked):
+        if rowKey == track_sheet.ROW_SLEW:
+            self.toggleSlewPlotAction.setChecked(isChecked)
+        else:
+            self.sheetWidget.setRowVisible(rowKey, isChecked)
+
+    def onSheetRowsChanged(self):
+        rows = self.sheetWidget.rows
+        availableRows = [rowKey for rowKey in rows
+                         if rowKey != track_sheet.ROW_SLEW or self.toggleSlewPlotAction.isEnabled()]
+        self.leftColumn.rowList.syncState(rows, self.sheetWidget.canvas.gridMode, availableRows)
+        if not rows[track_sheet.ROW_MAP]:
+            self.enlargeMapAction.setChecked(False)
+        self.updateStatusFacts()
 
     # Assemble the ribbon tabs from the previously created actions
     def buildRibbon(self):
-        lan = self.translationManager.getLanguage(self.currentLanguage)
+        self.commandLineEdit = QLineEdit()
+        self.commandLineEdit.returnPressed.connect(self.executeCommandLine)
+        self.focusCommandShortcut = QShortcut(QKeySequence("Ctrl+K"), self)
+        self.focusCommandShortcut.activated.connect(self.focusCommandLine)
+        self.ribbonBar = RibbonBar(self.commandLineEdit, self.lookButton)
 
-        self.ribbonBar = RibbonBar()
+        def menuButton(attributeName, sections):
+            menu = QMenu(self)
+            for index, section in enumerate(sections):
+                if index:
+                    menu.addSeparator()
+                for action in section:
+                    menu.addAction(action)
+            button = self.buildMenuButton("", menu)
+            setattr(self, attributeName, button)
+            return button
 
-        projectPage = self.ribbonBar.addPage("project", lan.get("ribbonProject", "Project"),
-                                             "ribbonProject")
-        projectGroup = projectPage.addGroup(lan.get("groupProject", "Project"), "groupProject")
-        projectGroup.addAction(self.newProjectAction, shortKey="shortNewProject")
-        projectGroup.addAction(self.openProjectAction, shortKey="shortOpenProject")
-        projectGroup.addAction(self.saveProjectAction, shortKey="shortSaveProject")
-        projectGroup.addAction(self.saveProjectAsAction, shortKey="shortSaveProjectAs")
-        projectGroup.addAction(self.projectPropertiesAction, shortKey="shortProjectProperties")
-        projectGroup.addWidget(self.recentProjectsButton)
+        project = self.ribbonBar.addPage("project", "", "ribbonProject")
+        project.addAction(self.newProjectAction, "shortNewProject")
+        project.addAction(self.openProjectAction, "shortOpenProject")
+        project.addAction(self.saveProjectAction, "shortSaveProject")
+        project.addAction(self.saveProjectAsAction, "shortSaveProjectAs")
+        project.addMenu(self.recentProjectsButton, "shortRecentProjects")
+        project.addSeparator()
+        project.addMenu(menuButton("loadMenuButton", (
+            (self.autodetectXMLAction, self.openParseLandXMLAction, self.openParseXMLTTPAction),
+            (self.openFileAction,))), "shortLoadData", mainIcon="import")
+        project.addMenu(menuButton("appendMenuButton", (
+            (self.appendAutodetectXMLAction, self.appendLandXMLAction, self.appendXMLTTPAction),)), "shortAppendData")
+        project.addMenu(menuButton("clearMenuButton", (
+            (self.openPurgeDialogAction,),
+            (self.cleanLandXMLDataAction, self.cleanTTPDataAction, self.cleanDataAction))), "shortPurge")
+        project.addSeparator()
+        project.addAction(self.projectPropertiesAction, "shortProjectProperties")
+        project.addAction(self.exportLandXmlAction, "shortExportLandXml")
+        project.addSeparator()
+        project.addMenu(menuButton("helpMenuButton", ((self.helpAction, self.aboutAction),)), "shortHelp")
+        project.addAction(self.openCoypuFeederAction, "shortCoypuFeeder")
+        project.addAction(self.exitAction, "shortExit")
 
-        openGroup = projectPage.addGroup(lan.get("groupOpen", "Open"), "groupOpen")
-        openGroup.addAction(self.autodetectXMLAction, shortKey="shortAutodetect")
-        openGroup.addAction(self.openParseLandXMLAction, shortKey="shortLandxml")
-        openGroup.addAction(self.openParseXMLTTPAction, shortKey="shortTtp")
-        openGroup.addAction(self.openFileAction, shortKey="shortOpenFile")
+        geometry = self.ribbonBar.addPage("geometry", "", "ribbonGeometry")
+        geometry.addAction(self.calculateGeometryAction, "shortCalcDesign", mainIcon="calculate")
+        geometry.addAction(self.calculateGeometryIAction, "shortCalcAsBuilt")
+        geometry.addSeparator()
+        geometry.addAction(self.geometrySettingsAction, "shortLimits")
+        geometry.addAction(self.designApproachAction, "shortApproach")
+        geometry.addAction(self.speedSettingsAction, "shortSpeeds")
+        geometry.addSeparator()
+        geometry.addAction(self.alignmentOptimizationAction, "shortOptimize")
+        geometry.addAction(self.clearOptimizationAction, "shortClearOptimize")
+        geometry.addAction(self.slewReportAction, "shortSlewReport")
+        geometry.addSeparator()
+        geometry.addAction(self.reportGeometryAction, "shortReport")
+        geometry.addMenu(menuButton("geometryExportButton", (
+            (self.exportGeometryReportAction,), (self.includeSlewSectionAction,))), "shortExport")
+        geometry.addMenu(menuButton("clearResultsMenuButton", (
+            (self.cleanCalculatedCantsAction, self.cleanCalculatedSpeedsAction),)), "shortPurge")
 
-        appendGroup = projectPage.addGroup(lan.get("groupAppend", "Append"), "groupAppend")
-        appendGroup.addAction(self.appendAutodetectXMLAction, shortKey="shortAutodetect")
-        appendGroup.addAction(self.appendLandXMLAction, shortKey="shortLandxml")
-        appendGroup.addAction(self.appendXMLTTPAction, shortKey="shortTtp")
+        simulation = self.ribbonBar.addPage("simulation", "", "ribbonSimulation")
+        simulation.addAction(self.calculateTrainSpeedAction, "shortRunSimulation", mainIcon="calculate")
+        simulation.addSelector(self.ribbonPatternLabel, self.ribbonPatternCombo)
+        simulation.addSelector(self.ribbonProfileSelector.captionLabel, self.ribbonProfileSelector.profileCombo)
+        simulation.addAction(self.reverseDirectionAction, "shortRunDirection")
+        simulation.addSeparator()
+        simulation.addAction(self.vehicleSettingsAction, "shortVehicles")
+        simulation.addAction(self.openVehicleCatalogAction, "shortVehicleCatalog")
+        simulation.addAction(self.stopsSettingsAction, "shortStops")
+        simulation.addAction(self.scheduleSettingsAction, "shortSchedule")
+        simulation.addAction(self.scenarioMatrixAction, "shortScenarioMatrix")
+        simulation.addSeparator()
+        simulation.addMenu(self.reportVehicleButton, "shortReport")
+        simulation.addMenu(self.exportVehicleButton, "shortExport")
 
-        cleanGroup = projectPage.addGroup(lan.get("groupClean", "Clean"), "groupClean")
-        cleanGroup.addAction(self.cleanDataAction, shortKey="shortCleanAll")
-        cleanGroup.addAction(self.cleanLandXMLDataAction, shortKey="shortLandxml")
-        cleanGroup.addAction(self.cleanTTPDataAction, shortKey="shortTtp")
-        cleanGroup.addAction(self.openPurgeDialogAction, shortKey="shortPurge")
+        batch = self.ribbonBar.addPage("batch", "", "ribbonBatch")
+        batch.addAction(self.openBatchProcessingAction, "shortBatch", mainIcon="batch")
+        batch.addSeparator()
+        batch.addAction(self.showDashboardAction, "shortDashboard")
+        batch.addSelector(self.batchVariantLabel, self.batchVariantCombo)
+        batch.addAction(self.loadBatchVariantAction, "shortLoadVariant")
+        batch.addSeparator()
+        batch.addAction(self.exportBatchArchiveAction, "shortBatchExport")
 
-        projectExportGroup = projectPage.addGroup(lan.get("groupExport", "Export"), "groupExport")
-        projectExportGroup.addAction(self.exportLandXmlAction, shortKey="shortExportLandXml")
+        view = self.ribbonBar.addPage("view", "", "ribbonView")
+        view.addAction(self.showMapAction, "viewSheet")
+        view.addAction(self.showReportAction, "viewReport")
+        view.addAction(self.showDashboardAction, "shortDashboard")
+        view.addSeparator()
+        view.addMenu(menuButton("panelsMenuButton", (
+            [getattr(self, name).toggleViewAction() for name in PANEL_DOCKS],)), "groupPanels")
+        view.addMenu(menuButton("xmlMenuButton", (
+            [getattr(self, name).toggleViewAction() for name in XML_DOCKS],
+            (self.foldAllAction, self.unfoldAllAction))), "shortXmlSource")
+        view.addAction(self.resetLayoutAction, "shortResetLayout")
+        view.addSeparator()
+        view.addAction(self.mapSettingsAction, "shortMap")
+        view.addAction(self.openShortcutSettingsAction, "shortShortcuts")
+        view.addMenu(menuButton("presetsMenuButton", (
+            (self.importPresetsAction, self.exportPresetsAction),)), "groupPresets")
 
-        exitGroup = projectPage.addGroup(lan.get("groupSession", "Session"), "groupSession")
-        exitGroup.addAction(self.helpAction, shortKey="shortHelp")
-        exitGroup.addAction(self.openCoypuFeederAction, shortKey="shortCoypuFeeder")
-        exitGroup.addAction(self.exitAction, shortKey="shortExit")
+        # Menus of the steps on the left, for a step with more than one action
+        self.stepMenus = {}
+        for stepKey, actions in (
+                (workflow_dock.STEP_GEOMETRY, (self.autodetectXMLAction, self.openParseLandXMLAction,
+                                               self.openParseXMLTTPAction)),
+                (workflow_dock.STEP_CANT, (self.calculateGeometryAction, self.calculateGeometryIAction,
+                                           self.alignmentOptimizationAction)),
+                (workflow_dock.STEP_REPORT, (self.reportGeometryAction, self.exportGeometryReportAction,
+                                             self.reportVehicleMenu.menuAction(),
+                                             self.exportVehicleMenu.menuAction()))):
+            self.stepMenus[stepKey] = QMenu(self)
+            self.stepMenus[stepKey].addActions(actions)
 
-        geometryPage = self.ribbonBar.addPage("geometry", lan.get("ribbonGeometry", "Geometry"),
-                                              "ribbonGeometry")
-        calculateGroup = geometryPage.addGroup(lan.get("groupCalculate", "Calculate"),
-                                               "groupCalculate")
-        calculateGroup.addAction(self.calculateGeometryAction, shortKey="shortCalcDesign")
-        calculateGroup.addAction(self.calculateGeometryIAction, shortKey="shortCalcAsBuilt")
+        # A shortcut works whatever tab is open, not only while the button of its command can be seen
+        for command in self.shortcutManager.commands:
+            action = getattr(self, command.get("action", ""), None)
+            if action is not None:
+                self.addAction(action)
 
-        geometryCleanGroup = geometryPage.addGroup(lan.get("groupClean", "Clean"), "groupClean")
-        geometryCleanGroup.addAction(self.cleanCalculatedCantsAction, shortKey="shortCleanCants")
-        geometryCleanGroup.addAction(self.cleanCalculatedSpeedsAction, shortKey="shortCleanSpeeds")
-
-        geometryConfigGroup = geometryPage.addGroup(lan.get("groupConfig", "Configuration"),
-                                                    "groupConfig")
-        geometryConfigGroup.addAction(self.geometrySettingsAction, shortKey="shortLimits")
-        geometryConfigGroup.addAction(self.designApproachAction, shortKey="shortApproach")
-        geometryConfigGroup.addAction(self.speedSettingsAction, shortKey="shortSpeeds")
-
-        optimizeGroup = geometryPage.addGroup(lan.get("groupOptimize", "Optimization"), "groupOptimize")
-        optimizeGroup.addAction(self.alignmentOptimizationAction, shortKey="shortOptimize")
-        self.clearOptimizationButton = optimizeGroup.addAction(self.clearOptimizationAction,
-                                                               shortKey="shortClearOptimize")
-        # Marks the button for the soft red tint the ribbon stylesheet applies while it is enabled
-        self.clearOptimizationButton.setProperty(DESTRUCTIVE_BUTTON_PROPERTY, True)
-        optimizeGroup.addAction(self.slewReportAction, shortKey="shortSlewReport")
-        optimizeGroup.addAction(self.toggleSlewPlotAction, shortKey="shortToggleSlewPlot")
-
-        geometryReportGroup = geometryPage.addGroup(lan.get("groupReport", "Report"), "groupReport")
-        geometryReportGroup.addAction(self.reportGeometryAction, shortKey="shortReport")
-        geometryReportGroup.addAction(self.exportGeometryReportAction, shortKey="shortExport")
-        geometryReportGroup.addAction(self.includeSlewSectionAction, isLarge=False,
-                                      shortKey="shortIncludeSlew")
-
-        simulationPage = self.ribbonBar.addPage("simulation", lan.get("ribbonSimulation", "Simulation"),
-                                                "ribbonSimulation")
-        runGroup = simulationPage.addGroup(lan.get("groupCalculate", "Calculate"), "groupCalculate")
-        runGroup.addAction(self.calculateTrainSpeedAction, shortKey="shortRunSimulation")
-        runGroup.addAction(self.reverseDirectionAction, isLarge=False, shortKey="shortRunDirection")
-        runGroup.addWidget(self.ribbonPatternSelector)
-        runGroup.addAction(self.scenarioMatrixAction, shortKey="shortScenarioMatrix")
-
-        simulationProfileGroup = simulationPage.addGroup(lan.get("groupProfile", "Speed profile"),
-                                                        "groupProfile")
-        simulationProfileGroup.addWidget(self.ribbonProfileSelector)
-
-        simulationConfigGroup = simulationPage.addGroup(lan.get("groupConfig", "Configuration"),
-                                                        "groupConfig")
-        simulationConfigGroup.addAction(self.vehicleSettingsAction, shortKey="shortVehicles")
-        simulationConfigGroup.addAction(self.openVehicleCatalogAction, shortKey="shortVehicleCatalog")
-        simulationConfigGroup.addAction(self.stopsSettingsAction, shortKey="shortStops")
-        simulationConfigGroup.addAction(self.scheduleSettingsAction, shortKey="shortSchedule")
-        self.toggleUnitsButton = simulationConfigGroup.addAction(self.toggleUnitsAction)
-
-        simulationReportGroup = simulationPage.addGroup(lan.get("groupReport", "Report"), "groupReport")
-        simulationReportGroup.addWidget(self.reportVehicleButton)
-
-        simulationExportGroup = simulationPage.addGroup(lan.get("groupExport", "Export"), "groupExport")
-        simulationExportGroup.addWidget(self.exportVehicleButton)
-
-        batchPage = self.ribbonBar.addPage("batch", lan.get("ribbonBatch", "Batch"), "ribbonBatch")
-        batchRunGroup = batchPage.addGroup(lan.get("groupBatchRun", "Run"), "groupBatchRun")
-        batchRunGroup.addAction(self.openBatchProcessingAction, shortKey="shortBatch")
-        batchCompareGroup = batchPage.addGroup(lan.get("groupBatchCompare", "Compare"), "groupBatchCompare")
-        batchCompareGroup.addAction(self.showDashboardAction, shortKey="shortDashboard")
-        batchExportGroup = batchPage.addGroup(lan.get("groupBatchExport", "Export"), "groupBatchExport")
-        batchExportGroup.addAction(self.exportBatchArchiveAction, shortKey="shortBatchExport")
-
-        viewPage = self.ribbonBar.addPage("view", lan.get("ribbonView", "View"), "ribbonView")
-        centralGroup = viewPage.addGroup(lan.get("groupCentral", "Central view"), "groupCentral")
-        centralGroup.addAction(self.showMapAction, shortKey="viewMap")
-        centralGroup.addAction(self.showReportAction, shortKey="viewReport")
-        centralGroup.addAction(self.showDashboardAction, shortKey="viewDashboard")
-
-        batchInspectorGroup = viewPage.addGroup(lan.get("batchVariantSelector", "Batch variant"),
-                                                "batchVariantSelector")
-        batchInspectorGroup.addWidget(self.batchVariantCombo)
-        batchInspectorGroup.addAction(self.loadBatchVariantAction, shortKey="batchLoadVariant")
-
-        panelsGroup = viewPage.addGroup(lan.get("groupPanels", "Panels"), "groupPanels")
-        panelShortKeys = ("shortPanelWorkflow", "shortPanelGraphs", "shortPanelProfile",
-                          "shortPanelKinematics", "shortPanelTrackStats", "shortPanelScenarioMatrix",
-                          "shortPanelLandxmlRaw", "shortPanelLandxmlData", "shortPanelTtpRaw",
-                          "shortPanelTtpData", "shortPanelHelp")
-        for dock, shortKey in zip(self.allDocks(), panelShortKeys):
-            panelsGroup.addAction(dock.toggleViewAction(), isLarge=False, shortKey=shortKey)
-
-        layoutGroup = viewPage.addGroup(lan.get("groupLayout", "Layout"), "groupLayout")
-        layoutGroup.addAction(self.resetLayoutAction, isLarge=False, shortKey="shortResetLayout")
-        layoutGroup.addAction(self.foldAllAction, isLarge=False, shortKey="foldAll")
-        layoutGroup.addAction(self.unfoldAllAction, isLarge=False, shortKey="unfoldAll")
-
-        seriesPage = self.ribbonBar.addPage("series", lan.get("groupSeries", "Data series"),
-                                            "groupSeries")
-        cantSeriesGroup = seriesPage.addGroup(lan.get("groupSeriesCant", "Cant"), "groupSeriesCant")
-        for attributeName in ("toggleCantAction", "toggleCantPossibleAction", "toggleCDef100Action",
-                              "toggleCDef130Action", "toggleCDef150Action", "toggleCDefKAction",
-                              "toggleCantDef100Action", "toggleCantDef130Action",
-                              "toggleCantDef150Action", "toggleCantDefKAction",
-                              "toggleCurvatureAction", "toggleCurvatureBaselineAction"):
-            cantSeriesGroup.addAction(getattr(self, attributeName), isLarge=False,
-                                      shortKey=SERIES_SHORT_KEYS[attributeName])
-
-        speedSeriesGroup = seriesPage.addGroup(lan.get("groupSeriesSpeed", "Speed"),
-                                               "groupSeriesSpeed")
-        for attributeName in ("toggleSpeedAction", "toggleSpeed100Action", "toggleSpeed130Action",
-                              "toggleSpeed150Action", "toggleSpeedKAction", "toggleProfileAction"):
-            speedSeriesGroup.addAction(getattr(self, attributeName), isLarge=False,
-                                       shortKey=SERIES_SHORT_KEYS[attributeName])
-
-        kinematicsSeriesGroup = seriesPage.addGroup(lan.get("plotsKinematics", "Kinematics"),
-                                                    "plotsKinematics")
-        for attributeName in ("toggleKinematicsSpeedLimitTrackAction",
-                              "toggleKinematicsSpeedLimitTimeAction",
-                              "toggleKinematicsDistanceTimeAction",
-                              "toggleKinematicsForcesAction"):
-            kinematicsSeriesGroup.addAction(getattr(self, attributeName), isLarge=False,
-                                            shortKey=SERIES_SHORT_KEYS[attributeName])
-
-        settingsPage = self.ribbonBar.addPage("settings", lan.get("ribbonSettings", "Settings"),
-                                              "ribbonSettings")
-        themeGroup = settingsPage.addGroup(lan.get("groupTheme", "Theme"), "groupTheme")
-        themeGroup.addAction(self.themeAutoAction, isLarge=False, shortKey="shortThemeAuto")
-        themeGroup.addAction(self.themeLightAction, isLarge=False, shortKey="shortThemeLight")
-        themeGroup.addAction(self.themeDarkAction, isLarge=False, shortKey="shortThemeDark")
-
-        languageGroup = settingsPage.addGroup(lan.get("groupLanguage", "Language"), "groupLanguage")
-        for languageAction in self.languageActions.values():
-            languageGroup.addAction(languageAction, isLarge=False)
-
-        settingsConfigGroup = settingsPage.addGroup(lan.get("groupConfig", "Configuration"),
-                                                    "groupConfig")
-        settingsConfigGroup.addAction(self.mapSettingsAction, shortKey="shortMap")
-        settingsConfigGroup.addAction(self.vehicleSettingsAction, shortKey="shortVehicles")
-        settingsConfigGroup.addAction(self.stopsSettingsAction, shortKey="shortStops")
-        settingsConfigGroup.addAction(self.scheduleSettingsAction, shortKey="shortSchedule")
-        settingsConfigGroup.addAction(self.geometrySettingsAction, shortKey="shortLimits")
-        settingsConfigGroup.addAction(self.openShortcutSettingsAction, shortKey="shortShortcuts")
-
-        presetsGroup = settingsPage.addGroup(lan.get("groupPresets", "Presets"), "groupPresets")
-        presetsGroup.addAction(self.exportPresetsAction, shortKey="shortExport")
-        presetsGroup.addAction(self.importPresetsAction, shortKey="shortImport")
+        self.ribbonBar.orderFocus()
 
         # The ribbon replaces the classic menu bar at the top of the window
         self.setMenuWidget(self.ribbonBar)
 
-    # Build the status bar showing engine state, chainage and active theme
+    # Build the status bar showing the state of the engine and the facts every value depends on
     def buildStatusBar(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
 
         self.statusBarWidget = QStatusBar()
+        self.statusBarWidget.setSizeGripEnabled(False)
+        self.statusBarWidget.setFixedHeight(STATUS_BAR_HEIGHT)
         self.setStatusBar(self.statusBarWidget)
 
+        self.engineStatusText = ""
         self.statusEngineLabel = QLabel()
+        self.statusEngineLabel.setProperty("engineState", True)
         self.statusChainageLabel = QLabel()
-        self.statusThemeLabel = QLabel()
+        self.statusSystemLabel = QLabel()
+        self.statusStandardLabel = QLabel()
+        self.statusWarningsLabel = QLabel()
+        self.statusWarningsLabel.setProperty("warningCount", True)
 
         # Non modal progress of a running simulation, hidden whenever no run is in flight
         self.statusSimulationProgress = QProgressBar()
@@ -1156,25 +1260,18 @@ class MainWindow(QMainWindow):
             "matrixCancelTip", "Stops the scenario matrix after the current pass"))
         self.statusMatrixCancelButton.hide()
 
-        self.statusBarWidget.addWidget(self.statusEngineLabel, 1)
+        for label in (self.statusEngineLabel, self.statusSystemLabel, self.statusStandardLabel,
+                      self.statusWarningsLabel):
+            self.statusBarWidget.addWidget(label)
         self.statusBarWidget.addPermanentWidget(self.statusSimulationProgress)
         self.statusBarWidget.addPermanentWidget(self.statusMatrixCancelButton)
         self.statusBarWidget.addPermanentWidget(self.statusChainageLabel)
-        self.statusBarWidget.addPermanentWidget(self.statusThemeLabel)
-
-        self.commandLineEdit = QLineEdit()
-        self.commandLineEdit.setPlaceholderText(lan.get("commandBarPlaceholder", "Command..."))
-        self.commandLineEdit.setMaximumWidth(200)
-        self.commandLineEdit.returnPressed.connect(self.executeCommandLine)
-        self.statusBarWidget.addPermanentWidget(self.commandLineEdit)
-
         self.setEngineStatus(lan.get("statusReady", "Ready"))
         self.updateStatusChainage(None)
 
     # Connect the crosshair signals so graphs, profile, map and status bar stay in sync
     def connectCursorSignals(self):
-        self.graphsWidget.cursorMoved.connect(self.onCursorMoved)
-        self.profileWidget.cursorMoved.connect(self.onCursorMoved)
+        self.sheetWidget.canvas.cursorMoved.connect(self.onCursorMoved)
         self.mapWidget.cursorMoved.connect(self.onCursorMoved)
         self.variantDashboardWidget.cursorMoved.connect(self.onCursorMoved)
 
@@ -1191,15 +1288,14 @@ class MainWindow(QMainWindow):
     def refreshStations(self):
         stations = self.collectStations()
         self.mapWidget.setStations(stations)
-        self.graphsWidget.setStations(stations)
-        self.profileWidget.setStations(stations)
+        self.sheetWidget.setStations(stations)
         self.dockTrackStats.requestUpdate()
 
     # Propagate a chainage to every view regardless of which one produced it
     def onCursorMoved(self, stationKm):
         self.updateStatusChainage(stationKm)
-        self.graphsWidget.setCursorStation(stationKm)
-        self.profileWidget.setCursorStation(stationKm)
+        self.sheetWidget.setCursorStation(stationKm)
+        self.showElementAt(stationKm)
         self.mapWidget.setCursorStation(stationKm)
         self.variantDashboardWidget.setCursorStation(stationKm)
 
@@ -1208,31 +1304,119 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         label = lan.get("statusChainage", "Chainage")
         if stationKm is None:
-            self.statusChainageLabel.setText(f"{label}: -")
+            self.statusChainageLabel.setText(f"{label}: {number_format.NO_VALUE_TEXT}")
             return
 
         if self.isKmhUnits():
-            self.statusChainageLabel.setText(f"{label}: {stationKm:.3f} {self.distanceUnitLabel()}")
+            self.statusChainageLabel.setText(f"{label}: {number_format.chainage(stationKm)}")
         else:
             self.statusChainageLabel.setText(
-                f"{label}: {stationKm * 1000.0:.1f} {self.distanceUnitLabel()}")
+                f"{label}: {number_format.number(stationKm * 1000.0, 1)} {self.distanceUnitLabel()}")
 
     # Render the core engine state in the status bar
     def setEngineStatus(self, text):
+        self.engineStatusText = text
+        self.showEngineText(text)
+
+    def showEngineText(self, text):
+        self.statusEngineLabel.setToolTip(text)
+        # A long message must not widen the window, all of it stands in the tooltip
+        self.statusEngineLabel.setText(self.statusEngineLabel.fontMetrics().elidedText(
+            text, Qt.TextElideMode.ElideRight, int(self.width() * ENGINE_STATUS_SHARE)))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "engineStatusText"):
+            self.showEngineText(self.statusEngineLabel.toolTip())
+
+    # Short confirmation in place of the state, which returns after a while
+    def showStatusMessage(self, text, timeoutMs=SERIES_STATUS_TIMEOUT):
+        self.showEngineText(text)
+
+        def restoreState():
+            if self.statusEngineLabel.toolTip() == text:
+                self.showEngineText(self.engineStatusText)
+        QTimer.singleShot(timeoutMs, restoreState)
+
+    # Coordinate system, standard and the number of places to check
+    def updateStatusFacts(self):
+        if not hasattr(self, "statusSystemLabel"):
+            return
+        self.statusSystemLabel.setText(str(self.epsgInput))
+        self.statusStandardLabel.setText(self.projectMetadata.get("targetStandard", ""))
+        checkCount = len(self.collectChecks())
+        self.statusWarningsLabel.setText(self.countText("statusWarnings", checkCount))
+        self.statusWarningsLabel.setVisible(checkCount > 0)
+        # The sheet shows the chainage itself, elsewhere the status bar has to
+        self.statusChainageLabel.setVisible(self.centralStack.currentIndex() != VIEW_MAP
+                                            or not self.sheetWidget.rows[track_sheet.ROW_MAP])
+
+    # Text with a number in it, in the form the language uses after that number
+    def countText(self, languageKey, count):
         lan = self.translationManager.getLanguage(self.currentLanguage)
-        self.statusEngineLabel.setText(f'{lan.get("statusEngine", "Engine")}: {text}')
+        form = "One" if count == 1 else "Few" if 2 <= count <= 4 else "Many"
+        return lan.get(f"{languageKey}{form}", "{count}").format(count=count)
 
     # Resolve and trigger a typed alias or command name, showing feedback in the status bar
     def runTypedCommand(self, typedText):
         lan = self.translationManager.getLanguage(self.currentLanguage)
-        if self.shortcutManager.executeTypedCommand(self, typedText):
-            self.statusBarWidget.showMessage(
-                f'{lan.get("commandExecuted", "Command executed:")} {typedText}', SERIES_STATUS_TIMEOUT)
+        targetKm = None if self.shortcutManager.resolveAction(self, typedText) else self.findPlace(typedText)
+        if targetKm is not None:
+            self.goToChainage(targetKm)
+        elif self.shortcutManager.executeTypedCommand(self, typedText):
+            self.showStatusMessage(
+                f'{lan.get("commandExecuted", "Command executed:")} {typedText}')
         else:
-            self.statusBarWidget.showMessage(
-                f'{lan.get("commandUnknown", "Unknown command:")} {typedText}', SERIES_STATUS_TIMEOUT)
+            self.showStatusMessage(
+                f'{lan.get("commandUnknown", "Unknown command:")} {typedText}')
 
-    # Resolve and trigger a typed alias or command name from the AutoCAD-style command bar
+    # Chainage of a typed kilometre or of the station whose name starts with or holds the text
+    def findPlace(self, typedText):
+        starts, ends = track_elements.elementBounds(self.dataStorage.get("LandXML"))
+        typedChainage = CHAINAGE_PATTERN.match(typedText.strip())
+        if typedChainage and starts.size:
+            stationKm = float(typedChainage.group(1).replace(",", "."))
+            return stationKm if starts[0] <= stationKm <= ends[-1] else None
+
+        def plain(text):
+            decomposed = unicodedata.normalize("NFKD", text.strip().lower())
+            return "".join(character for character in decomposed if not unicodedata.combining(character))
+
+        needle = plain(typedText)
+        if not needle:
+            return None
+        stations = [(plain(name), stationKm) for stationKm, name in self.collectStations()]
+        for fits in (str.startswith, str.__contains__):
+            for name, stationKm in stations:
+                if fits(name, needle):
+                    return stationKm
+        return None
+
+    # Show a chainage on the sheet and leave the cursor standing there
+    def goToChainage(self, stationKm):
+        self.showMapView()
+        self.sheetWidget.canvas.revealChainage(stationKm)
+        self.sheetWidget.canvas.moveCursor(stationKm)
+        self.sheetWidget.canvas.setCursorHeld(True)
+
+    # Panel of the element under the cursor, drawn again only when the element or its values changed
+    def showElementAt(self, stationKm, isForced=False):
+        lxml = self.dataStorage.get("LandXML") or {}
+        shownIndex = self.elementPanel.info["index"] if self.elementPanel.info else None
+        if not isForced and shownIndex == track_elements.elementIndexAt(lxml, stationKm):
+            return
+        self.elementPanel.showElement(self.dataStorage, stationKm, self.profileState.activeProfileKey,
+                                      self.isKmhUnits())
+        self.verificationStrip.showElement(self.elementPanel.info, self.projectMetadata.get("targetStandard", ""))
+
+    def onVerifyToggled(self, isChecked):
+        self.verificationStrip.setVisible(isChecked)
+
+    def focusCommandLine(self):
+        self.commandLineEdit.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.commandLineEdit.selectAll()
+
+    # Resolve and trigger a typed alias or command name from the command field of the header
     def executeCommandLine(self):
         typedText = self.commandLineEdit.text()
         self.runTypedCommand(typedText)
@@ -1272,59 +1456,74 @@ class MainWindow(QMainWindow):
             return True
         return super().eventFilter(watched, event)
 
-    # Render the active theme name in the status bar
-    def updateStatusTheme(self):
-        lan = self.translationManager.getLanguage(self.currentLanguage)
-        modeLabels = {
-            theme_manager.MODE_AUTO: lan.get("themeAuto", "System default (auto)"),
-            theme_manager.MODE_LIGHT: lan.get("themeLight", "Always light"),
-            theme_manager.MODE_DARK: lan.get("themeDark", "Always dark"),
-        }
-        activeName = lan.get("dark", "Dark") if self.themeManager.isDarkActive else lan.get("light", "Light")
-        modeName = modeLabels.get(self.themeManager.currentMode, activeName)
-        self.statusThemeLabel.setText(f'{lan.get("statusTheme", "Theme")}: {modeName}')
-
     # Apply a theme mode and remember the choice for the next session
-    def applyThemeMode(self, mode):
-        self.themeManager.applyTheme(mode)
-        self.appSettings.setValue("theme/mode", mode)
+    def applyThemeMode(self, mode, variant=theme_manager.VARIANT_NONE):
+        self.themeManager.applyTheme(mode, variant)
+        self.saveLook()
+
+    # Apply the accent or the chart colours and remember the choice for the next session
+    def applyLookColours(self, accent=None, seriesPalette=None):
+        self.themeManager.applyColours(accent, seriesPalette)
+        self.saveLook()
+
+    # The variant has a key of its own, an older version reading theme/mode still finds light
+    def saveLook(self):
+        self.appSettings.setValue("theme/mode", self.themeManager.currentMode)
+        self.appSettings.setValue("theme/variant", self.themeManager.currentVariant)
+        self.appSettings.setValue("theme/accent", self.themeManager.currentAccent)
+        self.appSettings.setValue("theme/series", self.themeManager.currentSeriesPalette)
+
+    # Look of the previous session. A user without one starts in the light theme
+    def restoreLook(self):
+        def savedChoice(settingKey, choices, defaultValue):
+            savedValue = self.appSettings.value(settingKey, defaultValue)
+            return savedValue if savedValue in choices else defaultValue
+
+        savedMode = savedChoice("theme/mode", (theme_manager.MODE_AUTO, theme_manager.MODE_LIGHT,
+                                               theme_manager.MODE_DARK), theme_manager.MODE_LIGHT)
+        self.themeManager.currentAccent = savedChoice(
+            "theme/accent", design_look.ACCENTS, design_look.DEFAULT_ACCENT)
+        self.themeManager.currentSeriesPalette = savedChoice(
+            "theme/series", design_look.SERIES_PALETTES, design_look.DEFAULT_SERIES_PALETTE)
+        self.themeManager.applyTheme(savedMode, savedChoice(
+            "theme/variant", theme_manager.VARIANTS, theme_manager.VARIANT_NONE))
 
     # React to a theme switch by restyling widgets that hold their own colours
     def onThemeChanged(self, mode):
         isDark = self.themeManager.isDarkActive
         tokens = self.themeManager.currentTokens
 
-        # Icons are regenerated so their strokes match the new foreground colour
-        icons.iconFactory.applyTheme(tokens)
+        # The theme manager dropped the old icons, new ones match the new foreground colour
         self.applyActionIcons()
 
         for editor in (self.textboxRawLandXML, self.textboxRawTTP):
             editor.applyTheme(isDark, tokens)
 
-        self.workflowWidget.applyTheme(isDark, tokens)
-        for profileSelector in self.profileSelectors():
-            profileSelector.applyTheme(isDark, tokens)
-        self.graphsWidget.applyTheme(isDark, tokens)
-        self.profileWidget.applyTheme(isDark, tokens)
+        self.sheetWidget.applyTheme(isDark, tokens)
+        self.elementPanel.applyTheme()
+        self.verificationStrip.applyTheme()
+        self.leftColumn.rowList.applyTheme()
+        self.ribbonBar.applyTheme()
         self.kinematicsWidget.applyTheme(isDark, tokens)
-        self.trackStatsWidget.applyTheme(isDark, tokens)
-        self.scenarioMatrixWidget.applyTheme(isDark, tokens)
         self.helpWidget.applyTheme(isDark, tokens)
         self.mapWidget.applyTheme(isDark, tokens)
         self.variantDashboardWidget.applyTheme(isDark, tokens)
-        self.updateStatusTheme()
+        for action in self.themeGroup.actions():
+            action.setChecked(action.data() == self.themeManager.currentMode)
+        self.rebuildLookMenu(self.translationManager.getLanguage(self.currentLanguage))
 
-    # Switch the central viewport to the map page
     # A page or script failure belongs in the status bar, it is not the user's mistake
     def onMapFailed(self, message):
         self.setEngineStatus(message)
 
+    # Switch the central viewport to the sheet of the line
     def showMapView(self):
         self.centralStack.setCurrentIndex(VIEW_MAP)
         self.showMapAction.setChecked(True)
 
     # Switch the central viewport to the report page
     def showReportView(self):
+        self.requestWorkflowRefresh()
         # A background refresh rebuilds the text without pulling the user away from their current view
         if self.isReportRefreshSilent:
             return
@@ -1346,15 +1545,17 @@ class MainWindow(QMainWindow):
         self.textboxRawLandXML.unfoldAll()
         self.textboxRawTTP.unfoldAll()
 
-    # Push the current data into the linked track geometry and speed graphs
-    def refreshGraphsDock(self):
-        lxml = self.dataStorage.get("LandXML", {})
-        self.graphsWidget.setUnitSystem(self.isKmhUnits())
-        self.graphsWidget.setStations(self.collectStations())
-        self.graphsWidget.updateGeometryData(lxml, self.seriesVisibility())
-        self.graphsWidget.setActiveProfileKey(self.profileState.activeProfileKey)
-        self.graphsWidget.updateSpeedData(self.dataStorage, self.seriesVisibility())
-        self.graphsWidget.updateSlewData(lxml, self.optimizationEnvelopeM())
+    # Push the current data into the sheet
+    def refreshSheet(self):
+        self.syncMainSeries()
+        self.sheetWidget.updateData(self.dataStorage, self.seriesVisibility(), self.profileState.activeProfileKey,
+                                    self.optimizationEnvelopeM(), self.collectStations(), self.epsgInput)
+        # The cursor starts at the beginning of the line, and after a new line it may stand off it
+        canvas = self.sheetWidget.canvas
+        starts, ends = track_elements.elementBounds(self.dataStorage.get("LandXML"))
+        if starts.size and (canvas.cursorKm is None or not starts[0] <= canvas.cursorKm <= ends[-1]):
+            canvas.moveCursor(starts[0])
+        self.showElementAt(canvas.cursorKm, isForced=True)
 
     # Configured d_max of the applied optimization, drives the slew plot threshold lines
     def optimizationEnvelopeM(self):
@@ -1369,6 +1570,7 @@ class MainWindow(QMainWindow):
         self.refreshVehicleReport()
         self.refreshTrackStatsDock()
         self.dockScenarioMatrix.requestUpdate()
+        self.requestWorkflowRefresh()
 
     # Rebuild the geometry report in place, but only once the user has actually opened it
     def refreshGeometryReport(self):
@@ -1395,6 +1597,106 @@ class MainWindow(QMainWindow):
         self.trackStatsWidget.updateStatistics(self.dataStorage, self.getVehicleName,
                                                self.isKmhUnits(),
                                                self.profileState.activeProfileKey)
+        self.refreshRunTable()
+
+    # The four figures of the run of the vehicle chosen in the statistics
+    def refreshRunTable(self):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        stats = self.trackStatsWidget
+        vehicleIndex = max(0, stats.vehicleCombo.currentIndex())
+        lengthKm = stats.computeTrackLength(self.dataStorage)
+        speeds, stations = stats.resolveActualSpeedArrays(self.dataStorage, vehicleIndex)
+        peak = stats.globalMax(speeds, stations)
+        totalTime = (batch_metrics.computeTravelTimeSections(self.dataStorage, vehicleIndex)[0]
+                     if speeds is not None else None)
+        withHours = number_format.needsHours([totalTime])
+        rows = [
+            (lan.get("elementLength", "Length"), "L", number_format.NO_VALUE_TEXT if lengthKm is None
+             else stats.formatDesignDistance(lengthKm), stats.actualDistanceUnitLabel()),
+            (lan.get("runTime", "Running time"), "t", number_format.runningTime(totalTime, withHours=withHours),
+             number_format.runningTimeUnit(lan, withHours)),
+            (lan.get("runStops", "Stops"), "", str(len(self.collectStations())), ""),
+            (lan.get("runTopSpeed", "Highest speed"), "v",
+             number_format.NO_VALUE_TEXT if peak is None else stats.formatActualSpeed(peak[0]),
+             stats.actualSpeedUnitLabel()),
+        ]
+        if stats.vehicleCombo.count() > 1:
+            rows.insert(0, (lan.get("vehicle", "Vehicle"), "", self.getVehicleName(vehicleIndex)
+                            or str(vehicleIndex + 1), ""))
+        self.runPanel.table.setRows(rows)
+
+    # Steps, messages and the status bar follow the data. Several changes at once end in one pass
+    def requestWorkflowRefresh(self):
+        if not self.isWorkflowRefreshScheduled:
+            self.isWorkflowRefreshScheduled = True
+            QTimer.singleShot(0, self.refreshWorkflow)
+
+    # Places the user should look at, as the panel of the element shows them
+    def collectChecks(self):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        lxml = self.dataStorage.get("LandXML") or {}
+        profileKey = self.profileState.activeProfileKey
+        speedFactor = 1.0 if self.isKmhUnits() else 1.0 / 3.6
+        checks = []
+        for drop in track_elements.shortSpeedDrops(self.dataStorage, profileKey):
+            elementIndex = track_elements.elementIndexAt(lxml, (drop["startKm"] + drop["endKm"]) / 2)
+            title = (lan.get("checkPlace", "Check the speed") if elementIndex is None
+                     else lan.get("checkElement", "Check element {index}").format(index=elementIndex + 1))
+            text = lan.get("checkShortDrop", "{profile} falls from {before} to {after} {unit} over {length} m.").format(
+                profile=profile_state.profileShortName(profileKey),
+                before=number_format.number(drop["fromKmh"] * speedFactor),
+                after=number_format.number(drop["toKmh"] * speedFactor),
+                # The invisible joiner keeps km/h on one line
+                unit=self.speedUnitLabel().replace("/", "\u2060/\u2060"),
+                length=number_format.number(max(1.0, drop["lengthM"])))
+            middleKm = (drop["startKm"] + drop["endKm"]) / 2
+            checks.append((title, text, middleKm, lan.get("checkGo", "Go to {place}").format(
+                place=number_format.chainage(middleKm))))
+        if self.unconvergedProfiles():
+            checks.append((lan.get("checkDesign", "Check the cant design"),
+                           lan.get("checkNotConverged", "The design is provisional for {profiles}.").format(
+                               profiles=", ".join(self.unconvergedProfiles())), None, ""))
+        for vehicleIndex, warningKey in self.collectSimulationWarnings():
+            checks.append((lan.get("checkRun", "Check the run"),
+                           f"{self.getVehicleName(vehicleIndex) or vehicleIndex + 1}: "
+                           f"{self.simulationWarningTexts().get(warningKey, warningKey)}", None, ""))
+        return checks
+
+    # State and result of every step, read from the data so a reopened project shows them too
+    def refreshWorkflow(self):
+        self.isWorkflowRefreshScheduled = False
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        lxml = self.dataStorage.get("LandXML") or {}
+        done, waiting, warning = (workflow_dock.STATE_DONE, workflow_dock.STATE_WAITING, workflow_dock.STATE_WARNING)
+        checks = self.collectChecks()
+        elementCount = track_elements.elementCount(lxml)
+        stopCount = len(self.collectStations())
+        vehicles = profile_state.vehicleSettingsList(self.dataStorage)
+        names = [self.getVehicleName(index) for index in range(len(vehicles))]
+        hasDesign = track_elements.hasValues(lxml.get("cantPossible"))
+        hasRun = any(track_elements.hasValues(self.dataStorage.get(f"kinematicsStationM_{index}"))
+                     for index in range(vehicle_catalog.MAX_VEHICLES))
+        hasReport = bool(hasDesign and self.lastGeometryReportLines) or bool(
+            hasRun and self.lastVehicleReportIndex is not None)
+        checkText = lan.get("stepDoneCheck", "Done, {count} to check").format(count=len(checks))
+        doneText = lan.get("stepDone", "Done")
+        steps = {
+            workflow_dock.STEP_GEOMETRY: (done, self.countText("stepElements", elementCount)) if elementCount
+            else (waiting, lan.get("stepGeometryWaiting", "Load LandXML")),
+            workflow_dock.STEP_STOPS: (done, self.countText("stepStops", stopCount)) if stopCount
+            else (waiting, lan.get("stepStopsWaiting", "None yet")),
+            workflow_dock.STEP_VEHICLE: (done, ", ".join(name or f'{lan.get("vehicle", "Vehicle")} {index + 1}' for index, name in enumerate(names)))
+            if vehicles else (waiting, lan.get("stepVehicleWaiting", "None yet")),
+            workflow_dock.STEP_CANT: (warning, lan.get("stepProvisional", "Provisional")) if self.unconvergedProfiles()
+            else (done, "V100, V130, V150, VK") if hasDesign else (waiting, lan.get("stepCantWaiting", "Not yet")),
+            workflow_dock.STEP_RUN: (waiting, lan.get("stepRunWaiting", "Not yet")) if not hasRun
+            else (warning, checkText) if checks else (done, doneText),
+            workflow_dock.STEP_REPORT: (done, doneText) if hasReport
+            else (waiting, lan.get("stepReportWaiting", "Not created yet")),
+        }
+        self.leftColumn.workflow.setSteps(steps)
+        self.elementPanel.setMessages(checks)
+        self.updateStatusFacts()
 
     # Map every series toggle action onto the series key used by the plots
     def seriesVisibility(self):
@@ -1411,6 +1713,7 @@ class MainWindow(QMainWindow):
             "cantDefK": self.toggleCantDefKAction,
             "curvature": self.toggleCurvatureAction,
             "curvatureBaseline": self.toggleCurvatureBaselineAction,
+            "profile": self.toggleProfileAction,
             "speedLimits": self.toggleSpeedAction,
             "speedLimits100": self.toggleSpeed100Action,
             "speedLimits130": self.toggleSpeed130Action,
@@ -1449,99 +1752,109 @@ class MainWindow(QMainWindow):
 
     # Dispatchers keep the existing call sites while honouring the lazy docks
     def plotCant(self):
-        self.dockGraphs.requestUpdate()
+        self.sheetWidget.requestUpdate()
         self.dockTrackStats.requestUpdate()
 
     def plotCurvature(self):
-        self.dockGraphs.requestUpdate()
+        self.sheetWidget.requestUpdate()
 
     def plotSpeedLimits(self):
-        self.dockGraphs.requestUpdate()
+        self.sheetWidget.requestUpdate()
         self.dockTrackStats.requestUpdate()
 
     def plotProfile(self):
-        self.dockProfile.requestUpdate()
+        self.sheetWidget.requestUpdate()
 
     def plotKinematics(self):
         self.dockKinematics.requestUpdate()
-        self.dockGraphs.requestUpdate()
+        self.sheetWidget.requestUpdate()
         self.dockTrackStats.requestUpdate()
 
-    # Run the action belonging to a workflow step and mark it as completed
-    def onWorkflowStep(self, stepIndex):
-        # Phase 2 sits between the imports and the cant design, and is skippable
-        stepHandlers = [
-            self.openLandXML,
-            self.openXMLTTP,
-            self.openStopsSettings,
-            self.openVehicleSettings,
-            self.openAlignmentOptimization,
-            self.calculateGeometry,
-            self.calculateTrainSpeed,
-            self.exportGeometryReport,
-        ]
-        if 0 <= stepIndex < len(stepHandlers):
-            stepHandlers[stepIndex]()
-            self.workflowWidget.markCompleted(stepIndex)
+    # Run the action belonging to a workflow step, or offer them when the step has more
+    def onWorkflowStep(self, stepKey):
+        if stepKey in self.stepMenus:
+            button = self.leftColumn.workflow.stepButtons[stepKey]
+            self.stepMenus[stepKey].popup(button.mapToGlobal(button.rect().topRight()))
+            return
+        {workflow_dock.STEP_STOPS: self.openStopsSettings,
+         workflow_dock.STEP_VEHICLE: self.openVehicleSettings,
+         workflow_dock.STEP_RUN: self.calculateTrainSpeed}[stepKey]()
 
     # Restore geometry, dock state, theme and language from the previous session
     def restoreSession(self):
         savedLanguage = self.appSettings.value("ui/language", "en")
         if savedLanguage in self.translationManager.availableLanguageCodes():
             self.currentLanguage = savedLanguage
+            self.applyLanguageFormat()
 
         savedGeometry = self.appSettings.value("layout/geometry")
         if savedGeometry is not None:
             self.restoreGeometry(savedGeometry)
 
-        savedState = self.appSettings.value("layout/state")
-        if savedState is not None:
-            self.restoreState(savedState)
+        # The older window keeps its arrangement under layout/state, this one has a key of its own
+        savedState = self.appSettings.value("layout/sheetState")
+        if savedState is None or not self.restoreState(savedState, LAYOUT_VERSION):
+            QTimer.singleShot(0, self.applyColumnSizes)
+        self.restoreSheetRows()
 
-        savedMode = self.appSettings.value("theme/mode", theme_manager.MODE_AUTO)
-        if savedMode not in (theme_manager.MODE_AUTO, theme_manager.MODE_LIGHT,
-                             theme_manager.MODE_DARK):
-            savedMode = theme_manager.MODE_AUTO
+        self.restoreLook()
 
-        for action in self.themeGroup.actions():
-            action.setChecked(action.data() == savedMode)
-
-        self.themeManager.applyTheme(savedMode)
-
-        savedUnitsKmh = self.appSettings.value("units/kmh", False, type=bool)
+        savedUnitsKmh = self.appSettings.value("units/kmh", True, type=bool)
+        self.isRestoringSession = True
         self.toggleUnitsAction.setChecked(savedUnitsKmh)
+        self.isRestoringSession = False
 
         self.updateTexts()
 
     # Persist geometry and dock state so the next launch reopens the same layout
     def saveSession(self):
         self.appSettings.setValue("layout/geometry", self.saveGeometry())
-        self.appSettings.setValue("layout/state", self.saveState())
+        self.appSettings.setValue("layout/sheetState", self.saveState(LAYOUT_VERSION))
+        self.appSettings.setValue("sheet/rows", ",".join(
+            rowKey for rowKey, isShown in self.sheetWidget.rows.items()
+            if isShown and rowKey != track_sheet.ROW_SLEW))
+        self.appSettings.setValue("sheet/grid", self.sheetWidget.canvas.gridMode)
         self.appSettings.setValue("ui/language", self.currentLanguage)
-        self.appSettings.setValue("theme/mode", self.themeManager.currentMode)
+        self.saveLook()
         self.appSettings.setValue("units/kmh", self.toggleUnitsAction.isChecked())
 
+
+    # Rows and grid the user left on the sheet. The slews are left out, they belong to a project
+    def restoreSheetRows(self):
+        savedRows = self.appSettings.value("sheet/rows")
+        if isinstance(savedRows, str) and savedRows:
+            for rowKey in track_sheet.ROW_SHARES:
+                if rowKey != track_sheet.ROW_SLEW:
+                    self.sheetWidget.setRowVisible(rowKey, rowKey in savedRows.split(","))
+        savedGrid = self.appSettings.value("sheet/grid")
+        if savedGrid in track_sheet.GRID_MODES:
+            self.sheetWidget.setGridMode(savedGrid)
+        self.onSheetRowsChanged()
 
     # Window title carries the project file name and an asterisk while changes are unsaved
     def updateWindowTitle(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         projectName = (Path(self.currentProjectPath).name if self.currentProjectPath
                        else lan.get("untitledProject", "Untitled.coypu"))
-        title = f"{lan['app_title']} - {projectName}"
-        if self.isProjectModified:
-            title += " *"
+        title = f"{lan['app_title']} – {projectName}{' *' if self.isProjectModified else ''}"
         self.setWindowTitle(title)
+        lineName = " ".join(str(self.projectMetadata.get(key, "")).strip()
+                            for key in ("lineNumber", "lineName")).strip()
+        shownName = lineName or Path(projectName).stem
+        self.ribbonBar.setProjectName(f"{shownName} *" if self.isProjectModified else shownName)
 
     # Flag the project as dirty, called by every operation that changes persisted state
     def markProjectModified(self):
         if not self.isProjectModified:
             self.isProjectModified = True
             self.updateWindowTitle()
+        self.requestWorkflowRefresh()
 
     # Clear the dirty flag after a successful save, a load or a fresh project
     def clearProjectModified(self):
         self.isProjectModified = False
         self.updateWindowTitle()
+        self.requestWorkflowRefresh()
 
     # Switch the central viewport to a saved index, keeping the ribbon toggle in sync
     def restoreCentralView(self, viewIndex):
@@ -1556,8 +1869,8 @@ class MainWindow(QMainWindow):
         if dialog.exec():
             self.projectMetadata = dialog.getMetadata()
             self.markProjectModified()
-            self.statusBarWidget.showMessage(
-                lan.get("statusMetadataSaved", "Project properties updated"), SERIES_STATUS_TIMEOUT)
+            self.showStatusMessage(
+                lan.get("statusMetadataSaved", "Project properties updated"))
 
     # Ask before throwing away unsaved work, returning False when the user backs out
     def confirmDiscardChanges(self):
@@ -1631,7 +1944,7 @@ class MainWindow(QMainWindow):
             self.projectFileManager.attachKartoPointer(payload)
         elif announceFailure:
             lan = self.translationManager.getLanguage(self.currentLanguage)
-            self.statusBarWidget.showMessage(
+            self.showStatusMessage(
                 lan.get("statusKartoFailed", "The Karto dataset could not be built, the project was saved without it"),
                 SERIES_STATUS_TIMEOUT * 2)
         return kartoDataset
@@ -1653,8 +1966,8 @@ class MainWindow(QMainWindow):
         self.rebuildRecentProjectsMenu()
         self.discardRecoverySnapshot()
         self.clearProjectModified()
-        self.statusBarWidget.showMessage(
-            lan.get("statusProjectSaved", "Project saved"), SERIES_STATUS_TIMEOUT)
+        self.showStatusMessage(
+            lan.get("statusProjectSaved", "Project saved"))
         self.setEngineStatus(f"{lan.get('statusProjectSaved', 'Project saved')}: {filepath}")
         return True
 
@@ -1689,8 +2002,8 @@ class MainWindow(QMainWindow):
 
         self.refreshAfterProjectLoad()
         self.clearProjectModified()
-        self.statusBarWidget.showMessage(
-            lan.get("statusProjectLoaded", "Project loaded"), SERIES_STATUS_TIMEOUT)
+        self.showStatusMessage(
+            lan.get("statusProjectLoaded", "Project loaded"))
         self.setEngineStatus(f"{lan.get('statusProjectLoaded', 'Project loaded')}: {filepath}")
         return True
 
@@ -1797,7 +2110,7 @@ class MainWindow(QMainWindow):
         elementsText = lan.get("landXmlExportElements", "Geometry elements")
         QMessageBox.information(self, lan.get("exportLandXml", "Export Alignment to LandXML..."),
                                 f"{successText}\n{filepath}\n{elementsText}: {elementCount}")
-        self.statusBarWidget.showMessage(successText, SERIES_STATUS_TIMEOUT)
+        self.showStatusMessage(successText)
         self.setEngineStatus(f"{successText}: {filepath}")
 
     # Path the background recovery snapshot is written to for the current project
@@ -1821,8 +2134,8 @@ class MainWindow(QMainWindow):
             return
 
         self.appSettings.setValue(project_file.RECOVERY_PATH_SETTING, str(snapshotPath))
-        self.statusBarWidget.showMessage(
-            lan.get("statusAutoSaved", "Recovery snapshot saved"), SERIES_STATUS_TIMEOUT)
+        self.showStatusMessage(
+            lan.get("statusAutoSaved", "Recovery snapshot saved"))
 
     # Delete the recovery snapshot and its marker once the work is safely saved or discarded
     def discardRecoverySnapshot(self):
@@ -1894,10 +2207,15 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
 
         self.restoreGeometry(self.defaultGeometry)
-        self.restoreState(self.defaultLayoutState)
-        self.statusBarWidget.showMessage(
-            lan.get("statusLayoutReset", "Window layout restored to defaults"),
-            SERIES_STATUS_TIMEOUT)
+        self.restoreState(self.defaultLayoutState, LAYOUT_VERSION)
+        QTimer.singleShot(0, self.applyColumnSizes)
+        self.enlargeMapAction.setChecked(False)
+        for rowKey in track_sheet.ROW_SHARES:
+            if rowKey != track_sheet.ROW_SLEW:
+                self.sheetWidget.setRowVisible(rowKey, rowKey in track_sheet.DEFAULT_ROWS)
+        self.sheetWidget.setGridMode(track_sheet.GRID_COARSE)
+        self.showStatusMessage(
+            lan.get("statusLayoutReset", "Window layout restored to defaults"))
 
     def closeEvent(self, event):
         if not self.confirmDiscardChanges():
@@ -1920,8 +2238,21 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
     # Change language function
+    # Numbers and the standard Qt buttons follow the language, call before any text is built
+    def applyLanguageFormat(self):
+        number_format.setLanguage(self.currentLanguage)
+        application = QApplication.instance()
+        if self.qtTranslator is not None:
+            application.removeTranslator(self.qtTranslator)
+        self.qtTranslator = QTranslator(self)
+        languagePart = number_format.qtLocaleName().split("_")[0]
+        if self.qtTranslator.load(f"qtbase_{languagePart}",
+                                  QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+            application.installTranslator(self.qtTranslator)
+
     def changeLanguage(self, langCode):
         self.currentLanguage = langCode
+        self.applyLanguageFormat()
         self.appSettings.setValue("ui/language", langCode)
         self.updateTexts()
 
@@ -1930,15 +2261,6 @@ class MainWindow(QMainWindow):
 
         self.updateWindowTitle()
 
-        # Ribbon tab captions
-        self.ribbonBar.setPageTitle("project", lan.get("ribbonProject", "Project"))
-        self.ribbonBar.setPageTitle("geometry", lan.get("ribbonGeometry", "Geometry"))
-        self.ribbonBar.setPageTitle("simulation", lan.get("ribbonSimulation", "Simulation"))
-        self.ribbonBar.setPageTitle("batch", lan.get("ribbonBatch", "Batch"))
-        self.ribbonBar.setPageTitle("view", lan.get("ribbonView", "View"))
-        self.ribbonBar.setPageTitle("series", lan.get("groupSeries", "Data series"))
-        self.ribbonBar.setPageTitle("settings", lan.get("ribbonSettings", "Settings"))
-
         # Native project actions
         self.newProjectAction.setText(lan.get("newProject", "New Project"))
         self.openProjectAction.setText(lan.get("openProject", "Open Project..."))
@@ -1946,7 +2268,6 @@ class MainWindow(QMainWindow):
         self.saveProjectAsAction.setText(lan.get("saveProjectAs", "Save Project As..."))
         self.projectPropertiesAction.setText(lan.get("projectProperties", "Project Properties..."))
         self.exportLandXmlAction.setText(lan.get("exportLandXml", "Export Alignment to LandXML..."))
-        self.recentProjectsButton.setText(lan.get("recentProjects", "Recent Projects"))
         self.rebuildRecentProjectsMenu()
 
         # File actions
@@ -1981,6 +2302,9 @@ class MainWindow(QMainWindow):
 
         # Settings actions
         self.mapSettingsAction.setText(lan["mapSettings"])
+        self.commandLineEdit.setPlaceholderText(lan.get("commandFieldHint", "Command, station or km (Ctrl K)"))
+        self.commandLineEdit.setAccessibleName(lan.get("commandFieldHint", "Command, station or km (Ctrl K)"))
+        self.refreshBatchVariantSelector()
         self.geometrySettingsAction.setText(lan["geometrySettings"])
         self.openShortcutSettingsAction.setText(lan.get("shortcutSettings", "Shortcuts"))
         self.vehicleSettingsAction.setText(lan.get("vehicleSettings", "Vehicle Settings"))
@@ -2012,7 +2336,8 @@ class MainWindow(QMainWindow):
         self.themeAutoAction.setText(lan.get("themeAuto", "System default (auto)"))
         self.themeLightAction.setText(lan.get("themeLight", "Always light"))
         self.themeDarkAction.setText(lan.get("themeDark", "Always dark"))
-        self.showMapAction.setText(lan.get("viewMap", "Map"))
+        self.rebuildLookMenu(lan)
+        self.showMapAction.setText(lan.get("viewSheet", "Track sheet"))
         self.showReportAction.setText(lan.get("viewReport", "Report"))
         self.showDashboardAction.setText(lan.get("viewDashboard", "Variant comparison"))
         self.loadBatchVariantAction.setText(lan.get("batchLoadVariant", "Load variant into viewport"))
@@ -2033,28 +2358,21 @@ class MainWindow(QMainWindow):
         self.rebuildVehicleReportMenus()
 
         # Dock titles
-        self.dockWorkflow.setWindowTitle(lan.get("dockWorkflow", "Workflow"))
-        self.dockGraphs.setWindowTitle(lan.get("dockGraphs", "Track geometry and speed profile"))
-        self.dockProfile.setWindowTitle(lan.get("dockProfile", "Plots - Profile"))
-        self.dockKinematics.setWindowTitle(lan.get("dockKinematics", "Plots - Kinematics"))
-        self.dockTrackStats.setWindowTitle(lan.get("dockTrackStats", "Track Statistics"))
-        self.dockScenarioMatrix.setWindowTitle(lan.get("dockScenarioMatrix", "Scenario matrix"))
-        self.dockLandXmlRaw.setWindowTitle(lan.get("dockLandXmlRaw", "LandXML - source"))
-        self.dockLandXmlParsed.setWindowTitle(lan.get("dockLandXmlParsed", "LandXML - data"))
-        self.dockTtpRaw.setWindowTitle(lan.get("dockTtpRaw", "XML TTP - source"))
-        self.dockTtpParsed.setWindowTitle(lan.get("dockTtpParsed", "XML TTP - data"))
-        self.dockHelp.setWindowTitle(lan.get("dockHelp", "Help"))
-
-        for dock in self.allDocks():
-            dock.setLanguage(lan)
+        self.updateDockTexts(lan)
 
         # Child widgets holding their own captions
-        self.workflowWidget.updateTexts(lan)
+        self.leftColumn.updateTexts(lan)
+        self.elementPanel.updateTexts(lan)
+        self.runPanel.updateTexts(lan)
+        self.verificationStrip.updateTexts(lan)
+        self.aboutAction.setText(lan.get("aboutApplication", "About the application..."))
+        self.mainSeriesAction.setText(lan.get("mainSeriesOnly", "Main series only"))
+        self.batchVariantLabel.setText(lan.get("batchVariantSelector", "Batch variant"))
         for profileSelector in self.profileSelectors():
             profileSelector.updateTexts(lan)
         self.onAvailableProfilesChanged()
-        self.graphsWidget.updateLabels(lan)
-        self.profileWidget.updateLabels(lan)
+        self.sheetWidget.updateTexts(lan)
+        self.sheetWidget.requestUpdate()
         self.kinematicsWidget.updateLabels(lan)
         self.trackStatsWidget.updateTexts(lan)
         self.scenarioMatrixWidget.updateTexts(lan)
@@ -2064,8 +2382,9 @@ class MainWindow(QMainWindow):
         self.ribbonBar.retranslate(lan)
 
         self.setEngineStatus(lan.get("statusReady", "Ready"))
-        self.updateStatusChainage(None)
-        self.updateStatusTheme()
+        self.updateStatusChainage(self.sheetWidget.canvas.cursorKm)
+        self.refreshTrackStatsDock()
+        self.requestWorkflowRefresh()
 
     def getVehicleName(self, vehicleIndex):
         # trainParam[0][0] from vehicle settings, returns an empty string when not available
@@ -2075,17 +2394,11 @@ class MainWindow(QMainWindow):
         except (IndexError, KeyError, TypeError):
             return ""
 
-    # Build a compact ribbon-styled QToolButton that opens a QMenu instead of triggering a single action
-    def buildVehicleMenuButton(self, text, menu):
+    # Button that opens a menu, the ribbon gives it its form
+    def buildMenuButton(self, text, menu):
         button = QToolButton()
         button.setText(text)
-        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        button.setIconSize(COMPACT_ICON_SIZE)
-        button.setMaximumWidth(168)
-        button.setStyleSheet("QToolButton { font-size: 9px; }")
-        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         button.setMenu(menu)
-        button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
         return button
 
     # Rebuild the per-vehicle report and export menus from the currently active vehicle slots
@@ -2093,8 +2406,8 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         activeCount = len(self.dataStorage.get("settingsData", {}).get("vehicles", [])) or 1
 
-        self.reportVehicleButton.setText(lan.get("vehicleReportButton", "Vehicle Report"))
-        self.exportVehicleButton.setText(lan.get("vehicleExportButton", "Export Vehicle Report"))
+        self.reportVehicleMenu.setTitle(lan.get("vehicleReportButton", "Vehicle Report"))
+        self.exportVehicleMenu.setTitle(lan.get("vehicleExportButton", "Export Vehicle Report"))
 
         self.reportVehicleMenu.clear()
         self.exportVehicleMenu.clear()
@@ -2110,7 +2423,7 @@ class MainWindow(QMainWindow):
                 lambda checked=False, index=vehicleIndex: self.exportVehicleReport(index))
 
     def getFileContent(self):
-        filepath, _ = QFileDialog.getOpenFileName(self, "Open File", "", "All Files (*);;Text Files (*.txt);;XML Files (*.xml)")
+        filepath, _ = QFileDialog.getOpenFileName(self, self.translationManager.getLanguage(self.currentLanguage).get("openFileTitle", "Open file"), "", "All Files (*);;Text Files (*.txt);;XML Files (*.xml)")
 
         # If cancelled, do nothing
         if not filepath:
@@ -2208,7 +2521,7 @@ class MainWindow(QMainWindow):
         if len(sections) > 0:
             sectionsInfo = []
             for i, section in enumerate(sections):
-                sectionsInfo.append(f"{lan['station']} {section['stationStart']:.6f} km - {section['stationEnd']:.6f} km")
+                sectionsInfo.append(number_format.chainageRange(section["stationStart"], section["stationEnd"]))
 
             HasLandXML = "stationHorizontal" in self.dataStorage.get("LandXML",{}) and len(self.dataStorage.get("LandXML",{}).get("stationHorizontal")) > 0
 
@@ -2707,9 +3020,8 @@ class MainWindow(QMainWindow):
             self.plotCurvature()
             self.plotProfile()
             self.mapWidget.drawAlignment(lxml.get("alignmentCoordinates",[]), lxml)
+            self.mapWidget.fitToTrackExtent()
 
-            # Step 1 of the workflow guide is done once LandXML is parsed
-            self.workflowWidget.markCompleted(0)
             self.setEngineStatus(self.translationManager.getLanguage(self.currentLanguage).get("dockLandXmlParsed", "LandXML"))
 
         else:
@@ -2741,7 +3053,7 @@ class MainWindow(QMainWindow):
 
                 # Create a list of section descriptions for the dialog
                 for i, section in enumerate(sections):
-                    sectionsInfo.append(f"{lan['station']} {section['stationStart']:.6f} km - {section['stationEnd']:.6f} km")
+                    sectionsInfo.append(number_format.chainageRange(section["stationStart"], section["stationEnd"]))
 
                 # LandXML data availability check for cropping option in TTP sections dialog
                 HasLandXML = "stationHorizontal" in self.dataStorage.get("LandXML",{}) and len(self.dataStorage.get("LandXML",{}).get("stationHorizontal")) > 0
@@ -2898,11 +3210,6 @@ class MainWindow(QMainWindow):
     #         err.setIcon(QMessageBox.Icon.Warning)
     #         err.exec()
 
-    # Redraw the vertical alignment plot from the parsed LandXML data
-    def renderProfile(self):
-        self.profileWidget.updateProfileData(self.dataStorage.get("LandXML", {}),
-                                             self.toggleProfileAction.isChecked())
-
     # Redraw every kinematics plot from the latest simulation results
     def renderKinematics(self):
         self.kinematicsWidget.updateKinematicsData(
@@ -2955,11 +3262,10 @@ class MainWindow(QMainWindow):
         timeLbl  = lan.get("timeMin",     "Time [min]")    if useKmh else lan.get("time",        "Time [s]")
 
         numVehicles    = self.dataStorage.get("num_vehicles", 1)
-        colorsSpeed    = ['tab:red',   'tab:green',  'tab:blue',   'tab:purple', 'tab:orange']
-        colorsTrac     = ['green',    'lime',       'darkgreen',  'seagreen',   'olive']
-        colorsBrake    = ['red',      'darkred',    'salmon',     'firebrick',  'indianred']
-        colorsRes      = ['orange',   'darkorange', 'gold',       'chocolate',  'goldenrod']
-        limitColors    = ['lightcoral','lightgreen','lightskyblue','plum',      'moccasin']
+
+        # Line form of one quantity of one vehicle, the same one the docks use
+        def vehicleForm(quantity, vIdx):
+            return (f"vehicle{quantity}{vIdx % plot_widgets.VEHICLE_FORM_COUNT}", None, None)
 
         def vehicleLabel(vIdx):
             if numVehicles <= 1:
@@ -3007,17 +3313,17 @@ class MainWindow(QMainWindow):
             title   = lan.get("speed_lim", "Speed Limits")
             primary = []
             pairs = [
-                ("stationSpeedLimits", "speedLimits",   lan.get("speed_lim"),       'black'),
-                ("stationSpeed100",    "speedLimits100", lan.get("speed_lim_100"),   'red'),
-                ("stationSpeed130",    "speedLimits130", lan.get("speed_lim_130"),   'teal'),
-                ("stationSpeed150",    "speedLimits150", lan.get("speed_lim_150"),   'darkorchid'),
-                ("stationSpeedK",      "speedLimitsK",   lan.get("speed_lim_K"),     'cornflowerblue'),
+                ("stationSpeedLimits", "speedLimits",   lan.get("speed_lim")),
+                ("stationSpeed100",    "speedLimits100", lan.get("speed_lim_100")),
+                ("stationSpeed130",    "speedLimits130", lan.get("speed_lim_130")),
+                ("stationSpeed150",    "speedLimits150", lan.get("speed_lim_150")),
+                ("stationSpeedK",      "speedLimitsK",   lan.get("speed_lim_K")),
             ]
-            for sk, vk, lbl, col in pairs:
+            for sk, vk, lbl in pairs:
                 st = self.dataStorage.get(sk)
                 sp = self.dataStorage.get(vk)
                 if st is not None and sp is not None and len(st) > 0 and len(sp) > 0:
-                    primary.append(dict(x=st, y=sp, label=lbl, color=col,
+                    primary.append(dict(x=st, y=sp, label=lbl, form=(vk, None, None),
                                         step=True, marker='s'))
             win = gui_overlay.PopupPlotWindow(title, self, lan)
             win.drawData(primary,
@@ -3032,27 +3338,27 @@ class MainWindow(QMainWindow):
             secondary = []
 
             cantSeries = [
-                ("stationCant",         "cant",       lan.get("cant"),         'black'),
-                ("stationCantPossible", "cantPossible",lan.get("cant_possible"),'green'),
-                ("stationCantPossible", "cDef100",    lan.get("cdef_100"),     'red'),
-                ("stationCantPossible", "cDef130",    lan.get("cdef_130"),     'teal'),
-                ("stationCantPossible", "cDef150",    lan.get("cdef_150"),     'darkorchid'),
-                ("stationCantPossible", "cDefK",      lan.get("cdef_K"),       'cornflowerblue'),
-                ("stationCantPossible", "cantDef100", lan.get("cant_def_100"), 'tomato'),
-                ("stationCantPossible", "cantDef130", lan.get("cant_def_130"), 'aqua'),
-                ("stationCantPossible", "cantDef150", lan.get("cant_def_150"), 'mediumorchid'),
-                ("stationCantPossible", "cantDefK",   lan.get("cant_def_K"),   'royalblue'),
+                ("stationCant",         "cant",       lan.get("cant")),
+                ("stationCantPossible", "cantPossible",lan.get("cant_possible")),
+                ("stationCantPossible", "cDef100",    lan.get("cdef_100")),
+                ("stationCantPossible", "cDef130",    lan.get("cdef_130")),
+                ("stationCantPossible", "cDef150",    lan.get("cdef_150")),
+                ("stationCantPossible", "cDefK",      lan.get("cdef_K")),
+                ("stationCantPossible", "cantDef100", lan.get("cant_def_100")),
+                ("stationCantPossible", "cantDef130", lan.get("cant_def_130")),
+                ("stationCantPossible", "cantDef150", lan.get("cant_def_150")),
+                ("stationCantPossible", "cantDefK",   lan.get("cant_def_K")),
             ]
-            for sk, dk, lbl, col in cantSeries:
+            for sk, dk, lbl in cantSeries:
                 x = lxml.get(sk)
                 y = lxml.get(dk)
                 if x is not None and y is not None and len(x) > 0 and len(y) > 0:
-                    primary.append(dict(x=x, y=y, label=lbl, color=col,
-                                        linestyle='-', marker='o'))
+                    primary.append(dict(x=x, y=y, label=lbl, form=(dk, None, None),
+                                        marker='o'))
 
-            for sk, ck, lbl, col in [
-                ("stationHorizontal",    "curvature",    lan.get("curvature"),     'tab:gray'),
-                ("stationHorizontalBaseline", "curvatureBaseline", lan.get("curvature_baseline"), '#888888'),
+            for sk, ck, lbl in [
+                ("stationHorizontal",    "curvature",    lan.get("curvature")),
+                ("stationHorizontalBaseline", "curvatureBaseline", lan.get("curvature_baseline")),
             ]:
                 x = lxml.get(sk)
                 y = lxml.get(ck)
@@ -3060,8 +3366,8 @@ class MainWindow(QMainWindow):
                     # The imported curve is drawn where it stands on the active chainage
                     if sk in BASELINE_STATION_KEYS:
                         x = geometry_engine.projectChainageKmArray(lxml, x)
-                    secondary.append(dict(x=x, y=y, label=lbl, color=col,
-                                          linestyle='-', marker='o'))
+                    secondary.append(dict(x=x, y=y, label=lbl, form=(ck, None, None),
+                                          marker='o'))
 
             def fracFmt(x, pos=None):
                 if np.isclose(x, 0, atol=1e-6):
@@ -3092,13 +3398,13 @@ class MainWindow(QMainWindow):
             if stV is not None and elev is not None and len(stV) > 0:
                 primary.append(dict(x=stV, y=elev,
                                     label=lan.get("profile","Profile"),
-                                    color='tab:gray', linestyle='-', marker='o'))
+                                    form=("profile", None, None), marker='o'))
                 if slp is not None and len(slp) > 0:
                     midX = (stV[:-1] + stV[1:]) / 2
                     midZ = (elev[:-1] + elev[1:]) / 2
                     for i in range(len(midX)):
                         annotations.append(dict(x=midX[i], y=float(midZ[i]) + 0.1,
-                                                 text=f"{slp[i]:.2f} ‰", fontsize=6))
+                                                 text=f"{number_format.number(slp[i], 2)} ‰", fontsize=6))
             win = gui_overlay.PopupPlotWindow(title, self, lan)
             win.drawData(primary,
                           xlabel=lan.get("station","Station [km]"),
@@ -3128,12 +3434,11 @@ class MainWindow(QMainWindow):
                         stLimP, spLimP = stLim, spLim
                     primary.append(dict(x=stLimP/dFactor, y=spLimP*vFactor,
                                         label=splimLbl+vehicleLabel(vIdx),
-                                        color=limitColors[vIdx], step=True, marker='s',
-                                        linestyle='--', alpha=0.7))
+                                        form=vehicleForm("Limit", vIdx), step=True, marker='s'))
                 if stKin is not None and spKin is not None and len(stKin) > 0:
                     primary.append(dict(x=stKin/dFactor, y=spKin*vFactor,
                                         label=spdLbl+vehicleLabel(vIdx),
-                                        color=colorsSpeed[vIdx]))
+                                        form=vehicleForm("Speed", vIdx)))
             # Stop markers – vertical line at each station position
             axlines = []
             # Raw stops would miss the projected chainages entirely after an optimization
@@ -3145,10 +3450,10 @@ class MainWindow(QMainWindow):
                 except (IndexError, ValueError):
                     continue
                 al = dict(axis="x", pos=sM/dFactor,
-                          color="gray", linestyle="--", alpha=0.7)
+                          color=plot_widgets.STATION_MARKER_COLOR, linestyle="--", alpha=0.7)
                 if name:
                     al.update(label_text=f" {name}", label_rotation=90,
-                              label_va="bottom", label_color="black",
+                              label_va="bottom", label_color="ink",
                               label_fontsize=8, label_alpha=0.7, label_y=0)
                 axlines.append(al)
             win = gui_overlay.PopupPlotWindow(title, self, lan)
@@ -3167,13 +3472,12 @@ class MainWindow(QMainWindow):
                 if spLimT is not None and spLim is not None and len(spLimT) > 0:
                     primary.append(dict(x=spLimT/tFactor, y=spLim*vFactor,
                                         label=splimLbl+vehicleLabel(vIdx),
-                                        color=limitColors[vIdx], step=True, marker='s',
-                                        linestyle='--', alpha=0.7))
+                                        form=vehicleForm("Limit", vIdx), step=True, marker='s'))
                 if kinT is not None and kinSp is not None and len(kinT) > 0:
                     pt, pv = expandStops(vIdx, kinT, kinSp)
                     primary.append(dict(x=pt/tFactor, y=pv*vFactor,
                                         label=spdLbl+vehicleLabel(vIdx),
-                                        color=colorsSpeed[vIdx]))
+                                        form=vehicleForm("Speed", vIdx)))
             # Stop markers – vertical line at interpolated arrival time per vehicle
             axlines = []
             trainStops    = self.dataStorage.get("settingsData", {}).get("trainStops", [])
@@ -3196,11 +3500,11 @@ class MainWindow(QMainWindow):
                         xp, fp = kinSt[::-1], kinT2[::-1]
                     stopTime = np.interp(sM, xp, fp)
                     al = dict(axis="x", pos=stopTime/tFactor,
-                              color=limitColors[vIdx], linestyle=":", alpha=0.5)
+                              color=plot_widgets.seriesColor(vehicleForm("Limit", vIdx)[0]), linestyle=":", alpha=0.5)
                     if name:
                         al.update(label_text=f" {name} (V{vIdx+1})",
                                   label_rotation=90, label_va="bottom",
-                                  label_color=limitColors[vIdx],
+                                  label_color=plot_widgets.seriesColor(vehicleForm("Limit", vIdx)[0]),
                                   label_fontsize=7, label_alpha=0.7, label_y=0)
                     axlines.append(al)
             win = gui_overlay.PopupPlotWindow(title, self, lan)
@@ -3219,13 +3523,12 @@ class MainWindow(QMainWindow):
                 if spLimT is not None and stLim is not None and len(spLimT) > 0:
                     primary.append(dict(x=spLimT/tFactor, y=stLim/dFactor,
                                         label=splimLbl+vehicleLabel(vIdx),
-                                        color=limitColors[vIdx], marker='s',
-                                        linestyle='--', alpha=0.7))
+                                        form=vehicleForm("Limit", vIdx), marker='s'))
                 if kinT is not None and kinSt is not None and len(kinT) > 0:
                     pt, ps = expandStopsStation(vIdx, kinT, kinSt)
                     primary.append(dict(x=pt/tFactor, y=ps/dFactor,
                                         label=distLbl+vehicleLabel(vIdx),
-                                        color=colorsSpeed[vIdx]))
+                                        form=vehicleForm("Speed", vIdx)))
             # Stop markers – horizontal line at each station position
             axlines = []
             # Raw stops would miss the projected chainages entirely after an optimization
@@ -3237,10 +3540,10 @@ class MainWindow(QMainWindow):
                 except (IndexError, ValueError):
                     continue
                 al = dict(axis="y", pos=sM/dFactor,
-                          color="gray", linestyle="--", alpha=0.7)
+                          color=plot_widgets.STATION_MARKER_COLOR, linestyle="--", alpha=0.7)
                 if name:
                     al.update(label_text=f" {name}", label_va="bottom",
-                              label_color="black", label_fontsize=8,
+                              label_color="ink", label_fontsize=8,
                               label_alpha=0.7, label_x=0)
                 axlines.append(al)
             win = gui_overlay.PopupPlotWindow(title, self, lan)
@@ -3259,15 +3562,15 @@ class MainWindow(QMainWindow):
                 if kinSt is None or len(kinSt) == 0:
                     continue
                 x = kinSt / dFactor
-                for arr, col, lblKey in [
-                    (fTrac, colorsTrac[vIdx],  "forceTraction"),
-                    (fBrk,  colorsBrake[vIdx], "forceBraking"),
-                    (fRes,  colorsRes[vIdx],   "forceResistance"),
+                for arr, quantity, lblKey in [
+                    (fTrac, "Traction", "forceTraction"),
+                    (fBrk,  "Braking", "forceBraking"),
+                    (fRes,  "Resistance", "forceResistance"),
                 ]:
                     if arr is not None and len(arr) > 0:
                         primary.append(dict(x=x, y=arr,
                                             label=lan.get(lblKey, lblKey)+vehicleLabel(vIdx),
-                                            color=col))
+                                            form=vehicleForm(quantity, vIdx)))
             win = gui_overlay.PopupPlotWindow(title, self, lan)
             win.drawData(primary,
                           xlabel=distLbl,
@@ -3300,13 +3603,11 @@ class MainWindow(QMainWindow):
 
         self.baselineAlignmentCache = None
         self.optimizationImpactSignatureCache = None
-        self.graphsWidget.clearSlewPlot()
+        self.sheetWidget.canvas.clearSlewPlot()
         self.updateOptimizationActionState()
 
-        # Reset the workflow guide and every plot along with the data
-        self.workflowWidget.resetAll()
-        self.graphsWidget.clearAll()
-        self.profileWidget.clearAll()
+        self.sheetWidget.canvas.clearAll()
+        self.sheetWidget.requestUpdate()
         self.kinematicsWidget.clearAll()
         # A full clean must not leave a stale alignment behind on the map
         self.mapWidget.resetMap()
@@ -3405,73 +3706,6 @@ class MainWindow(QMainWindow):
         self.plotSpeedLimits()
         self.plotKinematics()
 
-    # Set visibility
-    def toggleCantVisibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cant", isChecked)
-
-    def toggleCantPossibleVisibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cantPossible", isChecked)
-
-    def toggleCDef100Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cDef100", isChecked)
-
-    def toggleCDef130Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cDef130", isChecked)
-
-    def toggleCDef150Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cDef150", isChecked)
-
-    def toggleCDefKVisibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cDefK", isChecked)
-
-    def toggleCantDef100Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cantDef100", isChecked)
-
-    def toggleCantDef130Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cantDef130", isChecked)
-
-    def toggleCantDef150Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cantDef150", isChecked)
-
-    def toggleCantDefKVisibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "cantDefK", isChecked)
-
-    def toggleCurvatureVisibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "curvature", isChecked)
-
-    def toggleCurvatureBaselineVisibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("geometry", "curvatureBaseline", isChecked)
-
-    def toggleSpeedVisibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("speed", "speedLimits", isChecked)
-
-    def toggleSpeed100Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("speed", "speedLimits100", isChecked)
-
-    def toggleSpeed130Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("speed", "speedLimits130", isChecked)
-
-    def toggleSpeed150Visibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("speed", "speedLimits150", isChecked)
-
-    def toggleSpeedKVisibility(self, isChecked):
-        self.graphsWidget.setSeriesVisible("speed", "speedLimitsK", isChecked)
-
-    def toggleProfileVisibility(self, isChecked):
-        self.profileWidget.setProfileVisible(isChecked)
-
-    def toggleKinematicsSpeedLimitTrackVisibility(self, isChecked):
-        self.kinematicsWidget.setPlotVisible("tachoTrack", isChecked)
-
-    def toggleKinematicsSpeedLimitTimeVisibility(self, isChecked):
-        self.kinematicsWidget.setPlotVisible("tachoTime", isChecked)
-
-    def toggleKinematicsDistanceTimeVisibility(self, isChecked):
-        self.kinematicsWidget.setPlotVisible("distTime", isChecked)
-
-    def toggleKinematicsForcesVisibility(self, isChecked):
-        self.kinematicsWidget.setPlotVisible("forces", isChecked)
-
     # Map settings
     def openMapSettings(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
@@ -3517,8 +3751,8 @@ class MainWindow(QMainWindow):
             payload = self.presetManager.buildPresetPayload(self)
             with open(filepath, "w", encoding="utf-8") as fileHandle:
                 json.dump(payload, fileHandle, indent=2, ensure_ascii=False)
-            self.statusBarWidget.showMessage(
-                lan.get("statusPresetsExported", "Presets exported"), SERIES_STATUS_TIMEOUT)
+            self.showStatusMessage(
+                lan.get("statusPresetsExported", "Presets exported"))
         except OSError as exportError:
             QMessageBox.critical(self, lan.get("error", "Error"), str(exportError))
 
@@ -3555,8 +3789,8 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         try:
             self.presetManager.applyPresetPayload(self, payload)
-            self.statusBarWidget.showMessage(
-                lan.get("statusPresetsImported", "Presets imported"), SERIES_STATUS_TIMEOUT)
+            self.showStatusMessage(
+                lan.get("statusPresetsImported", "Presets imported"))
         except Exception as importError:
             QMessageBox.critical(self, lan.get("error", "Error"), str(importError))
 
@@ -3585,8 +3819,6 @@ class MainWindow(QMainWindow):
             self.rebuildVehicleReportMenus()
             self.dockScenarioMatrix.requestUpdate()
             self.markProjectModified()
-            # Step 4 of the workflow guide covers the vehicle definition
-            self.workflowWidget.markCompleted(3)
 
     # Vehicle catalog browser, reachable standalone or from within Vehicle Settings
     def openVehicleCatalog(self):
@@ -3634,7 +3866,7 @@ class MainWindow(QMainWindow):
         self.refreshTrackStatsDock()
         self.dockScenarioMatrix.requestUpdate()
         self.markProjectModified()
-        self.statusBarWidget.showMessage(lan.get("purgeDone", "Purge completed"), SERIES_STATUS_TIMEOUT)
+        self.showStatusMessage(lan.get("purgeDone", "Purge completed"))
 
     # Wipe the entire project, the deferred complete reset scope of the purge dialog
     def performCompleteReset(self):
@@ -3649,7 +3881,7 @@ class MainWindow(QMainWindow):
         self.refreshTrackStatsDock()
 
         lan = self.translationManager.getLanguage(self.currentLanguage)
-        self.statusBarWidget.showMessage(lan.get("purgeDone", "Purge completed"), SERIES_STATUS_TIMEOUT)
+        self.showStatusMessage(lan.get("purgeDone", "Purge completed"))
 
     # Launch the batch configuration dialog and, once accepted, start the run on the next event loop turn
     def openBatchProcessing(self):
@@ -3689,7 +3921,7 @@ class MainWindow(QMainWindow):
 
         warnJunctions = [j for j in junctions if j["gapMeters"] > landxml_merger.JUNCTION_GAP_WARN_M]
         if warnJunctions:
-            gapText = ", ".join(f"{j['gapMeters']:.0f} m @ {j['stationKm']:.3f} km" for j in warnJunctions)
+            gapText = ", ".join(f"{number_format.number(j['gapMeters'])} m {lan.get('placeAt', 'at')} {number_format.chainage(j['stationKm'])}" for j in warnJunctions)
             QMessageBox.warning(self, lan.get("merge_gap_warning_title", "Warning"),
                                 f"{lan.get('batchJunctionGapWarn', 'Large gap detected')}: {gapText}")
 
@@ -3794,7 +4026,8 @@ class MainWindow(QMainWindow):
         progressDialog.show()
         QApplication.processEvents()
 
-        exporter = batch_export.BatchArchiveExporter(self.batchResults, batchConfigData, lan,
+        exporter = batch_export.BatchArchiveExporter(self.batchResults, batchConfigData,
+                                                      self.translationManager.getFileLanguage(self.currentLanguage),
                                                       mergedLandXml=self.batchMergedLandXml, junctions=self.batchJunctions)
 
         def onArchiveProgress(index, total):
@@ -3835,8 +4068,6 @@ class MainWindow(QMainWindow):
             # An OK without any edit changes nothing, so it neither marks the project nor re-runs anything
             if {key: settingsData.get(key) for key in stopKeys} == previousState:
                 return
-            # Step 3 of the workflow guide covers the scheduled stops
-            self.workflowWidget.markCompleted(2)
             self.onStopsChanged(previousStops)
 
     # Everything that follows new stops or another active pattern, whichever control changed them
@@ -3879,7 +4110,9 @@ class MainWindow(QMainWindow):
         self.ribbonPatternCombo.clear()
         for patternKey in stops_model.PATTERN_KEYS:
             self.ribbonPatternCombo.addItem(
-                f"{patternCaptionFor(lan, patternKey)} ({stopsCountText(lan, counts[patternKey])})", patternKey)
+                f'{patternKey}, {self.countText("stepStops", counts[patternKey])}', patternKey)
+            self.ribbonPatternCombo.setItemData(
+                self.ribbonPatternCombo.count() - 1, patternCaptionFor(lan, patternKey), Qt.ItemDataRole.ToolTipRole)
         self.ribbonPatternCombo.setCurrentIndex(max(0, self.ribbonPatternCombo.findData(activeKey)))
         self.ribbonPatternCombo.blockSignals(False)
 
@@ -4040,16 +4273,22 @@ class MainWindow(QMainWindow):
         self.dockHelp.raise_()
         self.helpWidget.reloadDocument()
 
+    def showAbout(self):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        QMessageBox.about(self, lan.get("aboutTitle", "About COYPU Speed"), lan.get(
+            "aboutText", "COYPU Speed {version}").format(version=app_version.__version__))
+
     # Opens the Coypu Feeder companion project in the system default browser
     def openCoypuFeeder(self):
         QDesktopServices.openUrl(QUrl("https://github.com/surovskyjk/Coypu-Feeder"))
 
     # Reports
     def generateGeometryReport(self):
-        lan = self.translationManager.getLanguage(self.currentLanguage)
+        lan = self.translationManager.getFileLanguage(self.currentLanguage)
         lxml = self.dataStorage.get("LandXML", {})
         if not lxml or "stationCantPossible" not in lxml or len(lxml.get("stationCantPossible", [])) < 2:
-            self.lastGeometryReportLines = [lan.get("no_data", "No data available. Calculate values first.")]
+            screenLan = self.translationManager.getLanguage(self.currentLanguage)
+            self.lastGeometryReportLines = [screenLan.get("no_data", "No data available. Calculate values first.")]
             self.reportGeometryWidget.setPlainText(self.lastGeometryReportLines[0])
             self.showReportView()
             return
@@ -4398,15 +4637,14 @@ class MainWindow(QMainWindow):
             summaryTitle = f"{summaryTitle} — {metrics['vehicleName']}"
 
         if metrics["summary"]:
-            minutes, seconds = divmod(metrics["summary"]["totalTimeS"], 60)
             tableData.append({
                 kSta:   f"=== {summaryTitle} ===",
                 kTime:  "",
                 kSpd:   lan.get('total_travel_time', 'Total travel time:'),
-                kAcc:   f"{int(minutes):02d} min {int(seconds):02d} s",
+                kAcc:   number_format.runningTimeWithUnit(lan, metrics['summary']['totalTimeS']),
                 kTrac:  lan.get('average_speed', 'Average speed:'),
-                kBrake: f"{metrics['summary']['avgSpeedKmh']:.2f} km/h",
-                kRes:   f"{lan.get('maxSpeed_achieved', 'Max speed:')} {metrics['summary']['maxSpeedKmh']:.0f} km/h"
+                kBrake: f"{number_format.number(metrics['summary']['avgSpeedKmh'], 1)} km/h",
+                kRes:   f"{lan.get('maxSpeedAchieved', 'Maximum speed:')} {number_format.number(metrics['summary']['maxSpeedKmh'])} km/h"
             })
             tableData.append({k: "---" for k in tableData[0].keys()})
 
@@ -4414,9 +4652,9 @@ class MainWindow(QMainWindow):
             kSta:   f"=== {lan.get('energy_title', 'ENERGY')} ===",
             kTime:  "",
             kSpd:   f"{lan.get('energyTraction', 'Traction [kWh]')}:",
-            kAcc:   f"{metrics['energyKwh']:.2f}",
+            kAcc:   number_format.number(metrics['energyKwh'], 2),
             kTrac:  f"{lan.get('energyBraking', 'Braking [kWh]')}:",
-            kBrake: f"{metrics['brakeEnergyKwh']:.2f}",
+            kBrake: number_format.number(metrics['brakeEnergyKwh'], 2),
             kRes:   ""
         })
         tableData.append({k: "---" for k in tableData[0].keys()})
@@ -4428,26 +4666,26 @@ class MainWindow(QMainWindow):
             })
             for stop in metrics["stopsRows"]:
                 tableData.append({
-                    kSta:   f"{stop['stationKm']:.3f} {stop['name']}",
+                    kSta:   f"{number_format.number(stop['stationKm'], 3)} {stop['name']}",
                     kTime:  "",
-                    kSpd:   f"Arr: {stop['arrivalS']:.1f} s",
-                    kAcc:   f"Dep: {stop['departureS']:.1f} s",
-                    kTrac:  f"Dwell: {stop['dwellS']} s",
-                    kBrake: "-",
-                    kRes:   "-"
+                    kSpd:   f"{lan.get('vehicleArrival', 'Arrival')}: {number_format.number(stop['arrivalS'], 1)} s",
+                    kAcc:   f"{lan.get('vehicleDeparture', 'Departure')}: {number_format.number(stop['departureS'], 1)} s",
+                    kTrac:  f"{lan.get('vehicleDwell', 'Dwell')}: {number_format.number(stop['dwellS'])} s",
+                    kBrake: "",
+                    kRes:   ""
                 })
             tableData.append({k: "---" for k in tableData[0].keys()})
 
         for i in metrics["stepIndices"]:
             sKm = metrics["stations"][i] / 1000.0
             tableData.append({
-                kSta:   f"{sKm:.3f}",
-                kTime:  f"{metrics['times'][i]:.1f}" if metrics["hasTimes"] else "",
-                kSpd:   f"{metrics['speeds'][i]*3.6:.1f}",
-                kAcc:   f"{metrics['accels'][i]:.3f}",
-                kTrac:  f"{metrics['fTrac'][i]:.1f}",
-                kBrake: f"{metrics['fBrake'][i]:.1f}",
-                kRes:   f"{metrics['fRes'][i]:.1f}"
+                kSta:   number_format.number(sKm, 3),
+                kTime:  number_format.number(metrics['times'][i], 1) if metrics["hasTimes"] else "",
+                kSpd:   number_format.number(metrics['speeds'][i] * 3.6, 1),
+                kAcc:   number_format.number(metrics['accels'][i], 3),
+                kTrac:  number_format.number(metrics['fTrac'][i], 1),
+                kBrake: number_format.number(metrics['fBrake'][i], 1),
+                kRes:   number_format.number(metrics['fRes'][i], 1)
             })
 
         return tableData
@@ -4522,7 +4760,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            titleText = lan.get("reportGeometryTitle", "Geometry Report")
+            titleText = self.translationManager.getFileLanguage(self.currentLanguage).get("reportGeometryTitle", "Geometry Report")
             reportLines = self.lastGeometryReportLines or content.splitlines()
             if filepath.lower().endswith(".csv"):
                 report_formats.rowsToCsv(filepath, [titleText], [[line] for line in reportLines])
@@ -4545,6 +4783,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
+            lan = self.translationManager.getFileLanguage(self.currentLanguage)
             titleText = lan.get("reportVehicleTitle", "Vehicle Report")
             if metrics["vehicleName"]:
                 titleText = f"{titleText} — {metrics['vehicleName']}"
@@ -4718,8 +4957,6 @@ class MainWindow(QMainWindow):
         self.plotSpeedLimits()
         self.geometryCalculationFinished.emit()
 
-        # Step 6 of the workflow guide covers the cant design
-        self.workflowWidget.markCompleted(5)
         self.setEngineStatus(self.translationManager.getLanguage(self.currentLanguage).get("statusGeometryDone", "Geometry calculated"))
         self.markProjectModified()
         self.reportConvergenceWarnings()
@@ -4738,8 +4975,6 @@ class MainWindow(QMainWindow):
         self.plotSpeedLimits()
         self.geometryCalculationFinished.emit()
 
-        # Step 6 of the workflow guide covers the cant design
-        self.workflowWidget.markCompleted(5)
         self.setEngineStatus(self.translationManager.getLanguage(self.currentLanguage).get("statusGeometryDone", "Geometry calculated"))
         self.markProjectModified()
         self.reportConvergenceWarnings()
@@ -4905,7 +5140,7 @@ class MainWindow(QMainWindow):
         timingText = self.buildOptimizationTimingText(summary, lan)
         nextStepText = lan.get("statusOptimizationNeedsCantRun",
                                "Alignment optimized - run the cant design to update speeds")
-        self.setEngineStatus(f"{self.buildOptimizationSummaryText(summary, lan)} | {nextStepText} | {timingText}")
+        self.setEngineStatus(f"{self.buildOptimizationSummaryText(summary, lan)} {nextStepText}. {timingText}.")
         self.showOptimizationOutcome(summary, lan)
 
     # Worker reports one finished curve group at a time, keeping the status bar alive on long corridors
@@ -4918,13 +5153,9 @@ class MainWindow(QMainWindow):
     def buildOptimizationTimingText(self, summary, lan):
         timing = summary.get("timingMs") or {}
         template = lan.get("optTimingSummary",
-                           "Alignment optimization completed in {total} ms "
-                           "(Curve solving: {solve} ms | Sampling: {sample} ms | Speed evaluation: {speed} ms)")
+                           "Alignment optimised in {totalSeconds} s")
         return template.format(
-            total=f"{timing.get('totalMs', 0.0):.2f}",
-            solve=f"{timing.get('curveSolvingMs', 0.0):.2f}",
-            sample=f"{timing.get('samplingMs', 0.0):.2f}",
-            speed=f"{timing.get('speedEvaluationMs', 0.0):.2f}")
+            totalSeconds=number_format.number(timing.get("totalMs", 0.0) / 1000.0, 1))
 
     def onOptimizationFailed(self, message):
         lan = self.translationManager.getLanguage(self.currentLanguage)
@@ -5038,13 +5269,13 @@ class MainWindow(QMainWindow):
     # Status bar caption naming what the optimizer actually changed
     def buildOptimizationSummaryText(self, summary, lan):
         template = lan.get("optSummaryApplied",
-                           "Optimization applied: {count} elements modified | "
-                           "Max slew: {maxSlew} mm at km {station} | Average slew: {meanSlew} mm")
+                           "Alignment optimised. Changed elements: {count}. "
+                           "Maximum shift: {maxSlew} mm at km {station}. Average shift: {meanSlew} mm.")
         return template.format(
             count=summary.get("optimizedGroupCount", 0),
-            maxSlew=f"{(summary.get('maxSlewM') or 0.0) * 1000.0:.1f}",
-            station=f"{summary.get('maxSlewStationKm') or 0.0:.3f}",
-            meanSlew=f"{(summary.get('meanSlewCurvedM') or 0.0) * 1000.0:.1f}")
+            maxSlew=number_format.number((summary.get("maxSlewM") or 0.0) * 1000.0, 1),
+            station=number_format.number(summary.get("maxSlewStationKm") or 0.0, 3),
+            meanSlew=number_format.number((summary.get("meanSlewCurvedM") or 0.0) * 1000.0, 1))
 
     # A dialog either confirming the run or naming the constraints that blocked every group
     def showOptimizationOutcome(self, summary, lan):
@@ -5071,7 +5302,7 @@ class MainWindow(QMainWindow):
         self.captureBaselineAlignment()
         self.restoreBaselineAlignmentData()
         self.clearOptimizationResults(refresh=False)
-        self.graphsWidget.clearSlewPlot()
+        self.sheetWidget.canvas.clearSlewPlot()
         self.toggleSlewPlotAction.setChecked(False)
         if self.slewReportWindow is not None:
             self.slewReportWindow.close()
@@ -5176,6 +5407,7 @@ class MainWindow(QMainWindow):
         self.toggleSlewPlotAction.setEnabled(hasOptimization)
         if not hasOptimization:
             self.toggleSlewPlotAction.setChecked(False)
+        self.onSheetRowsChanged()
 
         # Measured cant belongs to the imported geometry, so as-built has no meaning on a moved axis
         self.calculateGeometryIAction.setEnabled(not hasOptimization)
@@ -5200,10 +5432,10 @@ class MainWindow(QMainWindow):
             self.slewReportWindow.updateData(self.dataStorage)
 
     def onSlewPlotToggled(self, isChecked):
-        self.graphsWidget.setSlewPlotVisible(isChecked)
+        self.sheetWidget.setRowVisible(track_sheet.ROW_SLEW, isChecked)
+        self.sheetWidget.requestUpdate()
         if isChecked:
-            self.dockGraphs.show()
-            self.dockGraphs.raise_()
+            self.showMapView()
 
     # Push the shared direction down onto every vehicle, which is where the engine still reads it
     def applyRunDirectionToVehicles(self):
@@ -5310,8 +5542,6 @@ class MainWindow(QMainWindow):
         self.vehicleCalculationFinished.emit()
         self.reportSimulationWarnings()
 
-        # Step 7 of the workflow guide covers the running simulation
-        self.workflowWidget.markCompleted(6)
         evaluatedKeys = payload.get("evaluatedProfileKeys", [])
         if not evaluatedKeys:
             self.setEngineStatus(lan.get("statusSimulationNoResults",
@@ -5337,14 +5567,10 @@ class MainWindow(QMainWindow):
                 warnings.append((vehicleIndex, warningKey))
         return warnings
 
-    # Collapse every vehicle warning of the active tier into a single message box
-    def reportSimulationWarnings(self):
-        warnings = self.collectSimulationWarnings()
-        if not warnings:
-            return
-
+    # Wording of every reason a vehicle could not be simulated
+    def simulationWarningTexts(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
-        warningTexts = {
+        return {
             "train_too_long": lan.get("train_too_long", "Train is longer than the section"),
             "noTrackData": lan.get("simulationNoTrackData",
                                    "No alignment or speed profile data to simulate against"),
@@ -5355,6 +5581,15 @@ class MainWindow(QMainWindow):
             simulation_runner.WARNING_NOT_CERTIFIED: lan.get(
                 "profileNotCertified", "Vehicle is not certified for the active speed profile"),
         }
+
+    # Collapse every vehicle warning of the active tier into a single message box
+    def reportSimulationWarnings(self):
+        warnings = self.collectSimulationWarnings()
+        if not warnings:
+            return
+
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        warningTexts = self.simulationWarningTexts()
         warningLines = []
         for vehicleIndex, warningKey in warnings:
             caption = f'{lan.get("vehicle", "Vehicle")} {vehicleIndex + 1}'
@@ -5409,10 +5644,9 @@ class MainWindow(QMainWindow):
                                            if hasAnyResult else {})
         self.profileState.setActiveProfile(activeProfileKey)
 
-    # Every synchronised profile selector, so one loop keeps the ribbon and both docks in step
+    # Every synchronised profile selector, so one loop keeps the ribbon and the statistics in step
     def profileSelectors(self):
-        return (self.ribbonProfileSelector, self.graphsProfileSelector,
-                self.trackStatsWidget.profileSelector)
+        return (self.ribbonProfileSelector, self.trackStatsWidget.profileSelector)
 
     # Connect every profile selector to the shared state and seed the initial availability
     def connectProfileSignals(self):
@@ -5429,10 +5663,10 @@ class MainWindow(QMainWindow):
         self.dataStorage["activeProfileKey"] = profileKey
         for selector in self.profileSelectors():
             selector.applyActiveProfile(profileKey)
-        self.graphsWidget.setActiveProfileKey(profileKey)
         self.applyActiveProfileResults()
         self.refreshTrackStatsDock()
-        self.dockGraphs.requestUpdate()
+        self.sheetWidget.requestUpdate()
+        self.requestWorkflowRefresh()
 
     # Permitted tier set changed, repaint every selector's enabled rows and blocked tooltips
     def onAvailableProfilesChanged(self):
@@ -5460,7 +5694,7 @@ class MainWindow(QMainWindow):
             blockedVehicle = vehicles[blockingNumbers[0] - 1]
             reasonTexts[profileKey] = template.format(
                 profile=profile_state.profileShortName(profileKey),
-                limit=f"{profile_state.vehicleMaxCantDeficiency(blockedVehicle):g}")
+                limit=number_format.inputText(f"{profile_state.vehicleMaxCantDeficiency(blockedVehicle):g}"))
         return reasonTexts
 
     def updateMapWithSpeeds(self):
