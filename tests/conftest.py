@@ -45,6 +45,22 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "slow: timing sensitive test, skip on slow machines")
 
 
+# Python takes the objects apart in no set order when it ends. Plots then often crash inside Qt, after
+# every test has passed, and the run counts as failed. So the process ends with the result of the tests
+# right after the report, as pyqtgraph.exit does. The workers of pytest-xdist end in their own way.
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session, exitstatus):
+    session.config.testExitStatus = int(exitstatus)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_unconfigure(config):
+    if hasattr(config, "testExitStatus") and not hasattr(config, "workerinput"):
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(config.testExitStatus)
+
+
 # The registry of the person running the tests holds their real layout, units and recent projects
 @pytest.fixture(scope="session", autouse=True)
 def isolatedSettings(tmp_path_factory):
