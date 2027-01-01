@@ -28,11 +28,22 @@ python main.py
 Building the single-file executable yourself:
 
 ```
-pip install pyinstaller
+pip install pyinstaller pillow
 pyinstaller --clean --noconfirm COYPU.spec
 ```
 
 The result is `dist/COYPU.exe`. The version shown in its file properties, written into saved `.coypu` projects and into the header of exported LandXML files comes from one place, `app_version.py`.
+
+### Automated tests
+
+GitHub runs the tests in `ci/` on Windows for every pull request and every change of `main`, builds `COYPU.exe` and checks that it starts. The built program can be downloaded for 14 days from the run's page under [Actions](https://github.com/surovskyjk/COYPU/actions). To run the tests yourself:
+
+```
+pip install -r requirements.txt -r ci/requirements.txt
+python -m pytest ci
+```
+
+The tests use a made-up line, `ci/sample_line.py`. The reference speeds, cant and travel times are those of version 0.4.0, so a test that fails on them means the calculation gives a different result. If the change was intended, update the reference values in `ci/`.
 
 ---
 
