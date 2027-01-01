@@ -25,6 +25,8 @@ pip install -r requirements.txt
 python main.py
 ```
 
+Git must be installed: the shared calculation engines come from the [COYPU Builder](https://github.com/surovskyjk/COYPU_Builder) repository.
+
 Building the single-file executable yourself:
 
 ```
@@ -651,10 +653,10 @@ Rounding: latitude and longitude 7 decimals, easting and northing 3, kilometres 
 - `COYPU.spec` - PyInstaller build specification of the single-file Windows executable
 - `gui.py` - main window, ribbon, docks and data flow
 - `gui_overlay.py` - settings and vehicle dialogs, detached plot window
-- `geometry_engine.py` - cant design, permissible speed calculation and the alignment optimizer
+- `geometry_engine.py` - cant design, permissible speed calculation and the alignment optimizer, taken from the package `coypu-engines` shared with COYPU Builder
 - `optimization_runner.py` - isolated background execution of the alignment optimization
 - `slew_report.py` - lateral slew summary table and its window
-- `vehicle_engine.py` - train kinematics simulation
+- `vehicle_engine.py` - train kinematics simulation, taken from the same shared package
 - `simulation_runner.py` - isolated multi profile kinematics evaluation, both directions, on a background thread
 - `stops_model.py` - stop records, Os / Sp / Ex patterns, stops CSV parsing and legacy migration
 - `schedule_rules.py` - recovery margins, one time rounding and the largest remainder split over the legs

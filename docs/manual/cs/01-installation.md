@@ -13,7 +13,7 @@
   své konfigurace vedle spustitelného souboru (viz [Kde jsou uložena nastavení a data](#kde-jsou-uložena-nastavení-a-data)).
 
 Chcete-li COYPU spouštět ze zdrojového kódu (v libovolném systému, kde je k dispozici PySide6 s Qt WebEngine),
-potřebujete Python; při vývoji byla použita verze 3.14. Nainstalujte závislosti s pevně danými verzemi
+potřebujete Python a Git; při vývoji byl použit Python 3.14. Nainstalujte závislosti s pevně danými verzemi
 a spusťte `main.py`:
 
 ```
