@@ -232,14 +232,17 @@ def testEveryRenderingStyleStaysAvailableWithAnOptimizedAxis(mapWidget):
         # Exactly one dashed polyline, the baseline, so the active axis kept its own styling
         assert page.count(f'"dashArray": "{map_viewer.BASELINE_ALIGNMENT_DASH}"') == 1
         if drawMode == map_viewer.DRAW_MODE_TYPE:
-            assert '"color": "purple"' in page and '"color": "blue"' in page
+            # ACTIVE_SEGMENTS holds a straight and a curve, each in its own colour of the manual
+            for elementType in ("Line", "Curve"):
+                seriesIndex = map_viewer.ELEMENT_TYPE_FORMS[elementType][0]
+                assert f'"color": "{mapWidget.mapColours["series"][seriesIndex]}"' in page
 
 
 def testBaselineIsDrawnAsASubtleDashedGuide(mapWidget):
     mapWidget.drawMode = map_viewer.DRAW_MODE_SINGLE
     mapWidget.drawAlignment(ACTIVE_SEGMENTS, buildLandXml(includeBaseline=True))
     page = mapWidget.renderedPages[-1]
-    assert map_viewer.BASELINE_ALIGNMENT_COLOR in page
+    assert f'"color": "{mapWidget.mapColours["inkSoft"]}"' in page
     assert map_viewer.BASELINE_ALIGNMENT_DASH in page
 
 
@@ -248,7 +251,7 @@ def testNoBaselineIsDrawnBeforeAnyOptimization(mapWidget):
     mapWidget.drawAlignment(ACTIVE_SEGMENTS, buildLandXml())
     page = mapWidget.renderedPages[-1]
     assert f'"dashArray": "{map_viewer.BASELINE_ALIGNMENT_DASH}"' not in page
-    assert map_viewer.BASELINE_ALIGNMENT_COLOR not in page
+    assert f'"color": "{mapWidget.mapColours["inkSoft"]}"' not in page
 
 
 # --- hover inspector -------------------------------------------------------

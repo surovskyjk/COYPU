@@ -6,11 +6,11 @@ def buildResult(variantId, status="ok"):
             "errorText": "", "durationS": 0.1, "dataStorage": {}, "metrics": {}, "seriesForPlot": {}}
 
 
-def testSetResultsAssignsStableColors():
+def testSetResultsAssignsStableLineForms():
     store = BatchResultStore()
     store.setResults([buildResult("v1"), buildResult("v2")])
-    assert store.colorFor("v1") != store.colorFor("v2")
-    assert store.colorFor("v1") == store.colorFor("v1")
+    assert store.styleFor("v1") != store.styleFor("v2")
+    assert store.styleFor("v1") == store.styleFor("v1")
 
 
 def testResultById():

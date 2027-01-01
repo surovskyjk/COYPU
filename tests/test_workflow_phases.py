@@ -327,9 +327,9 @@ def testANewImportIsOptimizedRatherThanTheCachedPreviousAlignment(importedWindow
 def testImportedCurvatureIsPlottedOnTheActiveChainage(importedWindow):
     runOptimizationPhase(importedWindow)
     lxml = importedWindow.dataStorage["LandXML"]
-    importedWindow.graphsWidget.updateGeometryData(lxml)
+    importedWindow.refreshSheet()
 
-    plottedStations = importedWindow.graphsWidget.plotSeries["geometry"]["curvatureBaseline"]["x"]
+    plottedStations = importedWindow.sheetWidget.canvas.plotSeries["curvature"]["curvatureBaseline"]["x"]
     assert np.allclose(plottedStations,
                        geometry_engine.projectChainageKmArray(lxml, lxml["stationHorizontalBaseline"]))
     # Both curves end together, the imported one no longer overshoots by the length the curve gave up
@@ -415,7 +415,7 @@ def testRibbonPatternSelectorEditsTheActivePattern(mainWindow):
     stops_model.ensureStopSettings(settingsData)
     mainWindow.refreshPatternCombo()
     comboTexts = [mainWindow.ribbonPatternCombo.itemText(index) for index in range(3)]
-    assert comboTexts == ["Os (local) (stops: 3)", "Sp (semi-fast) (stops: 2)", "Ex (express) (stops: 2)"]
+    assert comboTexts == ["Os, 3 stops", "Sp, 2 stops", "Ex, 2 stops"]
     assert mainWindow.ribbonPatternCombo.currentData() == "Os"
 
     mainWindow.ribbonPatternCombo.setCurrentIndex(2)

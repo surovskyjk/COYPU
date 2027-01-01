@@ -53,42 +53,41 @@ def mainWindow(sharedWindow):
 
 def testSpeedAxisCaptionFollowsTheToggle(mainWindow):
     mainWindow.toggleUnitsAction.setChecked(True)
-    assert "km/h" in mainWindow.graphsWidget.speedAxisLabel()
+    assert "km/h" in mainWindow.sheetWidget.canvas.plotTitles["speed"]
 
     mainWindow.toggleUnitsAction.setChecked(False)
-    assert "m/s" in mainWindow.graphsWidget.speedAxisLabel()
+    assert "m/s" in mainWindow.sheetWidget.canvas.plotTitles["speed"]
 
 
 def testSpeedCurvesAreRescaledNotJustRelabelled(mainWindow):
     mainWindow.toggleUnitsAction.setChecked(True)
-    mainWindow.dockGraphs.show()
-    mainWindow.refreshGraphsDock()
-    kmhSeries = mainWindow.graphsWidget.plotSeries["speed"].get("speedLimits150")
+    mainWindow.refreshSheet()
+    kmhSeries = mainWindow.sheetWidget.canvas.plotSeries["speed"].get("speedLimits150")
     assert kmhSeries is not None and kmhSeries["y"].size > 0
     kmhPeak = float(np.nanmax(kmhSeries["y"]))
 
     mainWindow.toggleUnitsAction.setChecked(False)
-    mainWindow.refreshGraphsDock()
-    msPeak = float(np.nanmax(mainWindow.graphsWidget.plotSeries["speed"]["speedLimits150"]["y"]))
+    mainWindow.refreshSheet()
+    msPeak = float(np.nanmax(mainWindow.sheetWidget.canvas.plotSeries["speed"]["speedLimits150"]["y"]))
     assert msPeak == pytest.approx(kmhPeak / 3.6, rel=1e-6)
 
 
 def testHoverReadoutFollowsTheDistanceUnit(mainWindow):
-    mainWindow.graphsWidget.setUnitSystem(True)
-    assert mainWindow.graphsWidget.formatChainage(1.25) == "1.250 km"
+    mainWindow.sheetWidget.canvas.setUnitSystem(True)
+    assert mainWindow.sheetWidget.canvas.formatChainage(1.25) == "km 1.250"
 
-    mainWindow.graphsWidget.setUnitSystem(False)
-    assert mainWindow.graphsWidget.formatChainage(1.25) == "1250.0 m"
+    mainWindow.sheetWidget.canvas.setUnitSystem(False)
+    assert mainWindow.sheetWidget.canvas.formatChainage(1.25) == "1,250.0 m"
 
 
 def testStatusBarChainageFollowsTheDistanceUnit(mainWindow):
     mainWindow.toggleUnitsAction.setChecked(True)
     mainWindow.updateStatusChainage(2.5)
-    assert mainWindow.statusChainageLabel.text().endswith("2.500 km")
+    assert mainWindow.statusChainageLabel.text().endswith("km 2.500")
 
     mainWindow.toggleUnitsAction.setChecked(False)
     mainWindow.updateStatusChainage(2.5)
-    assert mainWindow.statusChainageLabel.text().endswith("2500.0 m")
+    assert mainWindow.statusChainageLabel.text().endswith("2,500.0 m")
 
 
 def testDesignSegmentHeadersFollowTheToggle(mainWindow):

@@ -167,7 +167,7 @@ def testDirectionComboIsLabelledByTheStopsNotByOneVehicle(qtApplication):
     widget.setData({"settingsData": settingsData})
 
     texts = [widget.directionCombo.itemText(index) for index in range(widget.directionCombo.count())]
-    assert texts == ["Forward: Alfa → Delta", "Reverse: Delta → Alfa"]
+    assert texts == ["Along the chainage: Alfa → Delta", "Opposite direction: Delta → Alfa"]
     assert widget.directionCombo.itemData(0) == "forward" and widget.directionCombo.itemData(1) == "reverse"
 
 

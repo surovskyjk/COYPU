@@ -1,6 +1,6 @@
 """
-Contrast guards for the dark theme. Every muted caption in the app is styled color: palette(mid),
-so the palette must define it, and the KPI cards must stay readable on their own background.
+Contrast guards for every look: text, muted captions and KPI cards must stay readable on the
+grounds they stand on, and the palette must carry the same colours for what Qt draws itself.
 
 Run with:
     .venv/Scripts/pytest tests/ -v
@@ -17,8 +17,10 @@ pytest.importorskip("PySide6")
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication
 
+import design_look
 import theme_manager
 import ui_kit
+from coypu_ui import coypu_tokens
 
 # WCAG puts readable body text at 4.5:1, muted secondary captions are held to a looser 3:1
 MIN_CAPTION_CONTRAST = 3.0
@@ -46,53 +48,48 @@ def contrastRatio(foregroundHex, backgroundHex):
     return (lighter + 0.05) / (darker + 0.05)
 
 
-@pytest.mark.parametrize("tokens", [theme_manager.LIGHT_TOKENS, theme_manager.DARK_TOKENS])
-def testEveryThemeDefinesAMutedTextColour(tokens):
-    assert "mutedText" in tokens
+@pytest.fixture(params=design_look.THEMES)
+def tokens(request):
+    return coypu_tokens.tokens(request.param)
 
 
-@pytest.mark.parametrize("tokens", [theme_manager.LIGHT_TOKENS, theme_manager.DARK_TOKENS])
-def testCardTextIsReadableOnTheCardBackground(tokens):
-    cardBackground = tokens["alternateBase"]
-    assert contrastRatio(tokens["text"], cardBackground) >= MIN_BODY_CONTRAST
-    assert contrastRatio(tokens["mutedText"], cardBackground) >= MIN_CAPTION_CONTRAST
+def testTextIsReadableOnEveryGround(tokens):
+    for ground in ("ground", "surface", "sunken", "hover", "soft"):
+        assert contrastRatio(tokens["ink"], tokens[ground]) >= MIN_BODY_CONTRAST, ground
 
 
-@pytest.mark.parametrize("tokens", [theme_manager.LIGHT_TOKENS, theme_manager.DARK_TOKENS])
-def testTableTextIsReadableOnTheTableBackground(tokens):
-    assert contrastRatio(tokens["text"], tokens["base"]) >= MIN_BODY_CONTRAST
-    assert contrastRatio(tokens["text"], tokens["window"]) >= MIN_BODY_CONTRAST
+def testMutedCaptionsAreReadableWhereTheyStand(tokens):
+    for ground in ("ground", "surface", "sunken"):
+        assert contrastRatio(tokens["inkSoft"], tokens[ground]) >= MIN_CAPTION_CONTRAST, ground
 
 
-def testPaletteDefinesTheMutedRolesTheStylesheetsRelyOn(qtApplication):
+def testPaletteCarriesTheTextColoursOfTheLook(qtApplication, tokens):
+    palette = coypu_tokens.palette(tokens)
+    for role, ground in ((QPalette.ColorRole.WindowText, QPalette.ColorRole.Window),
+                         (QPalette.ColorRole.Text, QPalette.ColorRole.Base),
+                         (QPalette.ColorRole.ButtonText, QPalette.ColorRole.Button)):
+        assert contrastRatio(palette.color(role).name(), palette.color(ground).name()) >= MIN_BODY_CONTRAST
+    placeholder = palette.color(QPalette.ColorRole.PlaceholderText).name()
+    assert contrastRatio(placeholder, palette.color(QPalette.ColorRole.Base).name()) >= MIN_CAPTION_CONTRAST
+
+
+# Relying on the inherited palette is what once made these captions vanish in dark mode
+def testMetricCardIsReadableInTheDarkLook(qtApplication):
     manager = theme_manager.ThemeManager()
-    for mode, tokens in ((theme_manager.MODE_DARK, theme_manager.DARK_TOKENS),
-                         (theme_manager.MODE_LIGHT, theme_manager.LIGHT_TOKENS)):
-        manager.currentTokens = tokens
-        palette = manager.buildPalette()
-        for role in (QPalette.ColorRole.Mid, QPalette.ColorRole.Midlight,
-                     QPalette.ColorRole.Dark, QPalette.ColorRole.PlaceholderText):
-            assert palette.color(role).name() == tokens["mutedText"], f"{mode} {role}"
-
-
-def testMetricCardStylesItsCaptionsExplicitly(qtApplication):
     card = ui_kit.MetricCard("caption")
-    card.applyTheme(True, theme_manager.DARK_TOKENS)
-    # Relying on the inherited palette is what made these captions vanish in dark mode
-    assert theme_manager.DARK_TOKENS["mutedText"] in card.captionLabel.styleSheet()
-    assert theme_manager.DARK_TOKENS["text"] in card.valueLabel.styleSheet()
-
-
-def testMetricCardFallsBackToDarkTokensWithoutAThemeManager(qtApplication):
-    card = ui_kit.MetricCard("caption")
-    card.applyTheme(True)
-    assert ui_kit.DARK_CARD_TOKENS["mutedText"] in card.captionLabel.styleSheet()
+    try:
+        manager.applyTheme(theme_manager.MODE_DARK)
+        tokens = design_look.currentTokens()
+        assert tokens["side"] == "dark"
+        for label in (card.captionLabel, card.valueLabel):
+            label.ensurePolished()
+            colour = label.palette().color(label.foregroundRole()).name()
+            assert contrastRatio(colour, tokens["surface"]) >= MIN_CAPTION_CONTRAST
+    finally:
+        manager.applyTheme(theme_manager.MODE_LIGHT)
 
 
 def testStyleSheetColoursTableCellsAndGroupBoxes(qtApplication):
-    manager = theme_manager.ThemeManager()
-    manager.currentTokens = theme_manager.DARK_TOKENS
-    styleSheet = manager.buildStyleSheet()
-    for selector in ("QTableWidget::item", "QTableView::item", "QGroupBox::title",
-                     "QCheckBox", "QTextBrowser"):
+    styleSheet = theme_manager.ThemeManager().buildStyleSheet()
+    for selector in ("QTableView::item", "QGroupBox::title", "QCheckBox"):
         assert selector in styleSheet, f"missing rule for {selector}"

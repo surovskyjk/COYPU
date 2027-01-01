@@ -1,6 +1,6 @@
 """
 Expanded plots: the detached window shows the same stations, stops, guides and captions the
-docked plot does, not only its curves.
+row of the sheet does, not only its curves.
 
 Run with:
     .venv/Scripts/pytest tests/ -v
@@ -19,9 +19,8 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-import graphs_dock
 import plot_widgets
-import profile_dock
+import track_sheet
 
 STATIONS = [(0.5, "Alpha"), (1.2, "Beta")]
 
@@ -32,16 +31,19 @@ def qtApplication():
 
 
 @pytest.fixture
-def graphsWidget(qtApplication):
-    widget = graphs_dock.PerformanceGraphsWidget({})
+def sheetCanvas(qtApplication):
+    canvas = track_sheet.TrackSheetCanvas({})
     stations = np.linspace(0.0, 2.0, 50)
-    widget.updateGeometryData({
-        "stationCantPossible": stations, "cantPossible": np.full(50, 120.0),
+    canvas.updateData({"LandXML": {
         "stationHorizontal": stations, "curvature": np.where(stations > 1.0, 0.002, 0.0),
-    })
-    widget.setStations(STATIONS)
-    yield widget
-    for window in widget.detachedWindows:
+        "curvatureSign": np.ones(50), "geometryType": np.full(50, "Curve"),
+        "stationVertical": np.array([0.0, 1.0, 2.0]), "elevation": np.array([300.0, 305.0, 302.0]),
+        "slope": np.array([5.0, -3.0]),
+        "slewProfileStationKm": stations, "slewProfileOffsetMm": np.sin(stations) * 20.0,
+    }}, {}, "150", envelopeM=0.05)
+    canvas.setStations(STATIONS)
+    yield canvas
+    for window in canvas.detachedWindows:
         window.close()
 
 
@@ -54,23 +56,24 @@ def markerCaption(marker):
     return marker.label.format if getattr(marker, "label", None) is not None else ""
 
 
-def testTheExpandedGeometryPlotShowsTheStations(graphsWidget):
-    window = graphsWidget.openDetachedWindow("geometry")
+def testTheExpandedCurvatureRowShowsTheStations(sheetCanvas):
+    window = sheetCanvas.openDetachedWindow("curvature")
 
     markers = window.plotWidget.plotStationMarkers["main"]
     assert sorted((marker.value(), markerCaption(marker)) for marker in markers) == STATIONS
-    # Nothing else was copied twice, the dock's own crosshair stays behind
+    # Nothing else was copied twice, the sheet's own crosshair stays behind
     assert len(popupLines(window)) == len(STATIONS)
 
 
-def testEveryRowOfTheDockCarriesItsStationsIntoTheWindow(graphsWidget):
-    window = graphsWidget.openDetachedWindow("speed")
+@pytest.mark.parametrize("rowKey", track_sheet.PLOT_ROWS)
+def testEveryRowOfTheSheetCarriesItsStationsIntoTheWindow(sheetCanvas, rowKey):
+    window = sheetCanvas.openDetachedWindow(rowKey)
     assert len(window.plotWidget.plotStationMarkers["main"]) == len(STATIONS)
 
 
-def testHiddenStationsStayHiddenAndTheWindowCanShowThem(graphsWidget):
-    graphsWidget.setStationMarkersVisible(False)
-    window = graphsWidget.openDetachedWindow("geometry")
+def testHiddenStationsStayHiddenAndTheWindowCanShowThem(sheetCanvas):
+    sheetCanvas.setStationMarkersVisible(False)
+    window = sheetCanvas.openDetachedWindow("curvature")
 
     popupWidget = window.plotWidget
     stationAction = popupWidget.plotMenus["main"]["stationAction"]
@@ -82,19 +85,14 @@ def testHiddenStationsStayHiddenAndTheWindowCanShowThem(graphsWidget):
     assert len(popupWidget.plotStationMarkers["main"]) == len(STATIONS)
 
 
-def testTheStationToggleStateIsSharedByEveryMenuOfTheDock(graphsWidget):
-    graphsWidget.setStationMarkersVisible(False)
-    for parts in graphsWidget.plotMenus.values():
+def testTheStationToggleStateIsSharedByEveryMenuOfTheSheet(sheetCanvas):
+    sheetCanvas.setStationMarkersVisible(False)
+    for parts in sheetCanvas.plotMenus.values():
         assert not parts["stationAction"].isChecked()
 
 
-def testTheSlewGuidesAreCarriedIntoTheWindow(graphsWidget):
-    stations = np.linspace(0.0, 2.0, 50)
-    graphsWidget.setSlewPlotVisible(True)
-    graphsWidget.updateSlewData({"slewProfileStationKm": stations,
-                                 "slewProfileOffsetMm": np.sin(stations) * 20.0}, dMaxM=0.05)
-
-    window = graphsWidget.openDetachedWindow("slew")
+def testTheSlewGuidesAreCarriedIntoTheWindow(sheetCanvas):
+    window = sheetCanvas.openDetachedWindow("slew")
 
     horizontal = sorted(line.value() for line in popupLines(window) if line.angle == 0)
     assert horizontal == [-50.0, 0.0, 50.0]
@@ -120,18 +118,9 @@ def testDockDrawnStopLinesKeepTheirLook(qtApplication):
         window.close()
 
 
-def testTheProfileGradientCaptionsAreCarriedIntoTheWindow(qtApplication):
-    widget = profile_dock.ProfilePlotWidget({})
-    widget.updateProfileData({"stationVertical": np.array([0.0, 1.0, 2.0]),
-                              "elevation": np.array([300.0, 305.0, 302.0]),
-                              "slope": np.array([5.0, -3.0])})
-    widget.setStations(STATIONS)
-
-    window = widget.openDetachedWindow("profile")
-    try:
-        captions = [item.toPlainText() for item in window.plotWidget.plotItems["main"].items
-                    if isinstance(item, pg.TextItem)]
-        assert sorted(captions) == ["-3.00 ‰", "5.00 ‰"]
-        assert len(window.plotWidget.plotStationMarkers["main"]) == len(STATIONS)
-    finally:
-        window.close()
+def testTheProfileGradientCaptionsAreCarriedIntoTheWindow(sheetCanvas):
+    window = sheetCanvas.openDetachedWindow("profile")
+    captions = [item.toPlainText() for item in window.plotWidget.plotItems["main"].items
+                if isinstance(item, pg.TextItem)]
+    assert sorted(captions) == ["5.00 ‰", "−3.00 ‰"]
+    assert len(window.plotWidget.plotStationMarkers["main"]) == len(STATIONS)

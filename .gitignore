@@ -4,7 +4,6 @@ __pycache__
 parser-sandbox.py
 sandbox.py
 .claude/
-tests/
 
 # PyInstaller build artifacts
 build/

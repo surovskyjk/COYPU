@@ -1,6 +1,6 @@
 """
-Chainage oriented zoom: the vertical axis holds still unless the user asks for it, and the
-curvature axis keeps both its zero line and its proportion against the cant axis at every zoom.
+Chainage oriented zoom: the vertical axis holds still unless the user asks for it, every row of
+the sheet shows the same stretch, and two axes of one plot keep their zero lines together.
 
 Run with:
     .venv/Scripts/pytest tests/ -v
@@ -17,9 +17,9 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication
 
-import graphs_dock
 import kinematics_dock
 import plot_widgets
+import track_sheet
 
 
 @pytest.fixture(scope="module")
@@ -28,21 +28,35 @@ def qtApplication():
 
 
 @pytest.fixture(scope="module")
-def graphsWidget(qtApplication):
-    return graphs_dock.PerformanceGraphsWidget({})
+def sheetCanvas(qtApplication):
+    return track_sheet.TrackSheetCanvas({})
 
 
 @pytest.fixture
-def loadedWidget(graphsWidget):
+def loadedSheet(sheetCanvas):
     stations = np.linspace(0.0, 2.0, 200)
-    graphsWidget.updateGeometryData({
+    sheetCanvas.updateData({"LandXML": {
         "stationCantPossible": stations, "cantPossible": np.full(200, 120.0),
         "stationHorizontal": stations, "curvature": np.where(stations > 1.0, 0.002, 0.0),
-    })
-    graphsWidget.restoreGeometryRange()
-    graphsWidget.setVerticalZoomEnabled("geometry", False)
-    graphsWidget.setInteractionMode("geometry", plot_widgets.MODE_PAN)
-    return graphsWidget
+        "curvatureSign": np.ones(200), "geometryType": np.full(200, "Curve"),
+    }}, {}, "150")
+    for rowKey in track_sheet.PLOT_ROWS:
+        sheetCanvas.setVerticalZoomEnabled(rowKey, False)
+        sheetCanvas.setInteractionMode(rowKey, plot_widgets.MODE_PAN)
+        sheetCanvas.resetPlotView(rowKey)
+    return sheetCanvas
+
+
+# Cant on the left and curvature on the right axis, as the large comparison windows draw them
+@pytest.fixture
+def twoAxisPlot(qtApplication):
+    widget = plot_widgets.CoypuPlotWidget({})
+    plotItem = widget.addPlotRow("main", 0)
+    widget.addRightAxis("main")
+    plotItem.vb.setYRange(-170.0, 170.0, padding=0)
+    widget.plotRightViews["main"].setYRange(-0.004, 0.004, padding=0)
+    widget.enableZeroLock("main")
+    return widget
 
 
 def axisSpan(viewBox):
@@ -55,85 +69,91 @@ def zeroFraction(viewBox):
     return (0.0 - low) / (high - low)
 
 
-@pytest.mark.parametrize("plotKey", ["geometry", "speed", "slew"])
-def testEveryPlotNavigatesOnTheChainageAxisOnly(loadedWidget, plotKey):
-    assert loadedWidget.plotItems[plotKey].vb.state["mouseEnabled"] == [True, False]
+@pytest.mark.parametrize("rowKey", track_sheet.PLOT_ROWS)
+def testEveryRowNavigatesOnTheChainageAxisOnly(loadedSheet, rowKey):
+    assert loadedSheet.plotItems[rowKey].vb.state["mouseEnabled"] == [True, False]
 
 
-def testTheCurvatureViewNeverTakesTheMouseItself(loadedWidget):
+def testEveryRowFollowsTheChainageOfTheOneThatMoved(loadedSheet):
+    loadedSheet.plotItems["cant"].vb.setXRange(0.5, 1.0, padding=0)
+    for rowKey in track_sheet.PLOT_ROWS:
+        assert loadedSheet.plotItems[rowKey].vb.viewRange()[0] == pytest.approx([0.5, 1.0]), rowKey
+
+
+def testTheSecondAxisNeverTakesTheMouseItself(twoAxisPlot):
     # It sits over the primary view, so a wheel landing here would detach its zero line
-    assert loadedWidget.plotRightViews["geometry"].state["mouseEnabled"] == [False, False]
+    assert twoAxisPlot.plotRightViews["main"].state["mouseEnabled"] == [False, False]
 
 
-def testCurvatureKeepsItsProportionWhenTheCantAxisZoomsOut(loadedWidget):
-    rightView = loadedWidget.plotRightViews["geometry"]
-    ratioBefore = axisSpan(rightView) / axisSpan(loadedWidget.plotGeometry.vb)
+def testTheSecondAxisKeepsItsProportionWhenTheFirstZoomsOut(twoAxisPlot):
+    rightView, leftView = twoAxisPlot.plotRightViews["main"], twoAxisPlot.plotItems["main"].vb
+    ratioBefore = axisSpan(rightView) / axisSpan(leftView)
     spanBefore = axisSpan(rightView)
 
-    loadedWidget.plotGeometry.vb.setYRange(-2000.0, 2000.0, padding=0)
+    leftView.setYRange(-2000.0, 2000.0, padding=0)
 
-    assert axisSpan(rightView) / axisSpan(loadedWidget.plotGeometry.vb) == pytest.approx(ratioBefore)
+    assert axisSpan(rightView) / axisSpan(leftView) == pytest.approx(ratioBefore)
     # Zooming out used to leave curvature standing at full amplitude while cant shrank
     assert axisSpan(rightView) > spanBefore * 3.5
 
 
-def testCurvatureZeroStaysOnTheCantZeroThroughAnOffCentrePan(loadedWidget):
-    rightView = loadedWidget.plotRightViews["geometry"]
-    loadedWidget.plotGeometry.vb.setYRange(-100.0, 900.0, padding=0)
-    assert zeroFraction(rightView) == pytest.approx(zeroFraction(loadedWidget.plotGeometry.vb))
+def testBothZeroLinesStayTogetherThroughAnOffCentrePan(twoAxisPlot):
+    rightView, leftView = twoAxisPlot.plotRightViews["main"], twoAxisPlot.plotItems["main"].vb
+    leftView.setYRange(-100.0, 900.0, padding=0)
+    assert zeroFraction(rightView) == pytest.approx(zeroFraction(leftView))
 
 
-def testInteractionModesDoNotSilentlyReleaseTheVerticalAxis(loadedWidget):
+def testInteractionModesDoNotSilentlyReleaseTheVerticalAxis(loadedSheet):
     for mode in (plot_widgets.MODE_PAN, plot_widgets.MODE_BOX_ZOOM):
-        loadedWidget.setInteractionMode("geometry", mode)
-        assert loadedWidget.plotGeometry.vb.state["mouseEnabled"] == [True, False]
+        loadedSheet.setInteractionMode("cant", mode)
+        assert loadedSheet.plotItems["cant"].vb.state["mouseEnabled"] == [True, False]
 
 
-def testVerticalZoomToggleReleasesAndRelocksTheAxis(loadedWidget):
-    loadedWidget.setVerticalZoomEnabled("geometry", True)
-    assert loadedWidget.plotGeometry.vb.state["mouseEnabled"] == [True, True]
-    loadedWidget.setVerticalZoomEnabled("geometry", False)
-    assert loadedWidget.plotGeometry.vb.state["mouseEnabled"] == [True, False]
+def testVerticalZoomToggleReleasesAndRelocksTheAxis(loadedSheet):
+    loadedSheet.setVerticalZoomEnabled("cant", True)
+    assert loadedSheet.plotItems["cant"].vb.state["mouseEnabled"] == [True, True]
+    loadedSheet.setVerticalZoomEnabled("cant", False)
+    assert loadedSheet.plotItems["cant"].vb.state["mouseEnabled"] == [True, False]
 
 
-def testAReleasedAxisSurvivesAnInteractionModeChange(loadedWidget):
-    loadedWidget.setVerticalZoomEnabled("geometry", True)
-    loadedWidget.setInteractionMode("geometry", plot_widgets.MODE_BOX_ZOOM)
-    assert loadedWidget.plotGeometry.vb.state["mouseEnabled"] == [True, True]
-    loadedWidget.setVerticalZoomEnabled("geometry", False)
+def testAReleasedAxisSurvivesAnInteractionModeChange(loadedSheet):
+    loadedSheet.setVerticalZoomEnabled("cant", True)
+    loadedSheet.setInteractionMode("cant", plot_widgets.MODE_BOX_ZOOM)
+    assert loadedSheet.plotItems["cant"].vb.state["mouseEnabled"] == [True, True]
+    loadedSheet.setVerticalZoomEnabled("cant", False)
 
 
-def testResetRestoresTheDockRangePolicyRatherThanTheDataExtent(loadedWidget):
-    loadedWidget.plotGeometry.vb.setYRange(-3.0, 7.0, padding=0)
-    loadedWidget.resetPlotView("geometry")
-    low, high = loadedWidget.plotGeometry.vb.viewRange()[1]
-    assert (low, high) == pytest.approx((-graphs_dock.CANT_RANGE, graphs_dock.CANT_RANGE))
+def testResetRestoresTheFixedCantScaleRatherThanTheDataExtent(loadedSheet):
+    loadedSheet.plotItems["cant"].vb.setYRange(-3.0, 7.0, padding=0)
+    loadedSheet.resetPlotView("cant")
+    low, high = loadedSheet.plotItems["cant"].vb.viewRange()[1]
+    assert (low, high) == pytest.approx((0.0, track_sheet.CANT_SCALE_MM * 1.03))
 
 
-def testResetRealignsTheCurvatureZeroLine(loadedWidget):
-    loadedWidget.plotGeometry.vb.setYRange(-3.0, 7.0, padding=0)
-    loadedWidget.resetPlotView("geometry")
-    assert zeroFraction(loadedWidget.plotRightViews["geometry"]) == pytest.approx(
-        zeroFraction(loadedWidget.plotGeometry.vb))
+def testResetPutsTheStraightBackIntoTheMiddleOfTheCurvatureRow(loadedSheet):
+    curvatureView = loadedSheet.plotItems["curvature"].vb
+    curvatureView.setYRange(-3.0, 7.0, padding=0)
+    loadedSheet.resetPlotView("curvature")
+    assert zeroFraction(curvatureView) == pytest.approx(0.5)
 
 
-def testTheContextMenuOffersBothNewEntries(loadedWidget):
-    parts = loadedWidget.plotMenus["geometry"]
+def testTheContextMenuOffersBothNewEntries(loadedSheet):
+    parts = loadedSheet.plotMenus["cant"]
     assert parts["verticalZoomAction"].isCheckable()
     assert not parts["verticalZoomAction"].isChecked()
     assert parts["resetViewAction"] is not None
 
 
-def testMenuEntriesFollowALanguageChange(loadedWidget):
-    loadedWidget.retranslateMenus({"plotVerticalZoom": "Svislé přiblížení",
+def testMenuEntriesFollowALanguageChange(loadedSheet):
+    loadedSheet.retranslateMenus({"plotVerticalZoom": "Svislé přiblížení",
                                    "plotResetFitY": "Obnovit pohled"})
-    parts = loadedWidget.plotMenus["geometry"]
+    parts = loadedSheet.plotMenus["cant"]
     assert parts["verticalZoomAction"].text() == "Svislé přiblížení"
     assert parts["resetViewAction"].text() == "Obnovit pohled"
-    loadedWidget.retranslateMenus({})
+    loadedSheet.retranslateMenus({})
 
 
-def testDocksWithoutARangePolicyKeepAutoRanging(qtApplication):
+def testPlotsWithoutARangePolicyKeepAutoRanging(qtApplication):
     # Killing auto range everywhere would leave these plots showing nothing
     widget = kinematics_dock.KinematicsPlotWidget({})
     assert widget.plotItems["forces"].vb.state["autoRange"][1]

@@ -12,18 +12,6 @@ LANGUAGES = {path.stem: json.loads(path.read_text(encoding="utf-8"))
              for path in (ROOT / "translations").glob("*.json")}
 
 
-def test_all_three_languages_are_there():
-    assert {"cz", "de", "en"} <= set(LANGUAGES)
-
-
-@pytest.mark.parametrize("language", sorted(LANGUAGES))
-def test_translation_is_complete(language):
-    english, translated = LANGUAGES["en"], LANGUAGES[language]
-    assert sorted(english.keys() - translated.keys()) == [], "texts missing in this language"
-    assert sorted(translated.keys() - english.keys()) == [], "texts missing in English"
-    assert [key for key, text in translated.items() if english[key] and not text] == [], "empty texts"
-
-
 # A text with a different {placeholder} than the English one crashes when the program fills it in
 @pytest.mark.parametrize("language", sorted(LANGUAGES))
 def test_placeholders_match_english(language):

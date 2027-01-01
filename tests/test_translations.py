@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 TRANSLATIONS_DIR = Path(__file__).resolve().parent.parent / "translations"
@@ -40,7 +41,7 @@ def testBatchFeatureKeysArePresent():
 def testAlignmentOptimizationKeysArePresent():
     referenceLocale = loadLocale(LOCALE_FILES[0])
     expectedKeys = ("alignmentOptimization", "shortOptimize", "clearOptimization", "shortClearOptimize",
-                    "groupOptimize", "optRun", "optDMaxLabel", "optLMinLabel", "optPatternsLabel",
+                    "optRun", "optDMaxLabel", "optLMinLabel", "optPatternsLabel",
                     "optPatternLcl", "optPatternLscsl", "optModeNone", "optModeShiftAndExtend",
                     "optModeExtendSpirals", "optModeShiftArc", "optModeInvertedShift",
                     "optErrorDMaxRange", "optErrorLMinRange", "optErrorNoPatterns",
@@ -49,7 +50,7 @@ def testAlignmentOptimizationKeysArePresent():
                     "optSkipShortTangent", "optSkipLMinViolated", "optSkipEnvelopeExhausted",
                     "optSkipNoSpirals", "optSkipNotClothoid", "optSkipReverseCurve", "optWarnEnvelopeExceeded",
                     "mapNewAlignment", "mapBaselineAlignment",
-                    "curvature_baseline", "shortSeriesCurvatureBaseline",
+                    "curvature_baseline",
                     "optLkMaxLabel", "optErrorLkMaxRange", "optPatternLclTip",
                     "batchScenarioLkMax", "batchProblemInvalidOptimizationLkMax",
                     "designApproachDisableRadiusCant", "designApproachBalanceInflections",
@@ -69,7 +70,7 @@ def testProjectFileFeatureKeysArePresent():
     referenceLocale = loadLocale(LOCALE_FILES[0])
     expectedKeys = ("newProject", "openProject", "saveProject", "saveProjectAs", "projectProperties",
                     "exportLandXml", "recentProjects", "recentProjectsEmpty", "untitledProject",
-                    "projectFileFilter", "landXmlFileFilter", "groupProject",
+                    "projectFileFilter", "landXmlFileFilter",
                     "projectPropertiesTitle", "metadataProjectTitle", "metadataAuthorName",
                     "metadataContractNumber", "metadataTargetStandard", "metadataTrackSection",
                     "metadataDefinitionSection", "metadataTrackUnitCode", "metadataCoordinateSystem",
@@ -81,11 +82,11 @@ def testProjectFileFeatureKeysArePresent():
 
 def testLateralSlewKeysArePresent():
     referenceLocale = loadLocale(LOCALE_FILES[0])
-    expectedKeys = ("slewReport", "shortSlewReport", "toggleSlewPlot", "shortToggleSlewPlot",
-                    "includeSlewSection", "shortIncludeSlew",
+    expectedKeys = ("slewReport", "shortSlewReport", "toggleSlewPlot",
+                    "includeSlewSection",
                     "statusOptimizationRunning", "statusOptimizationCleared", "optFailed",
                     "optOk", "optSummaryApplied", "optSummaryNoChange",
-                    "slewPlotTitle", "slewAxisLabel", "slewThresholdLabel",
+                    "slewThresholdLabel",
                     "slewInward", "slewOutward", "slewShort",
                     "statusOptimizationNeedsCantRun", "asBuiltUnavailableOnOptimized",
                     "optRevertToBaseline",
@@ -103,14 +104,35 @@ def testLateralSlewKeysArePresent():
         assert key in referenceLocale, f"expected lateral slew key missing: {key}"
 
 
+# The redesigned ribbon and sheet have no place for these any more
+def testKeysOfTheOldRibbonAndDocksAreGone():
+    retiredKeys = ("groupOptimize", "shortSeriesCurvatureBaseline", "groupProject", "shortToggleSlewPlot",
+                   "shortIncludeSlew", "slewPlotTitle", "slewAxisLabel", "groupProfile",
+                   "readoutProfileShort", "readoutSpeedShort", "shortPanelScenarioMatrix")
+    for fileName in LOCALE_FILES:
+        assert not set(retiredKeys) & loadLocale(fileName).keys(), fileName
+
+
+# A misspelt or removed key would show the English fallback, or stop the program where it has none
+def testEveryKeyTheProgramAsksForExists():
+    referenceLocale = loadLocale(LOCALE_FILES[0])
+    missing = []
+    for path in sorted(TRANSLATIONS_DIR.parent.glob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        for key in re.findall(r'\blan(?:\.get\(\s*|\[)"(\w+)"', source):
+            if key not in referenceLocale:
+                missing.append(f"{path.name}: {key}")
+    assert missing == []
+
+
 def testMultiProfileKeysArePresent():
     referenceLocale = loadLocale(LOCALE_FILES[0])
-    expectedKeys = ("groupProfile", "profileSelectorLabel", "profileSelectorTip",
+    expectedKeys = ("profileSelectorLabel", "profileSelectorTip",
                     "profileBlockedNoData", "profileBlockedCantDeficiency", "profileNotCertified",
                     "speedProfileShared", "vehicleMaxCantDeficiency", "vehicleMaxCantDeficiencyTip",
                     "simulationFailed", "simulationNoTrackData", "statusSimulationNoProfile",
                     "statusSimulationNoResults", "statusSimulationProfiles",
-                    "readoutProfileShort", "readoutSpeedShort")
+                    )
     for key in expectedKeys:
         assert key in referenceLocale, f"expected multi profile key missing: {key}"
 
@@ -162,7 +184,7 @@ def testStopPatternAndScheduleKeysArePresent():
 
 def testScenarioMatrixKeysArePresent():
     referenceLocale = loadLocale(LOCALE_FILES[0])
-    expectedKeys = ("scenarioMatrix", "shortScenarioMatrix", "dockScenarioMatrix", "shortPanelScenarioMatrix",
+    expectedKeys = ("scenarioMatrix", "shortScenarioMatrix", "dockScenarioMatrix",
                     "matrixDialogTitle", "matrixTiers", "matrixVehicles", "matrixPatterns", "matrixPassCount",
                     "calculationBusy", "matrixCancel", "matrixFailed", "statusMatrixProgress",
                     "statusMatrixCancelled", "statusMatrixDone", "matrixValueMode", "matrixModeRaw",
