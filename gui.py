@@ -92,6 +92,10 @@ VIEW_DASHBOARD = 2
 # so files and settings of the older window neither break this one nor are lost
 LAYOUT_VERSION = 1
 
+# Size of the first window, and the room left for its title bar and the edge of the screen
+FIRST_WINDOW_SIZE = QSize(1400, 900)
+FIRST_WINDOW_MARGIN = QSize(32, 64)
+
 # Widths of the two columns beside the sheet, and the height the element takes of the right one
 LEFT_COLUMN_WIDTH = 210
 RIGHT_COLUMN_WIDTH = 268
@@ -263,7 +267,8 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         # Window settings
-        self.resize(QSize(1400, 900))
+        self.isRestoringSession = False
+        self.placeFirstWindow()
         self.translationManager = TranslationManager()
         self.currentLanguage = "en"
         self.qtTranslator = None
@@ -391,6 +396,15 @@ class MainWindow(QMainWindow):
 
         # Deferred so the main window is already visible when the recovery question appears
         QTimer.singleShot(0, self.promptRecoveryIfAvailable)
+
+    # The first window stays within the part of the screen that the task bar leaves free
+    def placeFirstWindow(self):
+        available = self.screen().availableGeometry()
+        size = FIRST_WINDOW_SIZE.boundedTo(available.size() - FIRST_WINDOW_MARGIN)
+        self.resize(size)
+        frameHeight = size.height() + FIRST_WINDOW_MARGIN.height() // 2
+        self.move(available.x() + (available.width() - size.width()) // 2,
+                  available.y() + (available.height() - frameHeight) // 2)
 
     # Create every QAction once and keep a named reference for translation
     def buildActions(self):
@@ -837,6 +851,9 @@ class MainWindow(QMainWindow):
         self.updateUnitsActionLabel()
         self.rebuildLookMenu(self.translationManager.getLanguage(self.currentLanguage))
         self.refreshUnitDependentViews()
+        # Units read from the settings at the start are no change of the project
+        if self.isRestoringSession:
+            return
         self.markProjectModified()
         if getattr(self, "statusBarWidget", None) is not None:
             lan = self.translationManager.getLanguage(self.currentLanguage)
@@ -1783,7 +1800,9 @@ class MainWindow(QMainWindow):
         self.restoreLook()
 
         savedUnitsKmh = self.appSettings.value("units/kmh", True, type=bool)
+        self.isRestoringSession = True
         self.toggleUnitsAction.setChecked(savedUnitsKmh)
+        self.isRestoringSession = False
 
         self.updateTexts()
 
