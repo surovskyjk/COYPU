@@ -53,6 +53,8 @@ def isolatedSettings(tmp_path_factory):
     patcher.setattr(gui, "QSettings",
                     lambda *_: QSettings(str(folder / "settings.ini"), QSettings.Format.IniFormat))
     patcher.setattr(project_file, "getWritableRoot", lambda: folder)
+    # A snapshot saved by the window of one test would make the next window ask whether to restore it
+    patcher.setattr(project_file, "AUTO_SAVE_INTERVAL_MS", 24 * 60 * 60 * 1000)
     yield
     patcher.undo()
 
