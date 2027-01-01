@@ -28,7 +28,7 @@ python main.py
 Building the single-file executable yourself:
 
 ```
-pip install pyinstaller
+pip install pyinstaller pillow
 pyinstaller --clean --noconfirm COYPU.spec
 ```
 
