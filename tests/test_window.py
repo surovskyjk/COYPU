@@ -59,6 +59,25 @@ def simulate(window):
     loop.exec()
 
 
+# The saved unit is applied while the window is built, which once marked an untouched project as changed
+@pytest.mark.parametrize("savedUnitsKmh", [None, True, False])
+def test_new_window_has_no_unsaved_changes(application, openWindow, tmp_path, savedUnitsKmh):
+    if savedUnitsKmh is not None:
+        settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+        settings.setValue("units/kmh", savedUnitsKmh)
+        settings.sync()
+    window = openWindow()
+    assert window.toggleUnitsAction.isChecked() is (savedUnitsKmh is not False)
+    assert not window.isProjectModified
+    window.toggleUnitsAction.trigger()
+    assert window.isProjectModified
+
+
+def test_first_window_fits_the_usable_screen(application, openWindow):
+    window = openWindow()
+    assert window.screen().availableGeometry().contains(window.frameGeometry())
+
+
 def test_whole_workflow(application, openWindow, landXmlText, tmp_path):
     window = openWindow()
     window.parseLandXML(landXmlText, "line.xml")

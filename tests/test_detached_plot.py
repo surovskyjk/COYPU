@@ -19,6 +19,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
+import number_format
 import plot_widgets
 import track_sheet
 
@@ -118,7 +119,8 @@ def testDockDrawnStopLinesKeepTheirLook(qtApplication):
         window.close()
 
 
-def testTheProfileGradientCaptionsAreCarriedIntoTheWindow(sheetCanvas):
+def testTheProfileGradientCaptionsAreCarriedIntoTheWindow(sheetCanvas, monkeypatch):
+    monkeypatch.setattr(number_format, "activeLanguageCode", "en")
     window = sheetCanvas.openDetachedWindow("profile")
     captions = [item.toPlainText() for item in window.plotWidget.plotItems["main"].items
                 if isinstance(item, pg.TextItem)]
