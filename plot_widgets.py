@@ -504,6 +504,8 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
         plotItem.addItem(marker, ignoreBounds=True)
         # Names of the colours, read again when the look changes
         marker.colourRoles = (color, labelColor, penStyle)
+        # Text for a detached window, also where this plot does not draw it
+        marker.caption = label
 
         if label:
             self.managedMarkers.append((plotItem, marker, isVertical))
@@ -989,10 +991,9 @@ class CoypuPlotWidget(pg.GraphicsLayoutWidget):
                 continue
             if hasattr(item, "colourRoles"):
                 # Stop lines and threshold guides a dock drew itself, rebuilt with the same look
-                label = getattr(item, "label", None)
                 targetWidget.buildMarker(
                     targetPlot, item.value(), item.angle, item.colourRoles[0],
-                    label.format if label is not None else "", *item.colourRoles[1:])
+                    item.caption, *item.colourRoles[1:])
             elif isinstance(item, pg.TextItem):
                 # Free captions such as the profile gradients
                 anchor = item.anchor

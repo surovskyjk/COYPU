@@ -114,6 +114,9 @@ NOTE_FONT_PX = 12
 # Lowest row whose scale is still written
 SCALE_MIN_HEIGHT = 36
 
+# Least free space on each side of a gradient in the large window
+GRADIENT_LABEL_GAP_PX = 4
+
 # Room a radius needs beside its curve
 RADIUS_LABEL_PX = 19
 
@@ -156,6 +159,7 @@ class TrackSheetCanvas(CoypuPlotWidget):
         self.gridMode = GRID_COARSE
         self.fineGrids = {}
         self.fills = {}
+        self.segmentGradients = []
         self.radiusLabels = []
         self.limitGuides = []
         self.cantScaleTop = CANT_SCALE_MM
@@ -497,7 +501,49 @@ class TrackSheetCanvas(CoypuPlotWidget):
 
     def buildMarker(self, plotItem, position, angle, color, label, labelColor, penStyle=Qt.PenStyle.DashLine):
         # Only drawn lines are needed here, a caption would lie over the data
-        return super().buildMarker(plotItem, position, angle, color, "", labelColor, penStyle)
+        marker = super().buildMarker(plotItem, position, angle, color, "", labelColor, penStyle)
+        marker.caption = label
+        return marker
+
+    # The large window has room for the gradient of every segment, the low row of the sheet has not
+    def copyOverlaysTo(self, plotKey, targetWidget, targetKey):
+        super().copyOverlaysTo(plotKey, targetWidget, targetKey)
+        targetPlot = targetWidget.plotItems.get(targetKey)
+        if plotKey != ROW_PROFILE or targetPlot is None:
+            return
+        captions = []
+        for stationKm, elevation, gradient in self.segmentGradients:
+            caption = pg.TextItem(f"{number_format.number(gradient, 2)} ‰", anchor=(0.5, 1.0),
+                                  color=self.tokens["ink"])
+            caption.setPos(stationKm, elevation)
+            targetPlot.addItem(caption, ignoreBounds=True)
+            captions.append(caption)
+
+        def showFittingCaptions(*args):
+            # Long segments come first, a closer look makes room for the short ones
+            pixelKm = targetPlot.vb.viewPixelSize()[0]
+            taken = []
+            for caption in captions:
+                halfWidth = (caption.boundingRect().width() / 2 + GRADIENT_LABEL_GAP_PX) * pixelKm
+                low, high = caption.pos().x() - halfWidth, caption.pos().x() + halfWidth
+                isFree = all(high <= start or low >= end for start, end in taken)
+                caption.setVisible(isFree)
+                if isFree:
+                    taken.append((low, high))
+
+        targetPlot.vb.sigRangeChanged.connect(showFittingCaptions)
+        targetPlot.vb.sigResized.connect(showFittingCaptions)
+        showFittingCaptions()
+
+    # Middle of every segment of the vertical alignment with its gradient in per mille, longest first
+    def readSegmentGradients(self, lxml):
+        stations, elevations, slopes = (lxml.get(key) for key in ("stationVertical", "elevation", "slope"))
+        if not (hasValues(stations) and hasValues(elevations) and hasValues(slopes)):
+            return []
+        points = list(zip(stations, elevations))
+        segments = [(float(x2 - x1), (float(x1 + x2) / 2, float(y1 + y2) / 2, float(slope)))
+                    for (x1, y1), (x2, y2), slope in zip(points, points[1:], slopes) if np.isfinite(slope)]
+        return [segment for _, segment in sorted(segments, key=lambda entry: -entry[0])]
 
     # ---- data -----------------------------------------------------------------------------
 
@@ -646,6 +692,7 @@ class TrackSheetCanvas(CoypuPlotWidget):
 
     def updateProfile(self, lxml, visibility):
         self.clearRow(ROW_PROFILE)
+        self.segmentGradients = self.readSegmentGradients(lxml or {})
         if hasValues(lxml.get("stationVertical")) and hasValues(lxml.get("elevation")):
             self.drawSeries(ROW_PROFILE, "profile", lxml["stationVertical"], lxml["elevation"],
                             self.lan.get("profile", "Profile"), isVisible=visibility.get("profile", True))
