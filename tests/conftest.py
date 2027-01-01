@@ -3,6 +3,7 @@
 Nothing a test does may reach the settings, the recovery files or the network of the computer it runs on.
 """
 import copy
+import ctypes
 import os
 import sys
 
@@ -58,6 +59,11 @@ def pytest_unconfigure(config):
     if hasattr(config, "testExitStatus") and not hasattr(config, "workerinput"):
         sys.stdout.flush()
         sys.stderr.flush()
+        # Windows still unloads the Qt libraries after os._exit, and that is where it crashes there
+        if sys.platform == "win32":
+            kernel32 = ctypes.WinDLL("kernel32")
+            kernel32.TerminateProcess.argtypes = (ctypes.c_void_p, ctypes.c_uint)
+            kernel32.TerminateProcess(ctypes.c_void_p(-1), config.testExitStatus)
         os._exit(config.testExitStatus)
 
 
