@@ -5,8 +5,8 @@ The golden fixture in data/solverGolden.json was captured from the pre-optimizat
 and pins every mode, radius, deflection and envelope combination the refactor must preserve.
 Commit 621d0a7 then made both transitions of a curve grow by one shared factor. That changed 72
 results of the modes extendSpirals and invertedShift. A separate calculation without COYPU code
-agrees within 0.5 m with 71 of them, which are stored here. The last one is a fault of its own, see
-testUnequalTransitionsStopAtTheFirstSlewLimit.
+agrees within 0.5 m with 71 of them, which are stored here. The last one was a fault of the optimizer,
+corrected since, see testUnequalTransitionsStopAtTheFirstSlewLimit.
 
 Run with:
     .venv/Scripts/pytest tests/ -v
@@ -99,8 +99,9 @@ def testGoldenSpiralLengthsStayOnTheSameBoundary():
     assert worstSpiral <= SPIRAL_TOLERANCE_M, f"spiral length drifted by {worstSpiral} m"
 
 
-# Expected values come from the separate calculation, hence its 0.5 m. Once a transition reaches its
-# maximum length, the search can jump over radii that break d_max and stop at one far too small.
+# Expected values come from the separate calculation, hence its 0.5 m. Up to engine 0.4.0 the search
+# went on after a transition reached its maximum length, jumped over radii that break d_max and
+# stopped at 1010 m.
 def testUnequalTransitionsStopAtTheFirstSlewLimit():
     group = replayRecord({"pattern": "lscsl", "mode": "invertedShift", "radiusOldM": 1200.0,
                           "deflectionDeg": 15.0, "entryLengthM": 60.0, "exitLengthM": 140.0,

@@ -364,7 +364,9 @@ parameter, the length of the longer one, with the shorter following at the impor
 **Mode 4** reduces the radius while lengthening the transitions, both from one parameter
 `s`: `R = R₀ − s` and `L = sqrt(24 R (ΔR₀ + 2s))` for the longer transition, the shorter one
 following at the imported ratio. It trades curvature for a gentler cant ramp, which helps where the
-ramp gradient rather than the radius is what limits the speed.
+ramp gradient rather than the radius is what limits the speed. The search ends where `d_max` is
+reached or where the transitions can grow no further, so the radius never shrinks without longer
+transitions in return.
 
 **Mode 5** lets the designer split the envelope instead of letting one mechanism take all of it.
 A ratio `C : S` (default 50 : 50, set in the optimization dialog) partitions `d_max` into an arc

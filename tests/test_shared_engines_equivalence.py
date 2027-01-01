@@ -1,5 +1,7 @@
 """Equivalence gate: the shared coypu_engines package must give COYPU v0.4.0's results, bit for bit.
 
+The one exception is optimization mode 4 (invertedShift), corrected since and tested in test_solver_performance.py.
+
 Quick tests run every time: the pinned engine blobs, the shims (module identity, attribute patches, from-import
 names) and the unit tests of the comparator. The gate itself runs only when COYPU_ENGINES_GATE=1 (about 10 minutes).
 
@@ -46,6 +48,11 @@ PINNED_BLOB_SHA256 = {
     "vehicle_engine.py": "2d361b597d61333d7c55f81eb6fcde1b9a60aa5d9798ea5f1b42c62503e8eb13",
     "geometry_engine.py": "d468da7fb5b0a7faa1bbd861773c56e5a6092b97e1dab1c7a0ed47ed854adeeb",
 }
+# The installed package: optimization mode 4 is corrected since v0.4.0, everything else must still give its results
+PACKAGE_SHA256 = {
+    "vehicle_engine.py": PINNED_BLOB_SHA256["vehicle_engine.py"],
+    "geometry_engine.py": "ae8ddd0208cb718fe5907899865ce0ca9bdb2a8cfa51a8594d81d7e12f90dc64",
+}
 BASE_REF = os.environ.get("GATE_BASE_REF", REFERENCE_COMMIT)
 ENGINE_MODULES = ("geometry_engine", "vehicle_engine")
 PROFILES = ("I100", "I130", "I150", "K")
@@ -82,6 +89,8 @@ OPTIMIZER_CONFIG = {
     "modeLcl": "shiftArc",
     "modeLscsl": "shiftAndExtend",
 }
+# Every mode but the corrected invertedShift
+UNCHANGED_OPTIMIZER_MODES = ("shiftAndExtend", "extendSpirals", "shiftArc", "ratioAllocation")
 PLAN_KEYS = (
     "lineStartX", "lineStartY", "lineEndX", "lineEndY", "lineStationStart",
     "spiralStartX", "spiralStartY", "spiralPIX", "spiralPIY", "spiralEndX", "spiralEndY",
@@ -496,11 +505,11 @@ def checkSpecialBranch(label, result):
 # --- Quick tests -----------------------------------------------------------------------------------------------------
 
 
-def test_package_modules_are_the_pinned_blobs():
+def test_package_modules_are_the_pinned_files():
     import coypu_engines
 
     packageDirectory = pathlib.Path(coypu_engines.__file__).parent
-    for fileName, pinned in PINNED_BLOB_SHA256.items():
+    for fileName, pinned in PACKAGE_SHA256.items():
         assert hashlib.sha256((packageDirectory / fileName).read_bytes()).hexdigest() == pinned, fileName
         gitBlob(fileName)
 
@@ -714,12 +723,14 @@ def gateSpecialAndOptimizer(name, lxml, settings, modules, vehicles, comparison,
         optimizerLxml.update(buildPlanGeometry(SYNTHETIC_CORRIDORS[name]["elements"]))
     if "lineStartX" not in optimizerLxml:
         return
-    referenceOut = runOptimizer(referenceGeometry, optimizerLxml, OPTIMIZER_CONFIG)
-    packageOut = runOptimizer(packageGeometry, optimizerLxml, OPTIMIZER_CONFIG)
-    compareTree(referenceOut, packageOut, f"{name}/optimizer", comparison)
-    stats["optimizer"] += 1
-    if referenceOut["optimizedElements"]:
-        stats["optimized"] += 1
+    for mode in UNCHANGED_OPTIMIZER_MODES:
+        config = dict(OPTIMIZER_CONFIG, modeLscsl=mode)
+        referenceOut = runOptimizer(referenceGeometry, optimizerLxml, config)
+        packageOut = runOptimizer(packageGeometry, optimizerLxml, config)
+        compareTree(referenceOut, packageOut, f"{name}/optimizer/{mode}", comparison)
+        stats["optimizer"] += 1
+        if referenceOut["optimizedElements"]:
+            stats["optimized"] += 1
 
 
 @pytest.mark.skipif(

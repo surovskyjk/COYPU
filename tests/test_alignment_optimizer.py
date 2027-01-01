@@ -323,6 +323,17 @@ def testMode4NeverIncreasesRadius():
     assert group["slewMaxM"] <= 0.5 + 1e-3
 
 
+# The transitions reach their 250 m ceiling before d_max does, a smaller radius would bring nothing more
+def testMode4StopsWhenTheTransitionsReachTheirCeiling():
+    lxml = buildLscslDict(1200.0, 60.0, 140.0, 15.0, 500.0)
+    summary, _ = AlignmentOptimizer(lxml, {"dMaxM": 1.2, "lMinM": 25.0, "modeLcl": "none",
+                                           "modeLscsl": "invertedShift"}).run()
+    group = summary["groups"][0]
+    assert group["status"] == "optOk"
+    assert abs(group["spiralLengthsNewM"][1] - 250.0) < 0.01
+    assert group["radiusNewM"] > 1199.0
+
+
 # ---------------------------------------------------------------------------
 # Continuity, L_min, asymmetric spirals
 # ---------------------------------------------------------------------------
