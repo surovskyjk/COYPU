@@ -163,7 +163,7 @@ ACTION_ICONS = {
     "newProjectAction": "newProject",
     "openProjectAction": "open",
     "saveProjectAction": "save",
-    "saveProjectAsAction": "copy",
+    "saveProjectAsAction": "saveAs",
     "projectPropertiesAction": "project",
     "exportLandXmlAction": "export",
     "recentProjectsButton": "time",

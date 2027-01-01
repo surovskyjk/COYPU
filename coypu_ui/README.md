@@ -9,7 +9,7 @@ and the version above is updated. The application reads them only through `desig
 |---|---|
 | `coypu_tokens.py`, `qt/` | `dist/` |
 | `fonts/` with the licence `OFL.txt` | `fonts/` |
-| `icons/`, `icons/signs/` | `icons/` |
+| `icons/`, `icons/signs/`, `save-as.svg` from the later commit `5e8b120` | `icons/` |
 | `logo/icon`, `logo/icon-small`, `logo/icon-16`, `logo/icon-window`, `logo/icon-window-on-dark` | `logo/`, only the files of Speed |
 
 The code, icons and logo are under the MIT License in `LICENSE`, the font under the SIL Open Font License.
