@@ -573,16 +573,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      114.41569328308105,
-      100.00014305114746
+      111.01290033418569,
+      111.01290033418569
     ],
-    "slewMaxM": 0.24999987053731482,
-    "startKm": 0.49336206802700794,
-    "endKm": 0.8100094964334417,
-    "maxSlewM": 0.24999987053731482,
-    "meanSlewCurvedM": 0.1071676949984362,
-    "shiftedLengthKm": 0.2784416793095632,
-    "maxSlewStationKm": 0.5937677157446727
+    "slewMaxM": 0.24999867513248064,
+    "startKm": 0.49443833539174564,
+    "endKm": 0.8148907459652508,
+    "maxSlewM": 0.24999867513248064,
+    "meanSlewCurvedM": 0.16587581831523004,
+    "shiftedLengthKm": 0.2932655608529926,
+    "maxSlewStationKm": 0.6536601879373655
   },
   {
     "pattern": "lscsl",
@@ -665,16 +665,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      122.52533435821533,
-      100.00013957375157
+      117.11722909450579,
+      117.11722909450579
     ],
-    "slewMaxM": 0.3999997642392575,
-    "startKm": 0.48966228167789566,
-    "endKm": 0.8103645288831987,
-    "maxSlewM": 0.3999997642392575,
-    "meanSlewCurvedM": 0.17155657687110742,
-    "shiftedLengthKm": 0.2857506246500805,
-    "maxSlewStationKm": 0.5971845519022374
+    "slewMaxM": 0.3999981944377356,
+    "startKm": 0.4913535591123153,
+    "endKm": 0.8179102984461406,
+    "maxSlewM": 0.3999981944377356,
+    "meanSlewCurvedM": 0.2657295289874566,
+    "shiftedLengthKm": 0.3026552493828236,
+    "maxSlewStationKm": 0.666878758227275
   },
   {
     "pattern": "lscsl",
@@ -757,16 +757,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      132.75878429412842,
-      100.0001947215598
+      124.79402405321605,
+      124.79402405321605
     ],
-    "slewMaxM": 0.5999996923256687,
-    "startKm": 0.48502906965266224,
-    "endKm": 0.8108480693998259,
-    "maxSlewM": 0.5999996923256687,
-    "meanSlewCurvedM": 0.2561817247908258,
-    "shiftedLengthKm": 0.2939047766224182,
-    "maxSlewStationKm": 0.596112991368513
+    "slewMaxM": 0.5999981267284721,
+    "startKm": 0.487472180134635,
+    "endKm": 0.8217057144271706,
+    "maxSlewM": 0.5999981267284721,
+    "meanSlewCurvedM": 0.399006834879198,
+    "shiftedLengthKm": 0.3087653505469783,
+    "maxSlewStationKm": 0.6623625110958943
   },
   {
     "pattern": "lscsl",
@@ -849,16 +849,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      80.24315693232573,
-      140.0000524520874
+      64.69456672668457,
+      150.95398902893066
     ],
-    "slewMaxM": 0.24999994212932686,
-    "startKm": 0.4903981733055627,
-    "endKm": 0.8099592882370887,
-    "maxSlewM": 0.24999994212932686,
-    "meanSlewCurvedM": 0.11327613798443477,
-    "shiftedLengthKm": 0.273812039946394,
-    "maxSlewStationKm": 0.5624533044137219
+    "slewMaxM": 0.24999961677166005,
+    "startKm": 0.4970972979131935,
+    "endKm": 0.8143610860303206,
+    "maxSlewM": 0.24999961677166005,
+    "meanSlewCurvedM": 0.11855821658986654,
+    "shiftedLengthKm": 0.28997762319493525,
+    "maxSlewStationKm": 0.6788105493716678
   },
   {
     "pattern": "lscsl",
@@ -870,18 +870,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 399.87640380859375,
+    "radiusNewM": 399.8297691345215,
     "spiralLengthsNewM": [
-      77.26886999023935,
-      148.1378632784847
+      64.76575891327019,
+      151.12010413096377
     ],
-    "slewMaxM": 0.24991636236947806,
-    "startKm": 0.49134408842575605,
-    "endKm": 0.8134222504849487,
-    "maxSlewM": 0.24991636236947806,
-    "meanSlewCurvedM": 0.16639729262020958,
-    "shiftedLengthKm": 0.29592361814182333,
-    "maxSlewStationKm": 0.6001791700082825
+    "slewMaxM": 0.24987171123847832,
+    "startKm": 0.4970968831349858,
+    "endKm": 0.8143901922236887,
+    "maxSlewM": 0.24987171123847832,
+    "meanSlewCurvedM": 0.11789076099920173,
+    "shiftedLengthKm": 0.2899771175129603,
+    "maxSlewStationKm": 0.6786904912695502
   },
   {
     "pattern": "lscsl",
@@ -941,16 +941,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      90.69598647172451,
-      140.0001049041748
+      67.38819122314453,
+      157.2391128540039
     ],
-    "slewMaxM": 0.39999989863275304,
-    "startKm": 0.4854998421505872,
-    "endKm": 0.8102873980778564,
-    "maxSlewM": 0.39999989863275304,
-    "meanSlewCurvedM": 0.1818434941000756,
-    "shiftedLengthKm": 0.2879675884671624,
-    "maxSlewStationKm": 0.5632393100088551
+    "slewMaxM": 0.3999995248570597,
+    "startKm": 0.4954130832122875,
+    "endKm": 0.8171662454901812,
+    "maxSlewM": 0.3999995248570597,
+    "meanSlewCurvedM": 0.19000917868736142,
+    "shiftedLengthKm": 0.29791514419052967,
+    "maxSlewStationKm": 0.6791808888980295
   },
   {
     "pattern": "lscsl",
@@ -962,18 +962,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 399.8025894165039,
+    "radiusNewM": 399.7267723083496,
     "spiralLengthsNewM": [
-      85.94133490623906,
-      152.8309934517874
+      67.50182475822544,
+      157.5042577691927
     ],
-    "slewMaxM": 0.39993141446689234,
-    "startKm": 0.48699315988965375,
-    "endKm": 0.8157154703681777,
-    "maxSlewM": 0.39993141446689234,
-    "meanSlewCurvedM": 0.266637427444656,
-    "shiftedLengthKm": 0.30260385637039705,
-    "maxSlewStationKm": 0.6224987858038421
+    "slewMaxM": 0.39986809438111703,
+    "startKm": 0.4954119985271997,
+    "endKm": 0.8172114883454207,
+    "maxSlewM": 0.39986809438111703,
+    "meanSlewCurvedM": 0.18902461000291956,
+    "shiftedLengthKm": 0.2979212747992307,
+    "maxSlewStationKm": 0.678993453967785
   },
   {
     "pattern": "lscsl",
@@ -1033,16 +1033,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      103.31783209416935,
-      140.0001049041748
+      70.85978507995605,
+      165.33949851989746
     ],
-    "slewMaxM": 0.5999998930864943,
-    "startKm": 0.47963956534780394,
-    "endKm": 0.8107380440862956,
-    "maxSlewM": 0.5999998930864943,
-    "meanSlewCurvedM": 0.27263433300617956,
-    "shiftedLengthKm": 0.29559012549642666,
-    "maxSlewStationKm": 0.5660892312163885
+    "slewMaxM": 0.5999993139644961,
+    "startKm": 0.4932223298478528,
+    "endKm": 0.8207614818870991,
+    "maxSlewM": 0.5999993139644961,
+    "meanSlewCurvedM": 0.285123603626971,
+    "shiftedLengthKm": 0.3039192051332451,
+    "maxSlewStationKm": 0.6756676319749648
   },
   {
     "pattern": "lscsl",
@@ -1054,18 +1054,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 399.70407485961914,
+    "radiusNewM": 399.5877265930176,
     "spiralLengthsNewM": [
-      96.30250904700524,
-      158.87616964829488
+      71.02643829460723,
+      165.7283560207502
     ],
-    "slewMaxM": 0.5998503552417418,
-    "startKm": 0.48179367632080433,
-    "endKm": 0.8186675798666018,
-    "maxSlewM": 0.5998503552417418,
-    "meanSlewCurvedM": 0.4004519442307574,
-    "shiftedLengthKm": 0.3121122500781922,
-    "maxSlewStationKm": 0.6314481775863126
+    "slewMaxM": 0.5999949448201706,
+    "startKm": 0.49322214330149716,
+    "endKm": 0.8208231848473876,
+    "maxSlewM": 0.5999949448201706,
+    "meanSlewCurvedM": 0.28369938303526354,
+    "shiftedLengthKm": 0.3039255434967214,
+    "maxSlewStationKm": 0.675388093202131
   },
   {
     "pattern": "lscsl",
@@ -1125,16 +1125,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      112.38758563995361,
-      100.00028610229492
+      109.94441509246826,
+      109.94441509246826
     ],
-    "slewMaxM": 0.2499997912545717,
-    "startKm": 0.4939751548485768,
-    "endKm": 1.01904811119834,
-    "maxSlewM": 0.2499997912545717,
-    "meanSlewCurvedM": 0.09521104393183388,
-    "shiftedLengthKm": 0.4745760837593733,
-    "maxSlewStationKm": 0.5994825156029037
+    "slewMaxM": 0.24999852806048184,
+    "startKm": 0.4949109360248285,
+    "endKm": 1.0237343715959357,
+    "maxSlewM": 0.24999852806048184,
+    "meanSlewCurvedM": 0.15453408093990953,
+    "shiftedLengthKm": 0.5018981051478255,
+    "maxSlewStationKm": 0.7561702728739542
   },
   {
     "pattern": "lscsl",
@@ -1217,16 +1217,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      119.28651332855225,
-      100.00021457672119
+      115.50023555755615,
+      115.50023555755615
     ],
-    "slewMaxM": 0.3999999481884583,
-    "startKm": 0.4906289058959853,
-    "endKm": 1.019151290327261,
-    "maxSlewM": 0.3999999481884583,
-    "meanSlewCurvedM": 0.1543009294825794,
-    "shiftedLengthKm": 0.4857377111168071,
-    "maxSlewStationKm": 0.5977439591548445
+    "slewMaxM": 0.39999806343819455,
+    "startKm": 0.4920633158443588,
+    "endKm": 1.0264425718805539,
+    "maxSlewM": 0.39999806343819455,
+    "meanSlewCurvedM": 0.250285430408269,
+    "shiftedLengthKm": 0.5108076410062012,
+    "maxSlewStationKm": 0.7561572546890349
   },
   {
     "pattern": "lscsl",
@@ -1309,16 +1309,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      127.95319557189941,
-      100.0
+      122.51639366149902,
+      122.51639366149902
     ],
-    "slewMaxM": 0.5999997749961411,
-    "startKm": 0.4864345674893087,
-    "endKm": 1.0192901857538976,
-    "maxSlewM": 0.5999997749961411,
-    "meanSlewCurvedM": 0.23282014320084357,
-    "shiftedLengthKm": 0.49530914641761764,
-    "maxSlewStationKm": 0.6065545607506824
+    "slewMaxM": 0.5999980852744972,
+    "startKm": 0.48846272049066153,
+    "endKm": 1.0298581346307996,
+    "maxSlewM": 0.5999980852744972,
+    "meanSlewCurvedM": 0.3770171223382093,
+    "shiftedLengthKm": 0.5163919321081991,
+    "maxSlewStationKm": 0.7621845237017268
   },
   {
     "pattern": "lscsl",
@@ -1401,16 +1401,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      78.5236120223999,
-      140.0
+      63.91124725341797,
+      149.1262435913086
     ],
-    "slewMaxM": 0.2499998795409089,
-    "startKm": 0.4908994119363447,
-    "endKm": 1.0190402384261836,
-    "maxSlewM": 0.2499998795409089,
-    "meanSlewCurvedM": 0.09946893884763287,
-    "shiftedLengthKm": 0.47120851897048943,
-    "maxSlewStationKm": 0.5598083194988878
+    "slewMaxM": 0.24999907440630234,
+    "startKm": 0.49775804290532105,
+    "endKm": 1.0231558088063233,
+    "maxSlewM": 0.24999907440630234,
+    "meanSlewCurvedM": 0.10848011191900442,
+    "shiftedLengthKm": 0.49713750603551576,
+    "maxSlewStationKm": 0.8801155213193557
   },
   {
     "pattern": "lscsl",
@@ -1422,18 +1422,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 399.88250732421875,
+    "radiusNewM": 399.85504150390625,
     "spiralLengthsNewM": [
-      76.50762263773343,
-      147.74304861269928
+      64.07633863771628,
+      149.51145682133796
     ],
-    "slewMaxM": 0.24995492541261774,
-    "startKm": 0.49168748417629116,
-    "endKm": 1.022568802237785,
-    "maxSlewM": 0.24995492541261774,
-    "meanSlewCurvedM": 0.15991913023200485,
-    "shiftedLengthKm": 0.5048756727946253,
-    "maxSlewStationKm": 0.7747010648043391
+    "slewMaxM": 0.2499069151705104,
+    "startKm": 0.4977458326709061,
+    "endKm": 1.0232669506969378,
+    "maxSlewM": 0.2499069151705104,
+    "meanSlewCurvedM": 0.10536316201099744,
+    "shiftedLengthKm": 0.4971878586786491,
+    "maxSlewStationKm": 0.882908441853988
   },
   {
     "pattern": "lscsl",
@@ -1493,16 +1493,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      87.97155380249023,
-      140.0
+      66.13053253718785,
+      154.30457592010498
     ],
-    "slewMaxM": 0.3999999009616072,
-    "startKm": 0.486275091873002,
-    "endKm": 1.019139889252886,
-    "maxSlewM": 0.3999999009616072,
-    "meanSlewCurvedM": 0.1614562890779727,
-    "shiftedLengthKm": 0.48494962164124483,
-    "maxSlewStationKm": 0.5670657701490708
+    "slewMaxM": 0.3999986546047518,
+    "startKm": 0.4964779727248991,
+    "endKm": 1.0255745474321845,
+    "maxSlewM": 0.3999986546047518,
+    "meanSlewCurvedM": 0.1750623561429064,
+    "shiftedLengthKm": 0.5025542211742029,
+    "maxSlewStationKm": 0.8807163878707946
   },
   {
     "pattern": "lscsl",
@@ -1514,18 +1514,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 399.81279373168945,
+    "radiusNewM": 399.76892471313477,
     "spiralLengthsNewM": [
-      84.79546215669009,
-      152.19092469832185
+      66.39586561380047,
+      154.9236864322011
     ],
-    "slewMaxM": 0.39987883246730715,
-    "startKm": 0.48750788511106724,
-    "endKm": 1.0246840570714688,
-    "maxSlewM": 0.39987883246730715,
-    "meanSlewCurvedM": 0.25712803143079827,
-    "shiftedLengthKm": 0.5112632146015992,
-    "maxSlewStationKm": 0.7744716135816421
+    "slewMaxM": 0.39988310866028154,
+    "startKm": 0.49645645616238976,
+    "endKm": 1.0257532711894821,
+    "maxSlewM": 0.39988310866028154,
+    "meanSlewCurvedM": 0.17037028620807335,
+    "shiftedLengthKm": 0.502647967446578,
+    "maxSlewStationKm": 0.8834756288662113
   },
   {
     "pattern": "lscsl",
@@ -1585,16 +1585,16 @@
     "status": "optOk",
     "radiusNewM": 400.0,
     "spiralLengthsNewM": [
-      99.31926727294922,
-      140.0001049041748
+      69.00365556989397,
+      161.00852966308594
     ],
-    "slewMaxM": 0.5999999982062395,
-    "startKm": 0.48073670833451454,
-    "endKm": 1.0192754149017156,
-    "maxSlewM": 0.5999999982062395,
-    "meanSlewCurvedM": 0.24400272547880608,
-    "shiftedLengthKm": 0.4949483180118852,
-    "maxSlewStationKm": 0.5719487798384223
+    "slewMaxM": 0.5999990043885451,
+    "startKm": 0.49481222269913383,
+    "endKm": 1.0286973357942628,
+    "maxSlewM": 0.5999990043885451,
+    "meanSlewCurvedM": 0.2635901273960729,
+    "shiftedLengthKm": 0.5108837565584001,
+    "maxSlewStationKm": 0.8808315884731026
   },
   {
     "pattern": "lscsl",
@@ -1606,18 +1606,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 399.7195243835449,
+    "radiusNewM": 399.65314865112305,
     "spiralLengthsNewM": [
-      94.75288308429026,
-      157.94362939682887
+      69.39069138438039,
+      161.91161323022092
     ],
-    "slewMaxM": 0.5998210857031048,
-    "startKm": 0.4824821003241883,
-    "endKm": 1.0274156636646647,
-    "maxSlewM": 0.5998210857031048,
-    "meanSlewCurvedM": 0.3878241506256146,
-    "shiftedLengthKm": 0.520437677149854,
-    "maxSlewStationKm": 0.6965154061313803
+    "slewMaxM": 0.5998890417650399,
+    "startKm": 0.4947848905043149,
+    "endKm": 1.0289518414070815,
+    "maxSlewM": 0.5998890417650399,
+    "meanSlewCurvedM": 0.25658028303095326,
+    "shiftedLengthKm": 0.5110365826777441,
+    "maxSlewStationKm": 0.8802567354027299
   },
   {
     "pattern": "lscsl",
@@ -1677,16 +1677,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      123.53865564689572,
-      100.0000774776644
+      116.49676118084442,
+      116.49676118084442
     ],
-    "slewMaxM": 0.24999975451429643,
-    "startKm": 0.489603763145765,
-    "endKm": 0.7584527623875347,
-    "maxSlewM": 0.24999975451429643,
-    "meanSlewCurvedM": 0.11579161305929847,
-    "shiftedLengthKm": 0.2312728118575582,
-    "maxSlewStationKm": 0.5929728474807935
+    "slewMaxM": 0.2499996981847364,
+    "startKm": 0.49172570612565547,
+    "endKm": 0.7653020999859895,
+    "maxSlewM": 0.2499996981847364,
+    "meanSlewCurvedM": 0.16735973365587892,
+    "shiftedLengthKm": 0.24504656925419743,
+    "maxSlewStationKm": 0.6314126799337632
   },
   {
     "pattern": "lscsl",
@@ -1769,16 +1769,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      136.49648060391598,
-      100.00015828772405
+      125.35737932885131,
+      125.35737932885131
     ],
-    "slewMaxM": 0.3999999341894408,
-    "startKm": 0.48400499565605576,
-    "endKm": 0.7593329477813654,
-    "maxSlewM": 0.3999999341894408,
-    "meanSlewCurvedM": 0.18319527790514303,
-    "shiftedLengthKm": 0.24303235544429175,
-    "maxSlewStationKm": 0.5954307012248558
+    "slewMaxM": 0.39999970642742716,
+    "startKm": 0.4872803179541326,
+    "endKm": 0.7697173299624736,
+    "maxSlewM": 0.39999970642742716,
+    "meanSlewCurvedM": 0.26793101761242577,
+    "shiftedLengthKm": 0.2517372387097564,
+    "maxSlewStationKm": 0.6314120926506533
   },
   {
     "pattern": "lscsl",
@@ -1861,16 +1861,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      152.9762317866584,
-      100.0
+      132.07963267948963,
+      132.07963267948963
     ],
-    "slewMaxM": 0.5999997280821613,
-    "startKm": 0.47701219512066784,
-    "endKm": 0.7605799436934867,
-    "maxSlewM": 0.5999997280821613,
-    "meanSlewCurvedM": 0.27031216756153326,
-    "shiftedLengthKm": 0.25163138773299465,
-    "maxSlewStationKm": 0.5956468371015723
+    "slewMaxM": 0.5210824580194696,
+    "startKm": 0.4839072486960041,
+    "endKm": 0.7730665140549834,
+    "maxSlewM": 0.5210824580194696,
+    "meanSlewCurvedM": 0.349162960372253,
+    "shiftedLengthKm": 0.26220423138733306,
+    "maxSlewStationKm": 0.6302725960693043
   },
   {
     "pattern": "lscsl",
@@ -1953,16 +1953,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      90.88134561895205,
-      140.0
+      67.83486631282189,
+      158.28135472991772
     ],
-    "slewMaxM": 0.24999993982713128,
-    "startKm": 0.4857727423410299,
-    "endKm": 0.7582930478299956,
-    "maxSlewM": 0.24999993982713128,
-    "meanSlewCurvedM": 0.12374243030982038,
-    "shiftedLengthKm": 0.23096581682759632,
-    "maxSlewStationKm": 0.5618163305399128
+    "slewMaxM": 0.24999900392764124,
+    "startKm": 0.4948817163002574,
+    "endKm": 0.7650194595011168,
+    "maxSlewM": 0.24999900392764124,
+    "meanSlewCurvedM": 0.12589567595682302,
+    "shiftedLengthKm": 0.2415271116973703,
+    "maxSlewStationKm": 0.6293497304143694
   },
   {
     "pattern": "lscsl",
@@ -1974,18 +1974,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.8753309249878,
+    "radiusNewM": 599.8091697692871,
     "spiralLengthsNewM": [
-      84.78593014150623,
-      152.23706843275315
+      67.8692713887018,
+      158.3616332403042
     ],
-    "slewMaxM": 0.24990729122349448,
-    "startKm": 0.4875984234729443,
-    "endKm": 0.763156917152048,
-    "maxSlewM": 0.24990729122349448,
-    "meanSlewCurvedM": 0.16736821032423502,
-    "shiftedLengthKm": 0.24791181442448917,
-    "maxSlewStationKm": 0.6030554717817865
+    "slewMaxM": 0.24998162114083353,
+    "startKm": 0.49488228554868785,
+    "endKm": 0.7650274113051063,
+    "maxSlewM": 0.24998162114083353,
+    "meanSlewCurvedM": 0.12577072230463227,
+    "shiftedLengthKm": 0.24151998325222968,
+    "maxSlewStationKm": 0.6292888720748803
   },
   {
     "pattern": "lscsl",
@@ -2045,16 +2045,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      106.38436802578758,
-      140.00006780585227
+      72.25824901349748,
+      168.6025810314941
     ],
-    "slewMaxM": 0.39999992997744815,
-    "startKm": 0.47881868692423163,
-    "endKm": 0.7590905375195413,
-    "maxSlewM": 0.39999992997744815,
-    "meanSlewCurvedM": 0.19795186643455684,
-    "shiftedLengthKm": 0.24438802930527853,
-    "maxSlewStationKm": 0.5634919739380895
+    "slewMaxM": 0.3999997552651053,
+    "startKm": 0.4919272985001723,
+    "endKm": 0.7694373462021578,
+    "maxSlewM": 0.3999997552651053,
+    "meanSlewCurvedM": 0.20098218259325276,
+    "shiftedLengthKm": 0.2485084287319813,
+    "maxSlewStationKm": 0.6283617188509978
   },
   {
     "pattern": "lscsl",
@@ -2066,18 +2066,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.8005867004395,
+    "radiusNewM": 599.6910095214844,
     "spiralLengthsNewM": [
-      96.64200160349284,
-      159.13879318543192
+      72.31910048895557,
+      168.744567807563
     ],
-    "slewMaxM": 0.3999347516570274,
-    "startKm": 0.4816644107120353,
-    "endKm": 0.7665822345062433,
-    "maxSlewM": 0.3999347516570274,
-    "meanSlewCurvedM": 0.2680031951218259,
-    "shiftedLengthKm": 0.2548731602316705,
-    "maxSlewStationKm": 0.5925776239726637
+    "slewMaxM": 0.3999399211977643,
+    "startKm": 0.491923783362517,
+    "endKm": 0.7694543566721548,
+    "maxSlewM": 0.3999399211977643,
+    "meanSlewCurvedM": 0.2009257878918123,
+    "shiftedLengthKm": 0.2485045309243391,
+    "maxSlewStationKm": 0.6282599240528719
   },
   {
     "pattern": "lscsl",
@@ -2137,16 +2137,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      124.15926535897927,
-      140.0
+      78.04633529570998,
+      182.10811568998994
     ],
-    "slewMaxM": 0.587697292071505,
-    "startKm": 0.47100080711721887,
-    "endKm": 0.7601600724761982,
-    "maxSlewM": 0.587697292071505,
-    "meanSlewCurvedM": 0.2900961240067406,
-    "shiftedLengthKm": 0.2539560787365838,
-    "maxSlewStationKm": 0.5672876013277691
+    "slewMaxM": 0.5999991697508341,
+    "startKm": 0.48799086658561547,
+    "endKm": 0.7751477247579551,
+    "maxSlewM": 0.5999991697508341,
+    "meanSlewCurvedM": 0.30283962628603767,
+    "shiftedLengthKm": 0.25954862065126094,
+    "maxSlewStationKm": 0.6264880365842012
   },
   {
     "pattern": "lscsl",
@@ -2158,18 +2158,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.7653961181641,
+    "radiusNewM": 599.5254993438721,
     "spiralLengthsNewM": [
-      101.74586477880723,
-      162.28605037589477
+      78.12446169562357,
+      182.29041062312163
     ],
-    "slewMaxM": 0.47054204208218603,
-    "startKm": 0.47910981341823783,
-    "endKm": 0.7681439845224385,
-    "maxSlewM": 0.47054204208218603,
-    "meanSlewCurvedM": 0.3153933948957955,
-    "shiftedLengthKm": 0.26001568139833814,
-    "maxSlewStationKm": 0.5925914455257377
+    "slewMaxM": 0.5999396801089903,
+    "startKm": 0.48799387708992303,
+    "endKm": 0.7751567219475008,
+    "maxSlewM": 0.5999396801089903,
+    "meanSlewCurvedM": 0.30260628817182256,
+    "shiftedLengthKm": 0.2595269707334441,
+    "maxSlewStationKm": 0.6263482215361571
   },
   {
     "pattern": "lscsl",
@@ -2229,16 +2229,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      119.44336891174316,
-      100.00035762786865
+      116.13516807556152,
+      116.13516807556152
     ],
-    "slewMaxM": 0.24999988518690203,
-    "startKm": 0.4907993520984574,
-    "endKm": 0.9146804807272425,
-    "maxSlewM": 0.24999988518690203,
-    "meanSlewCurvedM": 0.09812885739212457,
-    "shiftedLengthKm": 0.3745613552136783,
-    "maxSlewStationKm": 0.5980547194630678
+    "slewMaxM": 0.24999906727058335,
+    "startKm": 0.4918741124482942,
+    "endKm": 0.922168545882835,
+    "maxSlewM": 0.24999906727058335,
+    "meanSlewCurvedM": 0.16487608674187623,
+    "shiftedLengthKm": 0.40185313980655757,
+    "maxSlewStationKm": 0.7050006769371044
   },
   {
     "pattern": "lscsl",
@@ -2321,16 +2321,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      129.9905300140381,
-      100.00007152557373
+      124.81722831726074,
+      124.81722831726074
     ],
-    "slewMaxM": 0.39999986050169795,
-    "startKm": 0.48584767302628323,
-    "endKm": 0.9150022391550685,
-    "maxSlewM": 0.39999986050169795,
-    "meanSlewCurvedM": 0.1572530236319994,
-    "shiftedLengthKm": 0.3867066837310603,
-    "maxSlewStationKm": 0.5999210890980872
+    "slewMaxM": 0.3999988405769541,
+    "startKm": 0.4874985594002471,
+    "endKm": 0.9264750530764871,
+    "maxSlewM": 0.3999988405769541,
+    "meanSlewCurvedM": 0.2646047708122494,
+    "shiftedLengthKm": 0.40840898216802546,
+    "maxSlewStationKm": 0.7050547462596477
   },
   {
     "pattern": "lscsl",
@@ -2413,16 +2413,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      143.2934284210205,
-      100.00021457672119
+      135.5297565460205,
+      135.5297565460205
     ],
-    "slewMaxM": 0.5999999705663057,
-    "startKm": 0.47964172391313614,
-    "endKm": 0.9154478107709862,
-    "maxSlewM": 0.5999999705663057,
-    "meanSlewCurvedM": 0.23681991569550115,
-    "shiftedLengthKm": 0.3987352449423574,
-    "maxSlewStationKm": 0.5995403955374664
+    "slewMaxM": 0.5999990734384725,
+    "startKm": 0.48209674596454444,
+    "endKm": 0.9317857678695443,
+    "maxSlewM": 0.5999990734384725,
+    "meanSlewCurvedM": 0.3976719239264843,
+    "shiftedLengthKm": 0.42202986618022953,
+    "maxSlewStationKm": 0.7087640056412524
   },
   {
     "pattern": "lscsl",
@@ -2505,16 +2505,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      87.65934944152832,
-      140.000262260437
+      66.30760329110281,
+      154.71774101257324
     ],
-    "slewMaxM": 0.2499998982684146,
-    "startKm": 0.4866667220560613,
-    "endKm": 0.9146557932660233,
-    "maxSlewM": 0.2499998982684146,
-    "meanSlewCurvedM": 0.10306766233484758,
-    "shiftedLengthKm": 0.37546617722442654,
-    "maxSlewStationKm": 0.5689592511927275
+    "slewMaxM": 0.2499999473544465,
+    "startKm": 0.4963410894552362,
+    "endKm": 0.9210130269660535,
+    "maxSlewM": 0.2499999473544465,
+    "meanSlewCurvedM": 0.11129833765669926,
+    "shiftedLengthKm": 0.3953522165433899,
+    "maxSlewStationKm": 0.7820826994422158
   },
   {
     "pattern": "lscsl",
@@ -2526,18 +2526,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.8768329620361,
+    "radiusNewM": 599.8469352722168,
     "spiralLengthsNewM": [
-      84.53059897350158,
-      152.09514538318277
+      66.38378702168683,
+      154.8955030506026
     ],
-    "slewMaxM": 0.2499259638815956,
-    "startKm": 0.4877078837780992,
-    "endKm": 0.9201155312051488,
-    "maxSlewM": 0.2499259638815956,
-    "meanSlewCurvedM": 0.1655866910361303,
-    "shiftedLengthKm": 0.4048119063270934,
-    "maxSlewStationKm": 0.6561450138723999
+    "slewMaxM": 0.2499301180683518,
+    "startKm": 0.4963368915811849,
+    "endKm": 0.9210556574722543,
+    "maxSlewM": 0.2499301180683518,
+    "meanSlewCurvedM": 0.1106242617488914,
+    "shiftedLengthKm": 0.39536535826052654,
+    "maxSlewStationKm": 0.7819657071597019
   },
   {
     "pattern": "lscsl",
@@ -2597,16 +2597,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      100.96119403839111,
-      140.0002098083496
+      69.86414705004012,
+      163.01634311676025
     ],
-    "slewMaxM": 0.3999998752890264,
-    "startKm": 0.4803215687998021,
-    "endKm": 0.9149615360821517,
-    "maxSlewM": 0.3999998752890264,
-    "meanSlewCurvedM": 0.16457887840042315,
-    "shiftedLengthKm": 0.38799156147625585,
-    "maxSlewStationKm": 0.5689202431351255
+    "slewMaxM": 0.3999990616853579,
+    "startKm": 0.4942558724418326,
+    "endKm": 0.924855382884212,
+    "maxSlewM": 0.3999990616853579,
+    "meanSlewCurvedM": 0.17891093925512166,
+    "shiftedLengthKm": 0.40255876930523604,
+    "maxSlewStationKm": 0.7784732587007283
   },
   {
     "pattern": "lscsl",
@@ -2618,18 +2618,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.8029470443726,
+    "radiusNewM": 599.7540235519409,
     "spiralLengthsNewM": [
-      96.289966495465,
-      158.92545289088181
+      69.98147717791214,
+      163.29011341512833
     ],
-    "slewMaxM": 0.39993149116621773,
-    "startKm": 0.4818119993557003,
-    "endKm": 0.9234757977215583,
-    "maxSlewM": 0.39993149116621773,
-    "meanSlewCurvedM": 0.2658508856815342,
-    "shiftedLengthKm": 0.41169117780364467,
-    "maxSlewStationKm": 0.6998641434257551
+    "slewMaxM": 0.3999182027520053,
+    "startKm": 0.49425144754982536,
+    "endKm": 0.9249177152382951,
+    "maxSlewM": 0.3999182027520053,
+    "meanSlewCurvedM": 0.17783235370351638,
+    "shiftedLengthKm": 0.40257843489429235,
+    "maxSlewStationKm": 0.7782897569347262
   },
   {
     "pattern": "lscsl",
@@ -2689,16 +2689,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      116.89231395721436,
-      140.0001573562622
+      74.3756410053798,
+      173.54316234588623
     ],
-    "slewMaxM": 0.5999999788449509,
-    "startKm": 0.4727797932424337,
-    "endKm": 0.9153852942581511,
-    "maxSlewM": 0.5999999788449509,
-    "meanSlewCurvedM": 0.2472985626527751,
-    "shiftedLengthKm": 0.3997206578827116,
-    "maxSlewStationKm": 0.5729732785339319
+    "slewMaxM": 0.5999993325226901,
+    "startKm": 0.4915878134881351,
+    "endKm": 0.9297064805227473,
+    "maxSlewM": 0.5999993325226901,
+    "meanSlewCurvedM": 0.2689380600528176,
+    "shiftedLengthKm": 0.40826719062965655,
+    "maxSlewStationKm": 0.7738717147349053
   },
   {
     "pattern": "lscsl",
@@ -2710,18 +2710,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.7047424316406,
+    "radiusNewM": 599.6289253234863,
     "spiralLengthsNewM": [
-      109.98700221126943,
-      167.57107537241123
+      74.55012053491569,
+      173.95028124813663
     ],
-    "slewMaxM": 0.5999646838214636,
-    "startKm": 0.4749425825605974,
-    "endKm": 0.9277262902101379,
-    "maxSlewM": 0.5999646838214636,
-    "meanSlewCurvedM": 0.39911761800794143,
-    "shiftedLengthKm": 0.4222167959527687,
-    "maxSlewStationKm": 0.6779064477335996
+    "slewMaxM": 0.5999869907003834,
+    "startKm": 0.49158136626113175,
+    "endKm": 0.929796538265359,
+    "maxSlewM": 0.5999869907003834,
+    "meanSlewCurvedM": 0.2674045227032029,
+    "shiftedLengthKm": 0.4082936664338417,
+    "maxSlewStationKm": 0.7771462020583833
   },
   {
     "pattern": "lscsl",
@@ -2781,16 +2781,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      117.63262748718262,
-      100.00028610229492
+      114.61217403411865,
+      114.61217403411865
     ],
-    "slewMaxM": 0.24999997135100435,
-    "startKm": 0.491344713380202,
-    "endKm": 1.2284797008928994,
-    "maxSlewM": 0.24999997135100435,
-    "meanSlewCurvedM": 0.08841590002531596,
-    "shiftedLengthKm": 0.6757915176609324,
-    "maxSlewStationKm": 0.5993756548930613
+    "slewMaxM": 0.2499987622677799,
+    "startKm": 0.49257409976513994,
+    "endKm": 1.2355048045172172,
+    "maxSlewM": 0.2499987622677799,
+    "meanSlewCurvedM": 0.15030127834867127,
+    "shiftedLengthKm": 0.7148621686010822,
+    "maxSlewStationKm": 0.8692813335069318
   },
   {
     "pattern": "lscsl",
@@ -2873,16 +2873,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      127.26740837097168,
-      100.00035762786865
+      122.54235744476318,
+      122.54235744476318
     ],
-    "slewMaxM": 0.39999996682472616,
-    "startKm": 0.4866268735995069,
-    "endKm": 1.2285792873168857,
-    "maxSlewM": 0.39999996682472616,
-    "meanSlewCurvedM": 0.1471456809460533,
-    "shiftedLengthKm": 0.6896333574367196,
-    "maxSlewStationKm": 0.5983114934673699
+    "slewMaxM": 0.39999901504161267,
+    "startKm": 0.4885375285034677,
+    "endKm": 1.2393984166661896,
+    "maxSlewM": 0.39999901504161267,
+    "meanSlewCurvedM": 0.24535324912206163,
+    "shiftedLengthKm": 0.7208502633779581,
+    "maxSlewStationKm": 0.8691289335780761
   },
   {
     "pattern": "lscsl",
@@ -2965,16 +2965,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      139.09008502960205,
-      100.00007152557373
+      132.37626552581787,
+      132.37626552581787
     ],
-    "slewMaxM": 0.599999939754558,
-    "startKm": 0.48084897199857346,
-    "endKm": 1.22871258099412,
-    "maxSlewM": 0.599999939754558,
-    "meanSlewCurvedM": 0.22270512886824528,
-    "shiftedLengthKm": 0.7030580921671115,
-    "maxSlewStationKm": 0.6114244229511394
+    "slewMaxM": 0.5999999364056098,
+    "startKm": 0.48352569371752063,
+    "endKm": 1.244220489961297,
+    "maxSlewM": 0.5999999364056098,
+    "meanSlewCurvedM": 0.37127925369434345,
+    "shiftedLengthKm": 0.7336790204520065,
+    "maxSlewStationKm": 0.8689337068114119
   },
   {
     "pattern": "lscsl",
@@ -3057,16 +3057,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      86.29683017730713,
-      140.0000524520874
+      65.56951250348772,
+      152.9955291748047
     ],
-    "slewMaxM": 0.2499999897233015,
-    "startKm": 0.48701072618114694,
-    "endKm": 1.2284776982138028,
-    "maxSlewM": 0.2499999897233015,
-    "meanSlewCurvedM": 0.09377141015428782,
-    "shiftedLengthKm": 0.6748525232175497,
-    "maxSlewStationKm": 0.5592189203380153
+    "slewMaxM": 0.2499998504640102,
+    "startKm": 0.4969390414868372,
+    "endKm": 1.2345400930439419,
+    "maxSlewM": 0.2499998504640102,
+    "meanSlewCurvedM": 0.10298908083682436,
+    "shiftedLengthKm": 0.7086074624102048,
+    "maxSlewStationKm": 1.090910360077065
   },
   {
     "pattern": "lscsl",
@@ -3078,18 +3078,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.8831272125244,
+    "radiusNewM": 599.8629570007324,
     "spiralLengthsNewM": [
-      83.45213018662437,
-      151.49896656115874
+      65.74338421023042,
+      153.40122982387098
     ],
-    "slewMaxM": 0.2498881579024631,
-    "startKm": 0.4882116876649244,
-    "endKm": 1.2338833778599287,
-    "maxSlewM": 0.2498881579024631,
-    "meanSlewCurvedM": 0.15612708244402165,
-    "shiftedLengthKm": 0.7151987976192562,
-    "maxSlewStationKm": 0.9156178851671088
+    "slewMaxM": 0.24998674388458617,
+    "startKm": 0.4969218232767018,
+    "endKm": 1.2346691499184694,
+    "maxSlewM": 0.24998674388458617,
+    "meanSlewCurvedM": 0.09966342735832504,
+    "shiftedLengthKm": 0.7086768553155437,
+    "maxSlewStationKm": 1.090658554860749
   },
   {
     "pattern": "lscsl",
@@ -3149,16 +3149,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      98.66523265838623,
-      140.0001573562622
+      68.72441564287459,
+      160.35696983337402
     ],
-    "slewMaxM": 0.39999999498286226,
-    "startKm": 0.480921883945362,
-    "endKm": 1.2285731096706447,
-    "maxSlewM": 0.39999999498286226,
-    "meanSlewCurvedM": 0.15111258079854142,
-    "shiftedLengthKm": 0.6906985129665568,
-    "maxSlewStationKm": 0.5715335792199534
+    "slewMaxM": 0.39999967273444353,
+    "startKm": 0.49519432171009253,
+    "endKm": 1.2380535451661754,
+    "maxSlewM": 0.39999967273444353,
+    "meanSlewCurvedM": 0.16831889154373786,
+    "shiftedLengthKm": 0.713873157716693,
+    "maxSlewStationKm": 1.0907856813191632
   },
   {
     "pattern": "lscsl",
@@ -3170,18 +3170,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.8128175735474,
+    "radiusNewM": 599.7802019119263,
     "spiralLengthsNewM": [
-      94.80362688455017,
-      158.03016377260985
+      68.98690788390552,
+      160.96945172911288
     ],
-    "slewMaxM": 0.3999657202054039,
-    "startKm": 0.48249864591762304,
-    "endKm": 1.2370380549855533,
-    "maxSlewM": 0.3999657202054039,
-    "meanSlewCurvedM": 0.25331786445592636,
-    "shiftedLengthKm": 0.7248702635127889,
-    "maxSlewStationKm": 0.9049462179671693
+    "slewMaxM": 0.3999142059710903,
+    "startKm": 0.49517501974443423,
+    "endKm": 1.2382415582493134,
+    "maxSlewM": 0.3999142059710903,
+    "meanSlewCurvedM": 0.1630704610111463,
+    "shiftedLengthKm": 0.7139697616162836,
+    "maxSlewStationKm": 1.0904112109597301
   },
   {
     "pattern": "lscsl",
@@ -3241,16 +3241,16 @@
     "status": "optOk",
     "radiusNewM": 600.0,
     "spiralLengthsNewM": [
-      113.01666736602783,
-      140.000262260437
+      72.76815686907088,
+      169.79236602783203
     ],
-    "slewMaxM": 0.5999999806287436,
-    "startKm": 0.4738734894835021,
-    "endKm": 1.2287004850146932,
-    "maxSlewM": 0.5999999806287436,
-    "meanSlewCurvedM": 0.22800200978389668,
-    "shiftedLengthKm": 0.7038448770336113,
-    "maxSlewStationKm": 0.5707456964838901
+    "slewMaxM": 0.5999999366248492,
+    "startKm": 0.4929466345745139,
+    "endKm": 1.242545426740924,
+    "maxSlewM": 0.5999999366248492,
+    "meanSlewCurvedM": 0.25645099258237614,
+    "shiftedLengthKm": 0.7203922770973653,
+    "maxSlewStationKm": 1.0900775739389608
   },
   {
     "pattern": "lscsl",
@@ -3262,18 +3262,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 599.7193336486816,
+    "radiusNewM": 599.668550491333,
     "spiralLengthsNewM": [
-      108.06204009183702,
-      166.31511666138175
+      73.1340856359783,
+      170.64619981728268
     ],
-    "slewMaxM": 0.5999808901099579,
-    "startKm": 0.47582044396968937,
-    "endKm": 1.2410336399484534,
-    "maxSlewM": 0.5999808901099579,
-    "meanSlewCurvedM": 0.3843302318660286,
-    "shiftedLengthKm": 0.7350099491081107,
-    "maxSlewStationKm": 0.9044279681265959
+    "slewMaxM": 0.5999772884294026,
+    "startKm": 0.49293280066480905,
+    "endKm": 1.2427943809955768,
+    "maxSlewM": 0.5999772884294026,
+    "meanSlewCurvedM": 0.24788555568277054,
+    "shiftedLengthKm": 0.7205081957996722,
+    "maxSlewStationKm": 1.089559820733443
   },
   {
     "pattern": "lscsl",
@@ -3333,16 +3333,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      137.06176280975342,
-      100.00028610229492
+      130.97364902496338,
+      130.97364902496338
     ],
-    "slewMaxM": 0.24999992618028327,
-    "startKm": 0.4826119897011741,
-    "endKm": 0.9153022795161775,
-    "maxSlewM": 0.24999992618028327,
-    "meanSlewCurvedM": 0.0977682084508009,
-    "shiftedLengthKm": 0.37841604815113816,
-    "maxSlewStationKm": 0.6000935227852258
+    "slewMaxM": 0.24999935267815715,
+    "startKm": 0.48448408461680864,
+    "endKm": 0.9296169990007512,
+    "maxSlewM": 0.24999935267815715,
+    "meanSlewCurvedM": 0.16702757806465235,
+    "shiftedLengthKm": 0.4077118641126499,
+    "maxSlewStationKm": 0.6827504138274118
   },
   {
     "pattern": "lscsl",
@@ -3425,16 +3425,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      156.04372024536133,
-      100.00021457672119
+      146.39148712158203,
+      146.39148712158203
     ],
-    "slewMaxM": 0.39999997403189425,
-    "startKm": 0.4738453386405514,
-    "endKm": 0.9160265714105719,
-    "maxSlewM": 0.39999997403189425,
-    "meanSlewCurvedM": 0.15613942746215623,
-    "shiftedLengthKm": 0.39654315922479705,
-    "maxSlewStationKm": 0.604412553254752
+    "slewMaxM": 0.3999999669896158,
+    "startKm": 0.476758198098656,
+    "endKm": 0.9373089505792173,
+    "maxSlewM": 0.3999999669896158,
+    "meanSlewCurvedM": 0.2672670224715841,
+    "shiftedLengthKm": 0.42469976969694656,
+    "maxSlewStationKm": 0.7224408167999059
   },
   {
     "pattern": "lscsl",
@@ -3517,16 +3517,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      179.2619228363037,
-      100.00028610229492
+      164.76190090179443,
+      164.76190090179443
     ],
-    "slewMaxM": 0.59999991028015,
-    "startKm": 0.4632504012984301,
-    "endKm": 0.9170407711267087,
-    "maxSlewM": 0.59999991028015,
-    "meanSlewCurvedM": 0.23339352028369756,
-    "shiftedLengthKm": 0.40939087737488067,
-    "maxSlewStationKm": 0.6132450889225805
+    "slewMaxM": 0.5999992121265677,
+    "startKm": 0.46755073308466893,
+    "endKm": 0.9464718993454425,
+    "maxSlewM": 0.5999992121265677,
+    "meanSlewCurvedM": 0.40129169739884035,
+    "shiftedLengthKm": 0.4385713066313721,
+    "maxSlewStationKm": 0.6871933006618459
   },
   {
     "pattern": "lscsl",
@@ -3609,16 +3609,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      109.63614463806152,
-      140.00041961669922
+      72.3017304284232,
+      168.7040376663208
     ],
-    "slewMaxM": 0.24999997751615452,
-    "startKm": 0.47627611186218094,
-    "endKm": 0.9152536593485405,
-    "maxSlewM": 0.24999997751615452,
-    "meanSlewCurvedM": 0.10255888896343707,
-    "shiftedLengthKm": 0.38107763608972867,
-    "maxSlewStationKm": 0.57248744060314
+    "slewMaxM": 0.24999962767679917,
+    "startKm": 0.49287208441929825,
+    "endKm": 0.9275342338256496,
+    "maxSlewM": 0.24999962767679917,
+    "meanSlewCurvedM": 0.11155416983025103,
+    "shiftedLengthKm": 0.3992490481738411,
+    "maxSlewStationKm": 0.7794878095610172
   },
   {
     "pattern": "lscsl",
@@ -3630,18 +3630,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 1199.8754024505615,
+    "radiusNewM": 1199.845576286316,
     "spiralLengthsNewM": [
-      103.8056815778453,
-      163.62046595355065
+      72.33691268831038,
+      168.78612960605756
     ],
-    "slewMaxM": 0.24998628117925173,
-    "startKm": 0.47808387095610855,
-    "endKm": 0.9259235905186215,
-    "maxSlewM": 0.24998628117925173,
-    "meanSlewCurvedM": 0.16701945236252394,
-    "shiftedLengthKm": 0.4108566863190879,
-    "maxSlewStationKm": 0.6518458396622573
+    "slewMaxM": 0.24994884528345235,
+    "startKm": 0.49287136492090855,
+    "endKm": 0.9275517233933676,
+    "maxSlewM": 0.24994884528345235,
+    "meanSlewCurvedM": 0.11138013693967858,
+    "shiftedLengthKm": 0.3992500251150102,
+    "maxSlewStationKm": 0.779433259295139
   },
   {
     "pattern": "lscsl",
@@ -3701,16 +3701,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      131.96382999420166,
-      140.0
+      78.96992683410645,
+      184.26316261291504
     ],
-    "slewMaxM": 0.3999999288000295,
-    "startKm": 0.4658140234456098,
-    "endKm": 0.9159552038016899,
-    "maxSlewM": 0.3999999288000295,
-    "meanSlewCurvedM": 0.1641914517537928,
-    "shiftedLengthKm": 0.3970034799530603,
-    "maxSlewStationKm": 0.5735396154035307
+    "slewMaxM": 0.3999999887055318,
+    "startKm": 0.4889325389309227,
+    "endKm": 0.9347083490134127,
+    "maxSlewM": 0.3999999887055318,
+    "meanSlewCurvedM": 0.17944268035949032,
+    "shiftedLengthKm": 0.41246875864786137,
+    "maxSlewStationKm": 0.7767684755936615
   },
   {
     "pattern": "lscsl",
@@ -3722,18 +3722,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 1199.8008012771606,
+    "radiusNewM": 1199.7498035430908,
     "spiralLengthsNewM": [
-      122.76507585334691,
-      176.2563662993944
+      79.02680899385743,
+      184.395887652334
     ],
-    "slewMaxM": 0.39987632334436146,
-    "startKm": 0.46859658811094396,
-    "endKm": 0.9322144244426043,
-    "maxSlewM": 0.39987632334436146,
-    "meanSlewCurvedM": 0.2674344707587291,
-    "shiftedLengthKm": 0.4244975489616765,
-    "maxSlewStationKm": 0.6954940754841272
+    "slewMaxM": 0.3999694731493674,
+    "startKm": 0.48893086156967425,
+    "endKm": 0.9347359739725007,
+    "maxSlewM": 0.3999694731493674,
+    "meanSlewCurvedM": 0.17919712273581118,
+    "shiftedLengthKm": 0.4124740698553063,
+    "maxSlewStationKm": 0.7766823362835936
   },
   {
     "pattern": "lscsl",
@@ -3793,39 +3793,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      158.03760528564453,
-      140.0
+      87.33424391065324,
+      203.77990245819092
     ],
-    "slewMaxM": 0.5999999836889429,
-    "startKm": 0.45376149875574573,
-    "endKm": 0.9169395667575473,
-    "maxSlewM": 0.5999999836889429,
-    "meanSlewCurvedM": 0.24619447262936103,
-    "shiftedLengthKm": 0.4181122307779165,
-    "maxSlewStationKm": 0.5827718033549549
-  },
-  {
-    "pattern": "lscsl",
-    "radiusOldM": 1200.0,
-    "deflectionDeg": 15.0,
-    "entryLengthM": 60.0,
-    "exitLengthM": 140.0,
-    "dMaxM": 0.6,
-    "lMinM": 25.0,
-    "mode": "invertedShift",
-    "status": "optOk",
-    "radiusNewM": 1199.701166152954,
-    "spiralLengthsNewM": [
-      144.24827995889663,
-      191.83659923399614
-    ],
-    "slewMaxM": 0.5999492919832518,
-    "startKm": 0.45784536117074986,
-    "endKm": 0.9399688316079653,
-    "maxSlewM": 0.5999492919832518,
-    "meanSlewCurvedM": 0.4015612402193083,
-    "shiftedLengthKm": 0.4448852462426075,
-    "maxSlewStationKm": 0.673622751303744
+    "slewMaxM": 0.5999999542107937,
+    "startKm": 0.48391558711367094,
+    "endKm": 0.9436319256570722,
+    "maxSlewM": 0.5999999542107937,
+    "meanSlewCurvedM": 0.2713317715915676,
+    "shiftedLengthKm": 0.42288147985667274,
+    "maxSlewStationKm": 0.7689634233633851
   },
   {
     "pattern": "lscsl",
@@ -3885,16 +3862,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      134.0876579284668,
-      100.00014305114746
+      130.35881519317627,
+      130.35881519317627
     ],
-    "slewMaxM": 0.2499999991344179,
-    "startKm": 0.4834400603969831,
-    "endKm": 1.2288024916047489,
-    "maxSlewM": 0.2499999991344179,
-    "meanSlewCurvedM": 0.08944471140507905,
-    "shiftedLengthKm": 0.6772272415493181,
-    "maxSlewStationKm": 0.5983725831049955
+    "slewMaxM": 0.24999933372658528,
+    "startKm": 0.4847590537654763,
+    "endKm": 1.243436399676611,
+    "maxSlewM": 0.24999933372658528,
+    "meanSlewCurvedM": 0.16258204373480606,
+    "shiftedLengthKm": 0.7214318962676117,
+    "maxSlewStationKm": 0.8590165102328703
   },
   {
     "pattern": "lscsl",
@@ -3977,16 +3954,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      150.83422660827637,
-      100.00057220458984
+      145.55134773254395,
+      145.55134773254395
     ],
-    "slewMaxM": 0.39999997927065767,
-    "startKm": 0.47535661027187986,
-    "endKm": 1.2290925403962716,
-    "maxSlewM": 0.39999997927065767,
-    "meanSlewCurvedM": 0.14354592885783723,
-    "shiftedLengthKm": 0.6964905833101489,
-    "maxSlewStationKm": 0.6107998581415517
+    "slewMaxM": 0.3999993295615304,
+    "startKm": 0.477126309365971,
+    "endKm": 1.2509961878164733,
+    "maxSlewM": 0.3999993295615304,
+    "meanSlewCurvedM": 0.26196323960076323,
+    "shiftedLengthKm": 0.7382245868815798,
+    "maxSlewStationKm": 0.8591350578935355
   },
   {
     "pattern": "lscsl",
@@ -4069,16 +4046,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      172.0362663269043,
-      100.00007152557373
+      163.57965469360352,
+      163.57965469360352
     ],
-    "slewMaxM": 0.599999959908956,
-    "startKm": 0.46517196072946143,
-    "endKm": 1.2295086603736591,
-    "maxSlewM": 0.599999959908956,
-    "meanSlewCurvedM": 0.21936129898623008,
-    "shiftedLengthKm": 0.7106178470430142,
-    "maxSlewStationKm": 0.6196537872066246
+    "slewMaxM": 0.599999398850933,
+    "startKm": 0.468064062533208,
+    "endKm": 1.2599622479447699,
+    "maxSlewM": 0.599999398850933,
+    "meanSlewCurvedM": 0.39411229543152654,
+    "shiftedLengthKm": 0.7518377989048015,
+    "maxSlewStationKm": 0.9446310404176741
   },
   {
     "pattern": "lscsl",
@@ -4161,16 +4138,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      106.5438175201416,
-      140.0002098083496
+      71.08035360063826,
+      165.85415840148926
     ],
-    "slewMaxM": 0.2499999866212567,
-    "startKm": 0.4771971038708803,
-    "endKm": 1.2287876482530846,
-    "maxSlewM": 0.2499999866212567,
-    "meanSlewCurvedM": 0.09099159577899373,
-    "shiftedLengthKm": 0.6741953847701291,
-    "maxSlewStationKm": 0.5706949315926818
+    "slewMaxM": 0.24999976955217665,
+    "startKm": 0.49399860326227263,
+    "endKm": 1.240784389981295,
+    "maxSlewM": 0.24999976955217665,
+    "meanSlewCurvedM": 0.10330155043069927,
+    "shiftedLengthKm": 0.7105202217134259,
+    "maxSlewStationKm": 1.0884690309426377
   },
   {
     "pattern": "lscsl",
@@ -4182,18 +4159,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 1199.8769044876099,
+    "radiusNewM": 1199.861741065979,
     "spiralLengthsNewM": [
-      103.38822253035721,
-      163.35599754304226
+      71.14564193345801,
+      166.00649784473535
     ],
-    "slewMaxM": 0.24998552054069442,
-    "startKm": 0.4782757428536831,
-    "endKm": 1.2399019309487722,
-    "maxSlewM": 0.24998552054069442,
-    "meanSlewCurvedM": 0.16318608751821295,
-    "shiftedLengthKm": 0.724743631239692,
-    "maxSlewStationKm": 0.7432581118706034
+    "slewMaxM": 0.2498722856812828,
+    "startKm": 0.4939998720529309,
+    "endKm": 1.240822080451417,
+    "maxSlewM": 0.2498722856812828,
+    "meanSlewCurvedM": 0.1023878629509539,
+    "shiftedLengthKm": 0.7105233330128573,
+    "maxSlewStationKm": 1.0883668178584263
   },
   {
     "pattern": "lscsl",
@@ -4253,16 +4230,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      127.08950996398926,
-      140.0000524520874
+      77.14266095842635,
+      179.99954223632812
     ],
-    "slewMaxM": 0.3999999960334125,
-    "startKm": 0.4672153361790542,
-    "endKm": 1.229078648105051,
-    "maxSlewM": 0.3999999960334125,
-    "meanSlewCurvedM": 0.14740933962658814,
-    "shiftedLengthKm": 0.6979932411247683,
-    "maxSlewStationKm": 0.5813367445445934
+    "slewMaxM": 0.3999997290491668,
+    "startKm": 0.49068216362755784,
+    "endKm": 1.2475717959428934,
+    "maxSlewM": 0.3999997290491668,
+    "meanSlewCurvedM": 0.16797918604218479,
+    "shiftedLengthKm": 0.7191053955560638,
+    "maxSlewStationKm": 1.0896127106329032
   },
   {
     "pattern": "lscsl",
@@ -4274,18 +4251,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 1199.8031616210938,
+    "radiusNewM": 1199.77605342865,
     "spiralLengthsNewM": [
-      122.21031048657828,
-      175.8705042573639
+      77.25096720836534,
+      180.25225681951912
     ],
-    "slewMaxM": 0.39992450572588745,
-    "startKm": 0.4688470891313312,
-    "endKm": 1.2461029628870748,
-    "maxSlewM": 0.39992450572588745,
-    "meanSlewCurvedM": 0.2627752841755788,
-    "shiftedLengthKm": 0.738262026104086,
-    "maxSlewStationKm": 0.8942088627128396
+    "slewMaxM": 0.3999639676214673,
+    "startKm": 0.49068235483359585,
+    "endKm": 1.2476352394149381,
+    "maxSlewM": 0.3999639676214673,
+    "meanSlewCurvedM": 0.1665996908327177,
+    "shiftedLengthKm": 0.7191155998628773,
+    "maxSlewStationKm": 1.0894543842360154
   },
   {
     "pattern": "lscsl",
@@ -4345,16 +4322,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      150.9068250656128,
-      140.00068187713623
+      84.59512097494944,
+      197.38861560821533
     ],
-    "slewMaxM": 0.5999999742958663,
-    "startKm": 0.45570877338492577,
-    "endKm": 1.229481057574259,
-    "maxSlewM": 0.5999999742958663,
-    "meanSlewCurvedM": 0.22367217637563366,
-    "shiftedLengthKm": 0.7181507601811109,
-    "maxSlewStationKm": 0.5819779671341065
+    "slewMaxM": 0.5999997421373151,
+    "startKm": 0.48657331854478075,
+    "endKm": 1.2558837175543216,
+    "maxSlewM": 0.5999997421373151,
+    "meanSlewCurvedM": 0.25487990255895704,
+    "shiftedLengthKm": 0.7336307579922401,
+    "maxSlewStationKm": 1.066551455938963
   },
   {
     "pattern": "lscsl",
@@ -4366,18 +4343,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 1199.7040271759033,
+    "radiusNewM": 1199.6610403060913,
     "spiralLengthsNewM": [
-      143.6762388718755,
-      191.4069337626464
+      84.75605020632752,
+      197.76411714809754
     ],
-    "slewMaxM": 0.5999057628424586,
-    "startKm": 0.4580909553291349,
-    "endKm": 1.253796101356047,
-    "maxSlewM": 0.5999057628424586,
-    "meanSlewCurvedM": 0.39708333601555573,
-    "shiftedLengthKm": 0.7585807604093876,
-    "maxSlewStationKm": 0.8837805654482078
+    "slewMaxM": 0.599912365738678,
+    "startKm": 0.4865743838145588,
+    "endKm": 1.255975519329022,
+    "maxSlewM": 0.599912365738678,
+    "meanSlewCurvedM": 0.25284399336005603,
+    "shiftedLengthKm": 0.7336536195967553,
+    "maxSlewStationKm": 1.0783911076847814
   },
   {
     "pattern": "lscsl",
@@ -4437,16 +4414,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      132.6061487197876,
-      100.00028610229492
+      127.69055366516113,
+      127.69055366516113
     ],
-    "slewMaxM": 0.2499999806743732,
-    "startKm": 0.48385279432747325,
-    "endKm": 1.8567930731744318,
-    "maxSlewM": 0.2499999806743732,
-    "meanSlewCurvedM": 0.0765874160918873,
-    "shiftedLengthKm": 1.2886891376950977,
-    "maxSlewStationKm": 0.6002229649843359
+    "slewMaxM": 0.24999933997819432,
+    "startKm": 0.4860314808824005,
+    "endKm": 1.8703590959834788,
+    "maxSlewM": 0.24999933997819432,
+    "meanSlewCurvedM": 0.13957349715469675,
+    "shiftedLengthKm": 1.3478441423830085,
+    "maxSlewStationKm": 1.1666754586119144
   },
   {
     "pattern": "lscsl",
@@ -4529,16 +4506,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      149.5856761932373,
-      100.00114440917969
+      141.7074203491211,
+      141.7074203491211
     ],
-    "slewMaxM": 0.3999999954290792,
-    "startKm": 0.4754619920561987,
-    "endKm": 1.8568924637933246,
-    "maxSlewM": 0.3999999954290792,
-    "meanSlewCurvedM": 0.1368156176543363,
-    "shiftedLengthKm": 1.312091988827324,
-    "maxSlewStationKm": 0.5975742870874117
+    "slewMaxM": 0.39999936792004853,
+    "startKm": 0.47894957456926884,
+    "endKm": 1.8772940563543072,
+    "maxSlewM": 0.39999936792004853,
+    "meanSlewCurvedM": 0.2321294692985062,
+    "shiftedLengthKm": 1.3636402086968165,
+    "maxSlewStationKm": 1.1667450167466409
   },
   {
     "pattern": "lscsl",
@@ -4621,16 +4598,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      167.54796504974365,
-      100.00028610229492
+      158.46400260925293,
+      158.46400260925293
     ],
-    "slewMaxM": 0.5999999886996513,
-    "startKm": 0.4665989394083374,
-    "endKm": 1.857010126420274,
-    "maxSlewM": 0.5999999886996513,
-    "meanSlewCurvedM": 0.2047510660158711,
-    "shiftedLengthKm": 1.327037065758256,
-    "maxSlewStationKm": 0.6238907830465225
+    "slewMaxM": 0.5999995385557948,
+    "startKm": 0.47047375824366233,
+    "endKm": 1.8855748222888324,
+    "maxSlewM": 0.5999995385557948,
+    "meanSlewCurvedM": 0.3595074549602429,
+    "shiftedLengthKm": 1.3762931146825264,
+    "maxSlewStationKm": 1.189230101583329
   },
   {
     "pattern": "lscsl",
@@ -4713,16 +4690,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      105.67642211914062,
-      140.00257015228271
+      70.48939091818674,
+      164.47524547576904
     ],
-    "slewMaxM": 0.2499999864321724,
-    "startKm": 0.47731624088766184,
-    "endKm": 1.8567927984592907,
-    "maxSlewM": 0.2499999864321724,
-    "meanSlewCurvedM": 0.07865629804996113,
-    "shiftedLengthKm": 1.285077789575233,
-    "maxSlewStationKm": 0.5829940051205922
+    "slewMaxM": 0.24999959913274095,
+    "startKm": 0.49448443413453097,
+    "endKm": 1.8686038137674257,
+    "maxSlewM": 0.24999959913274095,
+    "meanSlewCurvedM": 0.09415925436816495,
+    "shiftedLengthKm": 1.338154937957571,
+    "maxSlewStationKm": 1.7175531723701412
   },
   {
     "pattern": "lscsl",
@@ -4734,18 +4711,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 1199.8832702636719,
+    "radiusNewM": 1199.8685359954834,
     "spiralLengthsNewM": [
-      101.59994209673746,
-      162.23036236833366
+      70.63887970393671,
+      164.82405264251898
     ],
-    "slewMaxM": 0.24996046796789181,
-    "startKm": 0.47913520423219713,
-    "endKm": 1.8675651788066152,
-    "maxSlewM": 0.24996046796789181,
-    "meanSlewCurvedM": 0.1443450423696897,
-    "shiftedLengthKm": 1.3519768359258264,
-    "maxSlewStationKm": 1.3151667195547962
+    "slewMaxM": 0.24990732848192304,
+    "startKm": 0.49448130808661606,
+    "endKm": 1.868712166912161,
+    "maxSlewM": 0.24990732848192304,
+    "meanSlewCurvedM": 0.08999818751119139,
+    "shiftedLengthKm": 1.338190146780127,
+    "maxSlewStationKm": 1.717341190050448
   },
   {
     "pattern": "lscsl",
@@ -4805,16 +4782,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      125.36975860595703,
-      140.00083923339844
+      76.21560777936662,
+      177.83641815185547
     ],
-    "slewMaxM": 0.3999999971497587,
-    "startKm": 0.46756307853742307,
-    "endKm": 1.856885438893018,
-    "maxSlewM": 0.3999999971497587,
-    "meanSlewCurvedM": 0.13546274650684623,
-    "shiftedLengthKm": 1.308553880285109,
-    "maxSlewStationKm": 0.5826999847055728
+    "slewMaxM": 0.3999997256609536,
+    "startKm": 0.4914551232609125,
+    "endKm": 1.875118197662441,
+    "maxSlewM": 0.3999997256609536,
+    "meanSlewCurvedM": 0.15712998212641144,
+    "shiftedLengthKm": 1.3463325115393514,
+    "maxSlewStationKm": 1.7190557207283206
   },
   {
     "pattern": "lscsl",
@@ -4826,18 +4803,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 1199.812889099121,
+    "radiusNewM": 1199.7876405715942,
     "spiralLengthsNewM": [
-      119.89689616427243,
-      174.27125313542032
+      76.45393397477288,
+      178.39251260780338
     ],
-    "slewMaxM": 0.39990237411932056,
-    "startKm": 0.46994809077427896,
-    "endKm": 1.87347328478284,
-    "maxSlewM": 0.39990237411932056,
-    "meanSlewCurvedM": 0.24199042993540418,
-    "shiftedLengthKm": 1.3650572769950757,
-    "maxSlewStationKm": 1.2916823503208916
+    "slewMaxM": 0.3999577166037521,
+    "startKm": 0.4914511635097085,
+    "endKm": 1.8752890659635137,
+    "maxSlewM": 0.3999577166037521,
+    "meanSlewCurvedM": 0.15069059176282568,
+    "shiftedLengthKm": 1.3463906075868528,
+    "maxSlewStationKm": 1.7187385845451402
   },
   {
     "pattern": "lscsl",
@@ -4897,16 +4874,16 @@
     "status": "optOk",
     "radiusNewM": 1200.0,
     "spiralLengthsNewM": [
-      147.5221347808838,
-      140.00288486480713
+      83.056424004691,
+      193.7983226776123
     ],
-    "slewMaxM": 0.5999999856327856,
-    "startKm": 0.4566116147442067,
-    "endKm": 1.8570111860029692,
-    "maxSlewM": 0.5999999856327856,
-    "meanSlewCurvedM": 0.20804150021496157,
-    "shiftedLengthKm": 1.330905180241743,
-    "maxSlewStationKm": 0.5830606528401752
+    "slewMaxM": 0.5999992000487839,
+    "startKm": 0.4878191981697139,
+    "endKm": 1.8828836329467826,
+    "maxSlewM": 0.5999992000487839,
+    "meanSlewCurvedM": 0.24255431981663153,
+    "shiftedLengthKm": 1.3600334103125624,
+    "maxSlewStationKm": 1.6930381082491017
   },
   {
     "pattern": "lscsl",
@@ -4918,18 +4895,18 @@
     "lMinM": 25.0,
     "mode": "invertedShift",
     "status": "optOk",
-    "radiusNewM": 1199.7181177139282,
+    "radiusNewM": 1199.682068824768,
     "spiralLengthsNewM": [
-      140.8249968105652,
-      189.27657078878093
+      83.43440395754374,
+      194.68027590093538
     ],
-    "slewMaxM": 0.5999139413531109,
-    "startKm": 0.45943248695921884,
-    "endKm": 1.880825145755109,
-    "maxSlewM": 0.5999139413531109,
-    "meanSlewCurvedM": 0.3723560983268613,
-    "shiftedLengthKm": 1.3848344417710907,
-    "maxSlewStationKm": 1.2683942214938542
+    "slewMaxM": 0.5999171348133129,
+    "startKm": 0.4878009549729034,
+    "endKm": 1.883162419589908,
+    "maxSlewM": 0.5999171348133129,
+    "meanSlewCurvedM": 0.23340766029100574,
+    "shiftedLengthKm": 1.3601710190592973,
+    "maxSlewStationKm": 1.6924529358076128
   },
   {
     "pattern": "lcl",

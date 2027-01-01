@@ -3,6 +3,10 @@ Equivalence, envelope and performance guards for the optimized lateral slew solv
 
 The golden fixture in data/solverGolden.json was captured from the pre-optimization solver
 and pins every mode, radius, deflection and envelope combination the refactor must preserve.
+Commit 621d0a7 then made both transitions of a curve grow by one shared factor. That changed 72
+results of the modes extendSpirals and invertedShift. A separate calculation without COYPU code
+agrees within 0.5 m with 71 of them, which are stored here. The last one is a fault of its own, see
+testUnequalTransitionsStopAtTheFirstSlewLimit.
 
 Run with:
     .venv/Scripts/pytest tests/ -v
@@ -93,6 +97,18 @@ def testGoldenSpiralLengthsStayOnTheSameBoundary():
         for actual, expected in zip(group["spiralLengthsNewM"], record["spiralLengthsNewM"]):
             worstSpiral = max(worstSpiral, abs(actual - expected))
     assert worstSpiral <= SPIRAL_TOLERANCE_M, f"spiral length drifted by {worstSpiral} m"
+
+
+# Expected values come from the separate calculation, hence its 0.5 m. Once a transition reaches its
+# maximum length, the search can jump over radii that break d_max and stop at one far too small.
+def testUnequalTransitionsStopAtTheFirstSlewLimit():
+    group = replayRecord({"pattern": "lscsl", "mode": "invertedShift", "radiusOldM": 1200.0,
+                          "deflectionDeg": 15.0, "entryLengthM": 60.0, "exitLengthM": 140.0,
+                          "dMaxM": 0.6, "lMinM": 25.0})["groups"][0]
+    assert group["status"] == "optOk"
+    assert group["slewMaxM"] <= 0.6 + SLEW_TOLERANCE_M
+    assert group["radiusNewM"] == pytest.approx(1199.62, abs=0.5)
+    assert group["spiralLengthsNewM"] == pytest.approx([87.36, 203.85], abs=0.5)
 
 
 def testEnvelopeIsNeverBreachedAcrossTheGoldenSweep():
