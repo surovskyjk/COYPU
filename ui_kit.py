@@ -235,6 +235,22 @@ def fitHeadings(table, numberColumns=()):
     header.setMinimumSectionSize(widest + HEADING_PADDING_PX)
 
 
+# No cell of the columns is cut, and a heading in more lines is cut in no word. A narrow table scrolls sideways
+def fitColumns(table, columns):
+    header = table.horizontalHeader()
+    table.ensurePolished()
+    font = header.font()
+    font.setBold(True)
+    metrics = QFontMetrics(font)
+    texts = [table.item(row, column).text() for row in range(table.rowCount()) for column in columns
+             if table.item(row, column) is not None]
+    for column in range(table.columnCount()):
+        if table.horizontalHeaderItem(column) is not None:
+            texts += table.horizontalHeaderItem(column).text().replace("\u00ad", "- ").split()
+    header.setMinimumSectionSize(
+        max((metrics.horizontalAdvance(text) for text in texts), default=0) + HEADING_PADDING_PX)
+
+
 # The table is as tall as its rows, so a long window scrolls in one place only
 def showAllRows(table):
     table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)

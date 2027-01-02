@@ -13,7 +13,7 @@ import scenario_matrix
 import schedule_rules
 import simulation_runner
 import stops_model
-from ui_kit import WindowFooter, patternCaptionFor, scrolledPage, stopsCountText
+from ui_kit import WindowFooter, fitColumns, patternCaptionFor, scrolledPage, stopsCountText
 
 # Value modes of the matrix table
 VALUE_MODE_RAW = "raw"
@@ -26,7 +26,7 @@ TABLE_ROW_HEIGHT_PX = 22
 MATRIX_ROW_HEIGHT_PX = 30
 
 # Three lines of a heading of the leg table
-LEG_HEADING_HEIGHT_PX = 64
+LEG_HEADING_HEIGHT_PX = 72
 
 # Stands in for the dwell at the destination, which is not part of the journey
 NO_VALUE_TEXT = number_format.NO_VALUE_TEXT
@@ -113,6 +113,8 @@ class ScenarioMatrixWidget(QWidget):
         self.legTable.verticalHeader().setVisible(False)
         self.legTable.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT_PX)
         self.legTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        # The names of both stops are the longest text, their column is as wide as they need
+        self.legTable.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         # Seven headings fit a narrow panel only in two or three lines
         self.legTable.horizontalHeader().setDefaultAlignment(
             Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap)
@@ -270,6 +272,7 @@ class ScenarioMatrixWidget(QWidget):
                 self.matrixTable.setItem(
                     row, column, QTableWidgetItem(self.cellText(cell, valueMode, scheduleSettings, withHours)))
         self.matrixTable.blockSignals(False)
+        fitColumns(self.matrixTable, range(len(profileKeys)))
 
         # The selection survives a mode or direction switch, so its legs follow the new values
         if 0 <= selectedRow < self.matrixTable.rowCount() and 0 <= selectedColumn < self.matrixTable.columnCount():
@@ -376,6 +379,7 @@ class ScenarioMatrixWidget(QWidget):
             maxSpeeds = [section["maxSpeedKmh"] for section in sections if section.get("maxSpeedKmh") is not None]
             self.legTable.setItem(totalRow, 6, self.numberItem(
                 number_format.number(max(maxSpeeds)) if maxSpeeds else NO_VALUE_TEXT, True))
+        fitColumns(self.legTable, range(1, self.legTable.columnCount()))
 
     # Write every scenario of the stored matrix, with scheduled values, into one CSV file
     def exportCsv(self):
