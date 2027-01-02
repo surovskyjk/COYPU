@@ -1,6 +1,6 @@
-# 7 Run simulation, plots and travel times
+# 7 Calculation of the run, charts and running times
 
-[Contents](index.md) · Previous: [Vehicles, stops and timetable margins](06-vehicles-and-stops.md) · Next: [Batch processing and variant comparison](08-batch.md)
+[Contents](index.md) · Previous: [Vehicles, stops and timetable margins](06-vehicles-and-stops.md) · Next: [Batch calculation and comparison of variants](08-batch.md)
 
 With the cant designed (or the TTP line speeds loaded), the vehicles set and the stops entered, COYPU
 simulates the run of every vehicle and reports the running and travel times. The commands are on the
@@ -10,13 +10,13 @@ simulates the run of every vehicle and reports the running and travel times. The
 
 | Control | Meaning |
 |---|---|
-| **Run simulation** (<kbd>Ctrl</kbd>+<kbd>R</kbd>) | Simulates every vehicle on every available speed profile, in both directions. |
-| **Show reverse direction** | Shows the run from the highest chainage towards the lowest. Both directions are always simulated; this only switches the view. |
+| **Calculate run** (<kbd>Ctrl</kbd>+<kbd>R</kbd>) | Calculates every vehicle on every available speed profile, in both directions. |
 | **Stopping pattern** | Active stopping pattern, with the number of stops of each pattern. |
-| **Scenario matrix** | Travel times for combinations of speed profile, vehicle and stopping pattern. |
 | **Speed profile** | The active speed profile of the whole application. |
-| **Vehicles**, **Catalog**, **Stops**, **Timetable margins**, units | See [Vehicles, stops and timetable margins](06-vehicles-and-stops.md). |
-| **Vehicle Report** / **Export Vehicle Report** | Report of one vehicle's run; choose the vehicle from the drop-down menu. |
+| **Reverse** | Shows the run against the chainage. Both directions are always calculated; this only switches the view. |
+| **Vehicles…**, **Catalogue…**, **Stops…**, **Margins…** | See [Vehicles, stops and timetable margins](06-vehicles-and-stops.md). |
+| **Scenarios…** | Running times for combinations of speed profile, vehicle and stopping pattern. |
+| **Report** / **Export** | Report of the run of one vehicle; choose the vehicle from the menu. |
 
 ## How the run is simulated
 
@@ -31,148 +31,145 @@ The train motion is integrated at 1 m intervals along the alignment:
   left a restriction before it accelerates,
 - the train stops at every stop of the active pattern for its dwell time.
 
-The speed limit of a vehicle is the active speed profile, unless its **Speed Profile** is set to **Manual Speed
-Limits** or **Unlimited Speed** in **Vehicle Settings**. The maximum speed of the vehicle always applies.
+The speed limit of a vehicle is the active speed profile, unless its **Permitted speeds for the run** is set to **Manual speeds** or **Unlimited** in the **Vehicles** window. The maximum speed of the vehicle always applies.
 
 ## Running the simulation
 
-1. Make sure a speed profile exists: design the cant (**Geometry** › **Design**) or load an XML TTP file.
+1. Make sure a speed profile exists: design the cant (**Geometry** › **Design cant**) or load an XML TTP file.
 2. Set the vehicles and the stops (see [chapter 6](06-vehicles-and-stops.md)).
 3. On the **Simulation** tab, choose the **Stopping pattern** and the **Speed profile**.
-4. Click **Run simulation** (<kbd>Ctrl</kbd>+<kbd>R</kbd>, or step **7. Run simulation** in the **Workflow**
-   panel). A progress bar appears in the status bar (*Simulating pass 3 of 8*).
-5. When it finishes, the status bar shows *Simulation finished* with the evaluated profiles, for example
-   *(100, 130, 150)*. The button may now show its full name, *Calculate train speed*; it is the same command.
+4. Click **Calculate run** (<kbd>Ctrl</kbd>+<kbd>R</kbd>) or the step **Run** on the left. The status bar shows the
+   progress (*Calculating run 3 of 8*). **Stop** ends the calculation.
+5. When it finishes, the status bar shows *Run calculated* with the speed profiles, for example *(100, 130, 150)*.
 
-COYPU simulates every speed profile that has data and for which at least one vehicle is certified, each in
-both directions, and keeps all results. Switching the **Speed profile** or **Show reverse direction** afterwards
+![Status bar during the calculation, with the progress and the button Stop](../img/07-running.png)
+
+COYPU simulates every speed profile that has data and for which at least one vehicle is approved, each in
+both directions, and keeps all results. Switching the **Speed profile** or **Reverse** afterwards
 shows the stored results immediately, without a new run. After you reopen a project, the first switch to a
-direction that is not stored runs the simulation once.
+direction that is not stored runs the calculation once.
 
-![Simulation result: speed profile of three vehicles, Track Statistics and the map coloured by the speed limit](../img/02-quick-start-result.png)
+When the stops or the stopping pattern change, the run is calculated again by itself. After other changes the old run
+stays on the sheet in grey and the panel **Run** offers **Calculate again**.
 
-### Speed profiles and vehicle certification
+![Result of the calculation: speed of three vehicles and the permitted speed V130 on the track sheet](../img/02-quick-start-result.png)
 
-A vehicle may run on a speed profile only if its **Max cant deficiency I [mm]:** is at least the cant deficiency
-of that profile (V100: 100 mm, V130: 130 mm, V150: 150 mm, VK: 240 mm). **TTP Speed Limits** is open to every
+### Speed profiles and approval of vehicles
+
+A vehicle may run on a speed profile only if its **Maximum cant deficiency I [mm]** is at least the cant deficiency
+of that profile (V100: 100 mm, V130: 130 mm, V150: 150 mm, VK: 240 mm). **Line speed from TTP** is open to every
 vehicle, and so is a vehicle with manual or unlimited speed limits.
 
-- In every **Speed profile** list, a profile that has no data yet, or for which no vehicle is certified, is
-  greyed out. Its tooltip gives the reason, for example *Profile V150 unavailable: active vehicle certified up
-  to I = 130 mm*.
-- If one vehicle is not certified for the active profile, a message lists it: *Vehicle 1: Vehicle is not
-  certified for the active speed profile*. The other vehicles are shown normally. Choose a lower profile to see
-  that vehicle's run.
-- If no profile can be simulated at all, the message *No speed profile is available to simulate* lists the
-  reason for each profile.
+- In every **Speed profile** list, a profile that has no data yet, or for which no vehicle is approved, is greyed out.
+  Its tooltip gives the reason, for example *V150 cannot be used: the vehicle is approved up to I = 130 mm*.
+- If one vehicle is not approved for the active profile, the panel **Run** says *The vehicle is not approved for the
+  selected speeds*. The other vehicles are shown normally. Choose a lower profile to see that vehicle's run.
+- If no profile can be used at all, the message *There are no permitted speeds for the run* lists the reason for each
+  profile.
 
-Other messages after a run: *The selected design profile permits no speed on part of the line, so no run could
-be simulated. Check the cant design for elements limited to 0 km/h.* and *Train length is greater than the total
-section length!*. See [Troubleshooting](11-troubleshooting.md).
+Other messages after a run: *The permitted speed is 0 km/h on part of the line, so the run cannot
+be calculated. Check the cant on those elements.* and *The train is longer than the whole section.* See [Troubleshooting](11-troubleshooting.md).
 
-## Plots
+## Run charts
 
-### Track geometry and speed profile
+### Speed on the track sheet
 
-The lower plot of the **Track geometry and speed profile** panel shows the speed limits and, after the run,
-the speed of each vehicle (**Speed V1**, **Speed V2**, …) over the chainage. The stops are marked by vertical
-lines with their names.
+The row **Speed** of the sheet shows the permitted speed and the speed of every vehicle (v<sub>1</sub>, v<sub>2</sub>,
+…) over the chainage. Its heading gives the speeds and the time since the start at the cursor. The stops are marked by
+vertical lines across all rows. The row **Tractive force** shows the tractive force, the braking force and the
+resistance; switch it on in the list on the left.
 
-![Track geometry and speed profile panel after the simulation](../img/07-speed-profile.png)
+### Panel Run charts
 
-### Plots - Kinematics
+**View** › **Panels** › **Run charts** opens a panel with four charts, each with the results of every vehicle:
 
-The **Plots - Kinematics** panel has four plots, each with the speed limit and the result of every vehicle:
+1. **Speed by distance** – with the permitted speed,
+2. **Speed by time** – with the permitted speed,
+3. **Distance by time** – with the stops as horizontal lines,
+4. **Forces by distance** – tractive force, braking force and resistance.
 
-1. **Speed Limit - Velocity-Distance Profile** – speed over distance,
-2. **Speed Limit - Velocity-Time Profile** – speed over time,
-3. **Distance - Time Profile** – distance over time, with the stops as horizontal lines,
-4. **Forces Profile** – tractive force, braking force and resistance over distance.
+![Panel Run charts with the four charts of three vehicles](../img/07-kinematics.png)
 
-![Plots - Kinematics panel with the four plots of three vehicles](../img/07-kinematics.png)
+### Working with charts
 
-### Working with plots
+- Move the mouse over a chart: the cursor shows the chainage in all charts and on the map, and the status bar shows
+  **Chainage**.
+- Switch data series on and off with the button **…** beside the row on the left.
+- Right-click a chart for its menu: **Open in a large window**, **Chart control** (**Zoom to a rectangle**, **Drag with
+  the mouse**, **Lock the axes**), **Vertical zoom**, **Show the whole chart**, **Show grid**, **Show stops**,
+  **Highlight series**, and the export of the chart (image or CSV data).
+- The large window has its own toolbar with **Zoom in**, **Zoom out**, **Drag with the mouse**, **Show the whole
+  chart** and **Export image…**.
 
-- Move the mouse over a plot: a cursor shows the chainage in all plots and on the map, and the status bar shows
-  **Chainage:**.
-- Turn curves on and off on the **Data series** tab: groups **Cant**, **Speeds** and **Plots - Kinematics**
-  (**v-s**, **v-t**, **s-t**, **Forces**).
-- Right-click a plot for its context menu: **Expand to large window**, **Interaction mode**
-  (**Rectangular box zoom**, **Mouse drag pan**, **Axis lock**), **Vertical zoom**, **Reset view / Fit Y**,
-  **Toggle grid lines**, **Toggle station markers**, **Highlight series**, and the export of the plot (image or
-  CSV data).
-- The detached window has its own toolbar with **Zoom in**, **Zoom out**, **Mouse drag pan**, **Reset view** and **High
-  resolution export**.
+![Menu of the data series of a row](../img/04-row-menu.png)
 
-![Data series tab of the ribbon](../img/07-ribbon-data-series.png)
+## Line statistics
 
-## Track Statistics
+The **Line statistics** panel summarises the run of one vehicle on the active speed profile.
 
-The **Track Statistics** panel summarises the run of one vehicle on the active speed profile.
-
-1. Click the **Track Statistics** tab in the right-hand panel area (or **View** › **Panels** › **Track
-   Stats**).
+1. Click **Detailed statistics** in the panel **Run** (or **View** › **Panels** › **Line statistics**).
 2. Choose the **Speed profile** and the **Vehicle**.
 3. Read the cards:
-   - **Total length** of the alignment,
-   - **Max design speed** of the speed profile and where it occurs,
-   - **Max achieved speed** of the vehicle and where it occurs,
-   - **Total travel time** over the whole alignment,
-   - **Origin → Destination** – the raw time from the first to the last stop of the active pattern, dwell
+   - **Line length**,
+   - **Maximum permitted speed** of the speed profile and where it occurs,
+   - **Maximum run speed** of the vehicle and where it occurs,
+   - **Running time, whole line** over the whole alignment,
+   - **Running time, first to last stop** – the time without margins from the first to the last stop of the active pattern, dwell
      times at the intermediate stops included,
-   - **Scheduled O→D** – the same journey with the timetable margins and the rounding of the active pattern.
-4. Expand **Design segments**, **Achieved segments** and **Inter-station times** for the tables by segment.
+   - **Running time by the timetable** – the same journey with the timetable margins and the rounding of the active pattern.
+4. Expand **Permitted speeds by section**, **Run speeds by section** and **Running times between stops** for the tables by segment.
 
-![Track Statistics panel](../img/07-track-statistics.png)
+![Panel Line statistics](../img/07-track-statistics.png)
 
 ## Scenario matrix
 
-The scenario matrix computes the raw theoretical travel times of many combinations at once: speed profiles ×
-vehicles × stopping patterns × both directions. It keeps the travel times only, not the full run.
+The scenario matrix calculates the running times without margins for many combinations at once: speed profiles ×
+vehicles × stopping patterns × both directions. It keeps the running times only, not the whole run.
 
-1. On the **Simulation** tab, click **Scenario matrix**. The **Scenario matrix** dialog opens.
-2. Tick the **Speed profiles (GPK tiers)**, **Vehicles** and **Stopping patterns** to include. A profile without
-   data, or without any certified vehicle, cannot be ticked. The dialog shows the number of engine passes, for
-   example *18 engine passes, both directions included*.
-3. Click **OK**. The progress is shown in the status bar; **Cancel matrix** stops the run after the current pass.
+1. On the **Simulation** tab, click **Scenarios…**. The **Scenario matrix** window opens.
+2. Tick the **Permitted speeds**, **Vehicles** and **Stopping patterns** to include. A profile without data, or
+   without any approved vehicle, cannot be ticked. The window shows the number of runs, for example *Runs to calculate:
+   18 (both directions)*.
+3. Click **Calculate scenarios**. The progress is shown in the status bar; **Stop** ends the calculation after the
+   current run.
 
-![Scenario matrix dialog](../img/07-scenario-matrix-dialog.png)
+![Window Scenario matrix](../img/07-scenario-matrix-dialog.png)
 
-The results appear in the **Scenario matrix** panel (tabbed with **Track Statistics**): one row for each vehicle
+The results appear in the **Scenario matrix** panel (also **View** › **Panels** › **Scenario matrix**): one row for each vehicle
 and pattern, one column for each speed profile.
 
-- **Values:** switches between **Raw (theoretical)** and **Scheduled** times (with the timetable margins).
-  **Margins...** opens the **Timetable margins** dialog; the scheduled values update without a new run.
-- **Direction:** chooses the direction, labelled with the vehicle's direction labels.
-- Click a cell to see its legs below: **Segment**, **Length [km]**, **Raw [mm:ss]**, **Scheduled [mm:ss]**,
-  **Dwell [s]**, **Scheduled dwell [s]** and **Max speed [km/h]**, with a **Total** row.
-- A cell that could not be computed shows the reason: *not certified*, *no permitted speed*, *no track data*,
+- **Running times** switches between **Without margins** and **By the timetable** times (with the timetable margins).
+  **Margins…** opens the **Timetable margins** window; the times by the timetable change without a new calculation.
+- **Direction** chooses the direction, labelled with the vehicle's direction labels.
+- Click a cell to see its legs below: **Section**, **Length [km]**, **Without margins**, **By the timetable**,
+  **Dwell [s]**, **Dwell by the timetable [s]** and **Maximum speed [km/h]**, with a **Total** row.
+- A cell that could not be calculated shows the reason: *vehicle not approved*, *permitted speed 0 km/h*, *no line data*,
   *fewer than 2 stops* or *train longer than the line*.
-- **Export scenario matrix to CSV** writes every scenario with its legs and scheduled values to one CSV file
+- **Export CSV…** writes every scenario with its sections and scheduled values to one CSV file
   (see [File formats](10-file-formats.md#scenario-matrix-csv)).
 
-![Scenario matrix panel with the legs of the selected cell](../img/07-scenario-matrix.png)
+![Panel Scenario matrix with the sections of the selected cell](../img/07-scenario-matrix.png)
 
 The matrix is saved in the project. When the stops, vehicles, speed profiles or the alignment change, the panel
-says *These results are out of date…* and offers **Re-run**, which opens the dialog with the last selection.
-The old numbers stay visible until then. A note under the legs table explains when the scheduled journey had to
+says *Out of date: the stops, vehicles, permitted speeds or the alignment changed after the calculation.* and offers
+**Calculate again…**, which opens the window with the last selection. Until then the old numbers stay visible in grey
+and cannot be exported. A note under the table of the sections explains when the scheduled journey had to
 be made longer than the rounded time so that no leg is shorter than its raw running time.
 
-A matrix cannot be started while a simulation or a batch is running (*Wait for the running calculation to
-finish*).
+The scenarios cannot be started while another calculation is running (*Wait until the running calculation finishes*).
 
-## Vehicle report
+## Run report
 
-1. Click **Vehicle Report** on the **Simulation** tab and choose a vehicle from the menu. The central view
-   shows the **Report** page.
+1. Click **Report** on the **Simulation** tab and choose a vehicle from the menu. The **Report** page opens in the
+   middle of the window.
 2. Read the run summary (total travel time, average speed, maximum speed), the energy summary (**Traction
    [kWh]**, **Braking [kWh]**), the arrival, departure and dwell times at every stop, and the table of the run in
    10 m steps: chainage, time, speed, acceleration, tractive force, braking force and resistance.
-3. To save it, click **Export Vehicle Report**, choose the vehicle and the file type: Text, PDF, Markdown,
+3. To save it, click **Export**, choose the vehicle and the file type: Text, PDF, Markdown,
    LaTeX or CSV. The CSV contains only the table of the run, with every computed point instead of every tenth.
 
-![Vehicle report on the Report page](../img/07-vehicle-report.png)
+![Run report of a vehicle on the Report page](../img/07-vehicle-report.png)
 
 ---
 
-[Contents](index.md) · Previous: [Vehicles, stops and timetable margins](06-vehicles-and-stops.md) · Next: [Batch processing and variant comparison](08-batch.md)
+[Contents](index.md) · Previous: [Vehicles, stops and timetable margins](06-vehicles-and-stops.md) · Next: [Batch calculation and comparison of variants](08-batch.md)

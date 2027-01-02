@@ -716,7 +716,9 @@ Rounding: latitude and longitude 7 decimals, easting and northing 3, kilometres 
 - `batch_runner.py` - isolated per-variant execution and the QThread worker/controller running a batch
 - `batch_results.py` - holds the most recently run batch's results, outside the live project data
 - `batch_dialog.py` - batch configuration modal (track sources, stopping patterns, approaches, sensitivity, output)
-- `batch_progress.py` - progress dialog shown while a batch runs and while the archive is packaged
+- `messages.py` - message windows, messages in panels and empty states, with the signs of the COYPU UI manual
+- `result_state.py` - which inputs changed after a result was calculated
+- `input_check.py` - marks typed values that are not usable numbers and keeps the window open
 - `variant_dashboard.py` - overlay plots and comparison tables for the Variant Comparison Dashboard
 - `report_formats.py` - renders a report's lines to Text, Markdown, LaTeX, CSV or PDF
 - `batch_export.py` - assembles a batch's reports, protocols and comparison data into one ZIP archive

@@ -233,3 +233,18 @@ def testCzechUsesVzorForAStoppingPattern():
     for key in ("activeStopPattern", "stopsPatternTooFew", "batchAddProjectPatterns", "matrixPatterns"):
         assert "vzorec" not in czech[key].lower() and "vzorce" not in czech[key].lower(), key
         assert "vzor" in czech[key].lower(), key
+
+
+# Cant and its deficiency have one pair of symbols in the whole German interface
+def testGermanUsesOneSetOfSymbols():
+    german = loadLocale("de.json")
+    wrong = [key for key, value in german.items()
+             if isinstance(value, str) and re.search(r"\bu_f|u<sub>f</sub>|^u$|\bu \+", value)]
+    assert not wrong
+    assert (german["symbolCant"], german["symbolDeficiency"]) == ("D", "I")
+
+
+# One thing has one name
+def testGermanNamesTheDesignApproachInOneWay():
+    german = loadLocale("de.json")
+    assert not [key for key, value in german.items() if isinstance(value, str) and "Bemessungsans" in value]

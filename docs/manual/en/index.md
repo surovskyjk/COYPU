@@ -14,9 +14,9 @@ from an XML TTP file), and COYPU:
   times,
 - compares many variants in one batch run and exports reports, LandXML and a `.coypu` project file.
 
-The application window title reads *COYPU - Cant Optimizer for Yielding of Potential and Utilization*. The
-interface is available in English, Czech and German (**Settings** tab › **Language** group). The screenshots
-in this manual show the English interface.
+The name COYPU stands for *Cant Optimizer for Yielding of Potential and Utilization*. The full name of this
+application is **COYPU Speed**. The interface is available in English, Czech and German (**Look** › **Language**,
+at the right end of the ribbon). The screenshots in this manual show the English interface.
 
 ## Where COYPU sits in the COYPU family
 
@@ -33,13 +33,13 @@ in this manual show the English interface.
 
 1. [Installation](01-installation.md) – system requirements, download, first start, settings, update, uninstall
 2. [Quick start](02-quick-start.md) – from an empty window to a first travel time
-3. [Main window, loading data and the map](03-loading-and-map.md) – ribbon, panels, LandXML and XML TTP import, map
-4. [Cant design and speed profiles](04-cant-design.md) – norm limits, design approach, design and as-built calculation, geometry report
-5. [Alignment optimisation](05-optimisation.md) – lateral slew envelope, optimisation modes, slew report
-6. [Vehicles, stops and timetable margins](06-vehicles-and-stops.md) – vehicle settings and catalog, stopping patterns Os / Sp / Ex, margins
-7. [Run simulation, plots and travel times](07-simulation.md) – simulation, kinematics plots, track statistics, scenario matrix, vehicle reports
-8. [Batch processing and variant comparison](08-batch.md) – batch configuration, presets, dashboard, ZIP export
-9. [Projects, exports and settings](09-projects-and-exports.md) – `.coypu` projects, recovery, LandXML export, presets, shortcuts, themes
+3. [Main window, loading data and the map](03-loading-and-map.md) – ribbon, steps of the work, track sheet, LandXML and XML TTP import, map
+4. [Cant design and speed profiles](04-cant-design.md) – limits, design approach, design and as-built calculation, geometry report
+5. [Alignment optimisation](05-optimisation.md) – limit of the lateral shift, what can be changed, overview of the shifts
+6. [Vehicles, stops and timetable margins](06-vehicles-and-stops.md) – vehicles and their catalogue, stopping patterns Os / Sp / Ex, margins
+7. [Calculation of the run, charts and running times](07-simulation.md) – calculation of the run, run charts, line statistics, scenario matrix, run reports
+8. [Batch calculation and comparison of variants](08-batch.md) – choice of the variants, presets, comparison, ZIP export
+9. [Projects, exports and settings](09-projects-and-exports.md) – `.coypu` projects, backups, LandXML export, presets, shortcuts, look of the application
 10. [File formats](10-file-formats.md) – every file COYPU reads or writes
 11. [Troubleshooting and FAQ](11-troubleshooting.md) – error messages and common problems
 

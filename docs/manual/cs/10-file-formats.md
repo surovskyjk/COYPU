@@ -6,16 +6,16 @@ Tato kapitola uvádí soubory, které COYPU čte a zapisuje. Všechny textové s
 
 | Přípona | Obsah | Čtení | Zápis |
 |---|---|---|---|
-| `.xml` | osa v LandXML | **Projekt** › **Otevřít** / **Připojit** › **LandXML**, zdroje trati v dávce | **Projekt** › **Export** › **LandXML** |
-| `.xml` | traťové rychlosti XML TTP | **Projekt** › **Otevřít** / **Připojit** › **XML TTP** | – |
-| `.coypu` | projekt COYPU | **Otevřít**, **Nedávné projekty** | **Uložit**, **Uložit jako** |
-| `.coypu.bak` | záložní snímek | při spuštění, po potvrzení | každých pět minut, dokud existují neuložené změny |
-| `.csv` | mezní hodnoty, ručně zadané rychlosti, vozidla, zastávky | tlačítka pro import v dialozích | tlačítka pro export v dialozích |
+| `.xml` | osa v LandXML | **Projekt** › **Načíst data** nebo **Připojit**, **Výpočet variant** › **Trať** | **Projekt** › **Export LandXML…** |
+| `.xml` | traťové rychlosti XML TTP | **Projekt** › **Načíst data** nebo **Připojit** | – |
+| `.coypu` | projekt COYPU | **Otevřít…**, **Nedávné** | **Uložit**, **Uložit jako…** |
+| `.coypu.bak` | záloha neuložené práce | při spuštění, po potvrzení | každých pět minut, dokud existují neuložené změny |
+| `.csv` | mezní hodnoty, ručně zadané rychlosti, vozidla, zastávky | tlačítka pro načtení v oknech | tlačítka pro export v oknech |
 | `.csv` | reporty, matice scénářů, přehled posunů, data grafů | – | exportní příkazy |
 | `.txt`, `.pdf`, `.md`, `.tex` | reporty | – | export reportů |
 | `.png`, `.svg` | grafy | – | místní nabídka grafu, archiv ZIP dávky |
-| `.json` | předvolby, předvolby dávky | **Import** (**Předvolby**), **Načíst předvolbu...** | **Export** (**Předvolby**), **Uložit předvolbu...** |
-| `.zip` | výsledky dávky | – | **Dávka** › **Export ZIP** |
+| `.json` | předvolby, předvolby dávky | **Zobrazení** › **Předvolby** › **Načíst předvolby…**, **Načíst předvolbu…** | **Zobrazení** › **Předvolby** › **Exportovat předvolby…**, **Uložit předvolbu…** |
+| `.zip` | výsledky dávky | – | **Dávka** › **Export ZIP…** |
 
 ## LandXML
 
@@ -38,11 +38,11 @@ Soubory XML TTP se rozpoznávají podle kořenového elementu `ArrayOfTab6b`. CO
 polohu z elementu `umisteni` (km, desetinná čárka je dovolena) a jeho rychlost z `rychlostnikN` (km/h).
 Záznamy, které nejsou čísly, se přeskočí.
 
-## Tabulky mezních hodnot (CSV)
+## Mezní hodnoty (CSV)
 
-**Nastavení pro GPK** › **Exportovat do CSV** zapíše všechny čtyři tabulky do jednoho souboru s čárkou jako
+**Mezní hodnoty GPK** › **Exportovat do CSV…** zapíše všechny čtyři tabulky do jednoho souboru s čárkou jako
 oddělovačem. První řádek je hlavička `Section,Col1,Col2,Col3,Col4,Col5,Col6,Col7,Col8`. Každý další řádek
-začíná názvem tabulky a pokračuje sloupci této tabulky v pořadí jako v dialogu:
+začíná názvem tabulky a pokračuje sloupci této tabulky v pořadí jako v okně:
 
 | První sloupec | Další sloupce |
 |---|---|
@@ -61,19 +61,18 @@ nLin,0,80,10,500,6,500,6,400
 nILin,0,160,10,4,4
 ```
 
-**Načíst z CSV** čte stejné uspořádání. Řádky neznámé tabulky nebo s příliš malým počtem sloupců se přeskočí;
+**Načíst z CSV…** čte stejné uspořádání. Řádky neznámé tabulky nebo s příliš malým počtem sloupců se přeskočí;
 tabulka, která v souboru nemá žádný řádek, si ponechá své současné hodnoty.
 
 ## Ručně zadané rychlosti (CSV)
 
-**Nastavení rychlostí** › **Exportovat do CSV** zapíše hlavičku `Station,Speed` a jeden řádek pro každé
-omezení: staničení [km] a rychlost [km/h]. **Načíst z CSV** přeskočí první řádek a z každého dalšího řádku
+**Ručně zadané rychlosti** › **Exportovat do CSV…** zapíše hlavičku `Station,Speed` a jeden řádek pro každé
+omezení: staničení [km] a rychlost [km/h]. **Načíst z CSV…** přeskočí první řádek a z každého dalšího řádku
 načte první dva sloupce.
 
 ## Vozidlo (CSV)
 
-Každé vozidlo katalogu je jeden soubor s čárkou jako oddělovačem ve složce `vehicles`; **Exportovat vozidlo do
-CSV** a **Importovat vozidlo z CSV** v dialogu **Nastavení parametrů vozidla** používají stejný formát. První
+Každé vozidlo katalogu je jeden soubor s čárkou jako oddělovačem ve složce `vehicles`; **Exportovat vozidlo do CSV…** a **Načíst vozidlo z CSV…** v okně **Vozidla** používají stejný formát. První
 řádek je hlavička `Section,Col1,Col2,Col3,Col4,Col5,Col6`. Další řádky:
 
 | První sloupec | Další sloupce | Význam |
@@ -106,7 +105,7 @@ rychlost je horní mez posledního pásma `Trac`. Liší-li se řádek `Meta` od
 
 ## Zastávky (CSV)
 
-**Nastavení zastávek** › **Exportovat do CSV** zapíše tuto hlavičku a jeden řádek pro každou zastávku:
+**Zastávky** › **Exportovat do CSV…** zapíše tuto hlavičku a jeden řádek pro každou zastávku:
 
 ```csv
 stopName,stationingKm,dwellTimeS,municipalityName,population,stopInOs,stopInSp,stopInEx
@@ -123,7 +122,7 @@ Netřeba,7.611,30,,,1,0,0
 | `municipalityName`, `population` | nepovinné; počet obyvatel řídí automatické pravidlo pro Sp |
 | `stopInOs`, `stopInSp`, `stopInEx` | `1` = zastávka je ve vzoru, `0` = není |
 
-**Načíst z CSV** (a **Přidat zastavovací vzor...** v dávce) je tolerantní:
+**Načíst z CSV…** (a **Přidat zastavovací vzor…** v dávce) je tolerantní:
 
 - oddělovač se rozpozná sám: středník, tabulátor nebo čárka; desetinná čárka je přípustná,
 - na pořadí sloupců nezáleží a přijímají se i jiné podoby hlavičky, například `name`, `chainage`, `km`,
@@ -132,7 +131,7 @@ Netřeba,7.611,30,,,1,0,0
 - příznaky vzorů mohou být `1`/`0`, `true`/`false`, `yes`/`no`, `ano`/`ne`, `x`; prázdný příznak znamená, že
   rozhodne automatické pravidlo (viz [Zastávky a zastavovací vzory](06-vehicles-and-stops.md#zastávky-a-zastavovací-vzory));
   příznak, který je s pravidlem v rozporu, se zachová jako ruční změna,
-- chybějící doba stání se nahradí hodnotou **Výchozí doba stání [s]**,
+- chybějící doba stání se nahradí hodnotou **Výchozí doba pobytu [s]**,
 - soubor bez rozpoznatelné hlavičky se čte ve starším formátu: staničení [km], doba stání [s], název, například:
 
   ```csv
@@ -143,7 +142,7 @@ Netřeba,7.611,30,,,1,0,0
 
 ## Matice scénářů (CSV)
 
-**Exportovat matici scénářů do CSV** (výchozí název `scenario_matrix.csv`) zapíše jeden řádek pro každý úsek
+**Exportovat CSV…** (výchozí název `scenario_matrix.csv`) zapíše jeden řádek pro každý úsek
 každého scénáře (a jeden řádek pro scénář bez úseků). Prvních 13 sloupců popisuje scénář a opakuje se na každém
 jeho řádku, posledních 8 popisuje úsek:
 
@@ -176,13 +175,13 @@ souřadnicemi), `chainageMap`, `keyPoints`, `stops`, `stopPatterns`, `speedProfi
 `travelTimes` (matice scénářů; `status` je `missing`, pokud matice nebyla spuštěna, a `stale`, pokud je
 zastaralá). COYPU sám tuto položku nikdy nečte.
 
-Záložní snímek (`.coypu.bak`) má stejný formát.
+Záloha (`.coypu.bak`) má stejný formát.
 
 ## Předvolby a předvolby dávky
 
-- **Předvolby** (karta **Nastavení**) jsou soubory JSON s rozvržením okna, motivem, jednotkami, seznamem příkazů
-  s aliasy a zkratkami, nastavením plovoucího příkazového vstupu a katalogovými názvy vozidel.
-- **Předvolby dávky** (**Uložit předvolbu...** v dialogu **Dávkové zpracování**) jsou soubory JSON s celou
+- **Předvolby** (karta **Zobrazení**) jsou soubory JSON s rozvržením okna, motivem, jednotkami, seznamem psaných
+  příkazů a zkratek, nastavením malého příkazového pole a katalogovými názvy vozidel.
+- **Předvolby dávky** (**Uložit předvolbu…** v okně **Výpočet variant**) jsou soubory JSON s celou
   konfigurací dávky, včetně cest k souborům LandXML a zastávek každého zastavovacího vzoru.
 
 ## Reporty

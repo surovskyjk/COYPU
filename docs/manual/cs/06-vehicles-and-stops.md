@@ -2,63 +2,63 @@
 
 [Obsah](index.md) · Předchozí: [Optimalizace osy](05-optimisation.md) · Další: [Simulace jízdy, grafy a jízdní doby](07-simulation.md)
 
-Než lze jízdu simulovat, potřebuje COYPU vlaky (až pět vozidel) a zastávky. Obojí se nastavuje na kartě
-**Simulace** ve skupině **Konfigurace** a obojí se ukládá do projektu.
+Než lze jízdu spočítat, potřebuje COYPU vlaky (až pět vozidel) a zastávky. Obojí se nastavuje na kartě **Simulace**
+nebo kroky **Vozidlo** a **Zastávky** vlevo a obojí se ukládá do projektu.
 
-| Tlačítko | Dialog | Zkratka |
+| Tlačítko | Okno | Zkratka |
 |---|---|---|
-| **Vozidla** | **Nastavení parametrů vozidla** | – |
-| **Katalog** | **Katalog vozidel** | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
-| **Zastávky** | **Nastavení zastávek** | – |
-| **Jízdní řádové rezervy** | **Jízdní řádové rezervy** | – |
-| **m/s m** / **km/h km** | přepíná jednotky rychlostí a vzdáleností v grafech, statistice a reportech mezi m/s a m (výchozí) a km/h a km; tlačítko ukazuje aktivní jednotky | – |
+| **Vozidla…** | **Vozidla** | – |
+| **Katalog…** | **Katalog vozidel** | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
+| **Zastávky…** | **Zastávky** | – |
+| **Rezervy…** | **Rezervy jízdního řádu** | – |
 
-**Vozidla**, **Zastávky** a **Jízdní řádové rezervy** jsou také na kartě **Nastavení** ve skupině
-**Konfigurace**.
+Jednotky rychlostí a vzdáleností v grafech, statistice a reportech zvolíte ve **Vzhled** › **Jednotky**: km/h a km
+(výchozí) nebo m/s a m.
 
-## Nastavení vozidel
+## Vozidla
 
-1. Klikněte na **Vozidla** (nebo na krok **4. Vozidla** v panelu **Postup práce**). Otevře se dialog
-   **Nastavení parametrů vozidla**.
-2. Nastavte **Počet vozidel:** (1 až 5). Každé vozidlo má vlastní kartu **Vozidlo 1**, **Vozidlo 2**, … Nová karta
-   začíná jako kopie poslední karty.
-3. Na každé kartě zvolte vozidlo v seznamu **Katalog:**, nebo ponechte **-- Ruční zadání --** a hodnoty zadejte.
-4. Klikněte na **OK**. Krok **4. Vozidla** v panelu **Postup práce** zezelená.
+Okno **Vozidla** uvádí vlevo vozidla projektu (**V projektu**) a pod nimi **Katalog**. Hodnoty a graf vybraného vozidla
+jsou vpravo.
 
-![Dialog Nastavení parametrů vozidla se třemi vozidly po načtení základní trojice](../img/06-vehicle-settings.png)
+1. Klikněte na **Vozidla…** nebo na krok **Vozidlo**.
+2. Chcete-li vozidlo přidat, vyberte ho v části **Katalog** a klikněte na **Přidat**. **Hledat vozidlo** seznam zúží.
+   **Nahradit zobrazené** dá zobrazenému vozidlu projektu hodnoty vybraného vozidla z katalogu.
+3. **Kopírovat** přidá kopii zobrazeného vozidla, **Odebrat** ho odstraní. Projekt má jedno až pět vozidel.
+4. Podle potřeby změňte hodnoty vpravo.
+5. Klikněte na **Použít vozidla**.
 
-**Načíst základní trojici** nastaví přesně tři vozidla z katalogu: **DMU BR 650 (CD 840)**, **Generic BEMU**
+![Okno Vozidla se třemi základními vozidly](../img/06-vehicle-settings.png)
+
+**Načíst tři základní vozidla** nastaví přesně tři vozidla z katalogu: **DMU BR 650 (CD 840)**, **Generic BEMU**
 a **Expres (230 km/h)**. Protože přepíše vozidla 1 až 3 a odstraní všechna další, nejprve si vyžádá potvrzení.
 Název, který v katalogu chybí, se ohlásí a příslušné vozidlo zůstane beze změny.
 
-**Procházet katalog...** otevře **Katalog vozidel** (viz níže) a zvolené vozidlo přiřadí otevřené kartě.
+Hodnota, která není číslo, se označí červeně s hlášením pod ní a okno zůstane otevřené, dokud ji neopravíte.
 
-### Pole karty vozidla
+### Hodnoty vozidla
 
 | Pole | Význam |
 |---|---|
-| **Katalog:** | Vozidlo z katalogu, nebo **-- Ruční zadání --**. Volba vozidla z katalogu vyplní všechna pole. |
-| **Název vozidla:** | Název použitý v grafech, statistice, reportech a matici scénářů. |
-| **Maximální rychlost vlaku [km/h]** | Nejvyšší rychlost vozidla. |
+| **Název vozidla** | Název použitý v grafech, statistice, reportech a matici scénářů. |
+| **Největší rychlost vlaku [km/h]** | Nejvyšší rychlost vozidla. |
 | **Hmotnost [t]** | Hmotnost vlaku. |
 | **Délka [m]** | Délka vlaku. Rychlostní omezení platí, dokud jím neprojede celý vlak. |
-| **Brzdné zpomalení [m/s2]:** | Konstantní zpomalení zjednodušeného modelu brzdění, včetně odporů. |
+| **Brzdné zpomalení [m/s²]** | Konstantní zpomalení zjednodušeného modelu brzdění, včetně odporů. Nejméně 0,01 m/s². |
 | **Počáteční rychlost [km/h]**, **Koncová rychlost [km/h]** | Rychlost na začátku a na konci simulované trati (0 = rozjezd z klidu a zastavení). |
-| **Max. nedostatek převýšení I [mm]:** | Nejvyšší nedostatek převýšení, pro který je vozidlo schváleno. Rozhoduje, na kterých rychlostních profilech smí vozidlo jet (viz [Rychlostní profily a schválení vozidel](07-simulation.md#rychlostní-profily-a-schválení-vozidel)). |
-| **Rychlostní profil pro jízdu** | **Podle aktivního rychlostního profilu** (výchozí), **Ručně zadané rychlosti** (tabulka z **Geometrie** › **Rychlosti**) nebo **Neomezená rychlost**. |
-| **Popis směru vpřed (rostoucí staničení):**, **Popis opačného směru (klesající staničení):** | Volitelné názvy obou směrů. Zůstanou-li prázdné, zní *výchozí zastávka → cílová zastávka*. |
+| **Největší nedostatek převýšení I [mm]** | Nejvyšší nedostatek převýšení, pro který je vozidlo schváleno. Rozhoduje, na kterých rychlostních profilech smí vozidlo jet (viz [Rychlostní profily a schválení vozidel](07-simulation.md#rychlostní-profily-a-schválení-vozidel)). |
+| **Dovolené rychlosti pro jízdu** | **Podle volby na kartě Simulace** (výchozí), **Ručně zadané rychlosti** (tabulka z **Geometrie** › **Ruční rychlosti…**) nebo **Bez omezení**. V části **Dovolené rychlosti a názvy jízd**. |
+| **Název jízdy po směru staničení**, **Název jízdy proti směru staničení** | Volitelné názvy obou směrů. Zůstanou-li prázdné, zní *výchozí zastávka → cílová zastávka*. |
 
-**Importovat vozidlo z CSV** a **Exportovat vozidlo do CSV** čtou a zapisují jedno vozidlo ve formátu CSV
+**Načíst vozidlo z CSV…** a **Exportovat vozidlo do CSV…** čtou a zapisují jedno vozidlo ve formátu CSV
 vozidla (viz [Formáty souborů](10-file-formats.md#vozidlo-csv)).
 
-Sbalitelná část **Křivka tažné síly F(v)** vykresluje tažnou sílu vozidla v závislosti na rychlosti.
-**Pokročilé (koeficienty)** ukazuje tabulky, ze kterých křivka vychází:
+Graf ukazuje tažnou sílu vozidla v závislosti na rychlosti. **Koeficienty odporu a trakce** otevřou tabulky, ze kterých křivka vychází:
 
 - **Jízdní odpor vozidla** – součinitele **Koeficient A**, **Koeficient B** a **Koeficient C** měrného jízdního
   odporu o = A + B·v + C·v² [N/kN], v v km/h,
-- **Trakční parametry vozidla** – rychlostní pásma (**V_od [km/h]**, **V_do [km/h]**) se součiniteli tažné síly
+- **Trakční parametry vozidla** – rychlostní pásma (**V od [km/h]**, **V do [km/h]**) se součiniteli tažné síly
   F = b0 + b1·v + b2·v² [kN],
-- **Parametry vozidla** – **Součinitel rotující hmoty**, **Hmotnost vozidla** [t] a **Délka vlaku [m]**.
+- **Parametry vozidla** – **Součinitel rotujících hmot**, **Hmotnost [t]** a **Délka vlaku [m]**.
 
 ### Katalog vozidel
 
@@ -75,16 +75,13 @@ Všechna čtyři mají brzdné zpomalení 0,45 m/s².
 
 Vlastní vozidlo přidáte tak, že jeho soubor CSV umístíte do složky `vehicles` vedle `COYPU.exe` (pokud složka
 neexistuje, vytvořte ji). Soubor se stejným názvem jako dodaný soubor ho nahradí. Katalog se čte při spuštění;
-kliknutím na **Znovu načíst** v **Katalogu vozidel** složku přečtete znovu bez restartu.
+kliknutím na **Načíst znovu složku** v okně **Katalog vozidel** složku přečtete znovu bez restartu.
 
-1. Na kartě **Simulace** klikněte na **Katalog** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>), nebo v dialogu
-   **Nastavení parametrů vozidla** na **Procházet katalog...**.
-2. V seznamu vlevo vyberte vozidlo. Karty ukazují **Maximální rychlost vlaku [km/h]**, **Hmotnost [t]**,
-   **Délka [m]**, **Brzdné zpomalení [m/s2]:** a **Maximální tažná síla [kN]** a graf ukazuje křivku tažné síly.
-3. Byl-li katalog otevřen z dialogu **Nastavení parametrů vozidla**, kliknutím na **Přiřadit aktivnímu vozidlu**
-   použijete vybrané vozidlo na otevřené kartě. Otevřený z pásu karet slouží katalog jen k prohlížení.
+**Katalog…** na kartě **Simulace** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>) slouží jen k prohlížení. Vyberte
+vozidlo v seznamu vlevo: karty ukazují jeho hlavní hodnoty a graf jeho tažnou sílu. Chcete-li vozidlo použít v projektu,
+otevřete **Vozidla…**.
 
-![Katalog vozidel s křivkou tažné síly vybraného vozidla](../img/06-vehicle-catalog.png)
+![Okno Katalog vozidel s tažnou silou vybraného vozidla](../img/06-vehicle-catalog.png)
 
 ## Zastávky a zastavovací vzory
 
@@ -94,39 +91,41 @@ počet obyvatel a zaškrtnutí pro každý ze tří zastavovacích vzorů:
 | Vzor | Popisek | Které zastávky obsahuje |
 |---|---|---|
 | **Os** | **Os (osobní)** | Ve výchozím stavu všechny zastávky. |
-| **Sp** | **Sp (spěšný)** | Obě koncové zastávky a každou zastávku, jejíž počet obyvatel dosahuje **Práh obyvatel pro Sp:** (ve výchozím stavu 2000), dokud je zaškrtnuto **Automaticky**. |
+| **Sp** | **Sp (spěšný)** | Obě koncové zastávky a každou zastávku, jejíž počet obyvatel dosahuje **Počet obyvatel pro Sp od** (ve výchozím stavu 2000), dokud je zaškrtnuto **Automaticky**. |
 | **Ex** | **Ex (expres)** | Obě koncové zastávky a zastávky, které zaškrtnete sami. |
 
 Koncové zastávky jsou zastávky s nejnižším a nejvyšším staničením. Aktivní vzor je ten, který používají
 simulace, mapa a statistika. Vzor potřebuje alespoň dvě zastávky.
 
-1. Klikněte na **Zastávky** (nebo na krok **3. Zastávky** v panelu **Postup práce**). Otevře se dialog
-   **Nastavení zastávek**.
-2. Kliknutím na **Načíst z CSV** načtěte soubor zastávek, nebo pro každou zastávku klikněte na **Přidat řádek**
-   a vyplňte **Název zastávky**, **Staničení [km]** a **Doba stání [s]**. **Odebrat řádek** smaže vybraný řádek.
+1. Klikněte na **Zastávky…** nebo na krok **Zastávky**. Otevře se okno **Zastávky**.
+2. Kliknutím na **Načíst z CSV…** načtěte soubor zastávek, nebo pro každou zastávku klikněte na **Přidat řádek**
+   a vyplňte **Název zastávky**, **Staničení [km]** a **Doba pobytu [s]**. **Odebrat řádek** smaže vybraný řádek.
 3. Volitelně vyplňte **Obec** a **Počet obyvatel**; vzor Sp se řídí počtem obyvatel.
 4. Zkontrolujte zaškrtnutí ve sloupcích **Os**, **Sp** a **Ex**. Zaškrtnutí, které ve sloupci **Sp** nebo **Ex**
    změníte ručně, je ruční změna: zobrazí se kurzívou (bublinová nápověda *Ruční změna*) a automatické
    pravidlo ho ponechá.
-5. Zvolte **Aktivní zastavovací vzor:**. **Zastávek ve vzoru:** ukazuje počty, například *Os 6 · Sp 2 · Ex 2*.
-6. Klikněte na **OK**.
+5. Zvolte **Aktivní zastavovací vzor**. **Zastávek ve vzoru** ukazuje počty, například *Os 6 · Sp 2 · Ex 2*.
+6. Klikněte na **Použít zastávky**.
 
-![Dialog Nastavení zastávek se šesti zastávkami načtenými ze souboru CSV](../img/06-stops-settings.png)
+![Okno Zastávky se šesti zastávkami](../img/06-stops-settings.png)
 
 Další ovládací prvky:
 
-- **Výchozí doba stání [s]** (ve výchozím stavu 30 s) je doba stání nových řádků a načtených řádků bez ní.
-- **Práh obyvatel pro Sp:** a **Automaticky** – zrušením zaškrtnutí **Automaticky** budete sloupec Sp upravovat
+- **Výchozí doba pobytu [s]** (ve výchozím stavu 30 s) je doba stání nových řádků a načtených řádků bez ní.
+- **Počet obyvatel pro Sp od** a **Automaticky** – zrušením zaškrtnutí **Automaticky** budete sloupec Sp upravovat
   jen ručně.
 - **Zrušit ruční změny** odstraní všechna ruční zaškrtnutí Sp a Ex a znovu použije automatická pravidla.
-- **Exportovat do CSV** zapíše tabulku ve formátu CSV zastávek (viz [Formáty souborů](10-file-formats.md#zastávky-csv)).
+- **Exportovat do CSV…** zapíše tabulku ve formátu CSV zastávek (viz [Formáty souborů](10-file-formats.md#zastávky-csv)).
 
-Má-li některý vzor méně než dvě zastávky, **OK** se zeptá *Tyto vzory mají méně než 2 zastávky: … Přesto
-uložit?*. **OK** bez jakékoli změny neudělá nic. Změní-li se zastávky nebo aktivní vzor a simulace už existuje,
-simulace se spustí znovu.
+Staničení nebo doba pobytu, která není číslo, se označí červeně, hlášení pod tabulkou uvede řádek a okno zůstane
+otevřené, dokud ji neopravíte.
+
+Má-li některý vzor méně než dvě zastávky, COYPU se zeptá *Tyto vzory mají méně než 2 zastávky: … Chcete je přesto
+uložit?*. **Použít zastávky** bez jakékoli změny neudělá nic. Změní-li se zastávky nebo aktivní vzor a jízda už je
+spočítána, spočítá se znovu.
 
 Aktivní vzor lze přepnout také seznamem **Zastavovací vzor** na kartě **Simulace**, který ukazuje počet
-zastávek každého vzoru (například *Os (osobní) (zastávky: 6)*).
+zastávek každého vzoru (například *Os, 6 zastávek*).
 
 Každá zastávka dostane trvalý identifikátor (`s001`, `s002`, …), který se úpravou řádku nemění. Při načtení
 souboru CSV si řádky, které odpovídají existující zastávce názvem a staničením s přesností 1 m, svůj
@@ -137,16 +136,16 @@ identifikátor ponechají.
 COYPU vykazuje dvě jízdní doby: čistou jízdní dobu ze simulace a jízdní dobu podle jízdního řádu s jízdními
 řádovými rezervami. Rezervy se nastavují pro každý zastavovací vzor zvlášť.
 
-1. Na kartě **Simulace** klikněte na **Jízdní řádové rezervy**. Otevře se dialog **Jízdní řádové rezervy**.
+1. Na kartě **Simulace** klikněte na **Rezervy…**. Otevře se okno **Rezervy jízdního řádu**.
 2. Pro každý vzor (**Os (osobní)**, **Sp (spěšný)**, **Ex (expres)**) nastavte **Rezerva [%]** (výchozí 5,00),
    **Rezerva [min/100 km]** a **Pevná rezerva [min]** (výchozí 0,00).
-3. Nastavte **Krok zaokrouhlení [min]:** (výchozí 0,50) a **Zaokrouhlení:** (**Na nejbližší krok**, **Nahoru**
+3. Nastavte **Krok zaokrouhlení [min]** (výchozí 0,50) a **Zaokrouhlení** (**Na nejbližší krok**, **Nahoru**
    nebo **Dolů**).
-4. Klikněte na **OK**.
+4. Klikněte na **Použít rezervy**.
 
-![Dialog Jízdní řádové rezervy s výchozími hodnotami](../img/06-timetable-margins.png)
+![Okno Rezervy jízdního řádu s výchozími hodnotami](../img/06-timetable-margins.png)
 
-Jak uvádí dialog, procento se vztahuje na jízdní dobu, ostatní rezervy na celou jízdu; výsledek se zaokrouhlí
+Jak uvádí okno, procento se vztahuje na jízdní dobu, ostatní rezervy na celou jízdu; výsledek se zaokrouhlí
 jednou a rozdělí na úseky. Pro jízdu s jízdní dobou R [s] (bez pobytů), délkou L [km] a dobou pobytů
 v mezilehlých zastávkách D [s] platí:
 
@@ -156,7 +155,7 @@ kde p je **Rezerva [%]**, m je **Rezerva [min/100 km]** a F je **Pevná rezerva 
 krok zaokrouhlení. Každý úsek mezi dvěma zastávkami pak dostane celý počet kroků a nikdy není v jízdním řádu
 kratší než jeho čistá jízdní doba. Nevejdou-li se zaokrouhlené úseky do zaokrouhlené doby jízdy, doba jízdy se
 zvýší na jejich součet. Jízdní doby podle jízdního řádu se počítají z uložených čistých dob, takže změna
-rezervy nevyžaduje novou simulaci.
+rezervy nevyžaduje nový výpočet jízdy.
 
 ---
 

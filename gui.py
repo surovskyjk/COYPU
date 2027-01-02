@@ -18,8 +18,11 @@ import json
 import re
 import unicodedata
 from pathlib import Path
+from xml.etree import ElementTree
 # Local imports
+import messages
 import readfile
+import result_state
 import basemap_key
 import gui_overlay
 from map_viewer import MapWidget
@@ -69,7 +72,6 @@ import landxml_seam
 import number_format
 import plot_widgets
 from batch_dialog import BatchProcessingDialog
-from batch_progress import BatchProgressDialog
 from variant_dashboard import VariantDashboardWidget
 import report_formats
 import batch_export
@@ -314,7 +316,6 @@ class MainWindow(QMainWindow):
         self.batchController.variantFinished.connect(self.onBatchVariantFinished)
         self.batchController.batchFinished.connect(self.onBatchFinished)
         self.batchController.batchFailed.connect(self.onBatchFailed)
-        self.batchProgressDialog = None
         self.batchMergedLandXml = None
 
         # Alignment optimization: the isolated-thread controller, the revert cache and the report window
@@ -337,6 +338,11 @@ class MainWindow(QMainWindow):
         self.simulationController.simulationFinished.connect(self.onSimulationFinished)
         self.simulationController.simulationFailed.connect(self.onSimulationFailed)
         self.simulationController.progressChanged.connect(self.onSimulationProgress)
+        # Inputs the results on screen were calculated with, and the steps whose last calculation failed
+        self.designCalculatedWith = None
+        self.runCalculatedWith = None
+        self.runStartedWith = None
+        self.failedSteps = set()
         self.simulationResultsByProfile = {}
 
         # Scenario matrix on its own isolated thread, results land in dataStorage and the matrix dock
@@ -941,12 +947,14 @@ class MainWindow(QMainWindow):
         self.reportSplitter.addWidget(self.reportGeometryWidget)
         self.reportVehicleTable = pg.TableWidget(sortable=False)
         self.reportSplitter.addWidget(self.reportVehicleTable)
+        self.reportVehicleTable.hide()
         reportLayout.addWidget(self.reportSplitter)
 
         self.centralStack.addWidget(reportPage)
 
         # View 3 is the variant comparison dashboard, populated once a batch has run
         self.variantDashboardWidget = VariantDashboardWidget(self.translationManager.getLanguage(self.currentLanguage))
+        self.variantDashboardWidget.runRequested.connect(self.openBatchProcessing)
         self.centralStack.addWidget(self.variantDashboardWidget)
 
         self.centralStack.currentChanged.connect(lambda index: self.updateStatusFacts())
@@ -1015,7 +1023,11 @@ class MainWindow(QMainWindow):
 
         self.trackStatsWidget = TrackStatisticsWidget(lan)
         self.trackStatsWidget.vehicleCombo.currentIndexChanged.connect(lambda index: self.refreshRunTable())
+        self.sheetWidget.loadRequested.connect(self.openAutodetectXML)
+        self.sheetWidget.openRequested.connect(self.openProject)
         self.runPanel = RunPanel(lan, self.trackStatsWidget)
+        self.elementPanel.recalculateRequested.connect(lambda: self.recalculateStep(workflow_dock.STEP_CANT))
+        self.runPanel.recalculateRequested.connect(lambda: self.recalculateStep(workflow_dock.STEP_RUN))
         addDock("dockTrackStats", self.runPanel, rightArea, self.refreshTrackStatsDock)
         self.dockTrackStats.setTitleBarWidget(self.runPanel.titleBar)
         self.splitDockWidget(self.dockElement, self.dockTrackStats, Qt.Orientation.Vertical)
@@ -1247,24 +1259,22 @@ class MainWindow(QMainWindow):
         self.statusWarningsLabel = QLabel()
         self.statusWarningsLabel.setProperty("warningCount", True)
 
-        # Non modal progress of a running simulation, hidden whenever no run is in flight
-        self.statusSimulationProgress = QProgressBar()
-        self.statusSimulationProgress.setMaximumWidth(140)
-        self.statusSimulationProgress.setTextVisible(False)
-        self.statusSimulationProgress.hide()
-
-        # Cancels a running scenario matrix between two engine passes
-        self.statusMatrixCancelButton = QPushButton(lan.get("matrixCancel", "Cancel matrix"))
-        self.statusMatrixCancelButton.clicked.connect(self.scenarioMatrixController.cancelMatrix)
-        self.statusMatrixCancelButton.setToolTip(lan.get(
-            "matrixCancelTip", "Stops the scenario matrix after the current pass"))
-        self.statusMatrixCancelButton.hide()
+        # Work is reported here and never by a window, with the button that stops it where it can be stopped
+        self.statusProgress = QProgressBar()
+        self.statusProgress.setMaximumWidth(140)
+        self.statusProgress.setTextVisible(False)
+        self.statusProgress.hide()
+        self.stopWorkHandler = None
+        self.statusStopButton = QPushButton(lan.get("workStop", "Stop"))
+        self.statusStopButton.setProperty("compact", True)
+        self.statusStopButton.clicked.connect(lambda checked=False: self.stopWork())
+        self.statusStopButton.hide()
 
         for label in (self.statusEngineLabel, self.statusSystemLabel, self.statusStandardLabel,
                       self.statusWarningsLabel):
             self.statusBarWidget.addWidget(label)
-        self.statusBarWidget.addPermanentWidget(self.statusSimulationProgress)
-        self.statusBarWidget.addPermanentWidget(self.statusMatrixCancelButton)
+        self.statusBarWidget.addPermanentWidget(self.statusProgress)
+        self.statusBarWidget.addPermanentWidget(self.statusStopButton)
         self.statusBarWidget.addPermanentWidget(self.statusChainageLabel)
         self.setEngineStatus(lan.get("statusReady", "Ready"))
         self.updateStatusChainage(None)
@@ -1314,6 +1324,40 @@ class MainWindow(QMainWindow):
                 f"{label}: {number_format.number(stationKm * 1000.0, 1)} {self.distanceUnitLabel()}")
 
     # Render the core engine state in the status bar
+    # Show the progress of a long calculation, and the button that stops it if it has a handler
+    def startWork(self, stepCount, stopHandler=None, stopTip=""):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        self.statusProgress.setMaximum(max(stepCount, 1))
+        self.statusProgress.setValue(0)
+        self.statusProgress.show()
+        self.stopWorkHandler = stopHandler
+        self.statusStopButton.setText(lan.get("workStop", "Stop"))
+        self.statusStopButton.setToolTip(stopTip or lan.get("matrixCancelTip", "Stops after the current pass"))
+        self.statusStopButton.setEnabled(True)
+        self.statusStopButton.setVisible(stopHandler is not None)
+
+    # The engines finish the pass they are in, so the button says that it was heard
+    def stopWork(self):
+        if self.stopWorkHandler is None:
+            return
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        self.statusStopButton.setEnabled(False)
+        self.statusStopButton.setText(lan.get("workStopping", "Stopping…"))
+        self.stopWorkHandler()
+
+    # Words and bar of one finished pass, which is the number of the one that follows
+    def showWork(self, languageKey, fallback, completedCount, totalCount, label=""):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        self.statusProgress.setMaximum(max(totalCount, 1))
+        self.statusProgress.setValue(completedCount)
+        text = lan.get(languageKey, fallback).format(index=min(completedCount + 1, totalCount), count=totalCount)
+        self.setEngineStatus(f"{text}, {label}" if label else text)
+
+    def endWork(self):
+        self.stopWorkHandler = None
+        self.statusProgress.hide()
+        self.statusStopButton.hide()
+
     def setEngineStatus(self, text):
         self.engineStatusText = text
         self.showEngineText(text)
@@ -1524,11 +1568,25 @@ class MainWindow(QMainWindow):
     # Switch the central viewport to the report page
     def showReportView(self):
         self.requestWorkflowRefresh()
+        self.showReportParts()
         # A background refresh rebuilds the text without pulling the user away from their current view
         if self.isReportRefreshSilent:
             return
         self.centralStack.setCurrentIndex(VIEW_REPORT)
         self.showReportAction.setChecked(True)
+
+    # Only a report that exists takes room, two of them stand side by side in halves
+    def showReportParts(self):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        self.reportGeometryWidget.setPlaceholderText(lan.get(
+            "reportEmpty", "No report yet. Create one with Report on the Geometry or the Simulation tab."))
+        hasRunReport = self.reportVehicleTable.columnCount() > 0
+        hasGeometryReport = bool(self.reportGeometryWidget.toPlainText())
+        wasSideBySide = not self.reportVehicleTable.isHidden() and not self.reportGeometryWidget.isHidden()
+        self.reportVehicleTable.setVisible(hasRunReport)
+        self.reportGeometryWidget.setVisible(hasGeometryReport or not hasRunReport)
+        if hasRunReport and hasGeometryReport and not wasSideBySide:
+            self.reportSplitter.setSizes([1000, 1000])
 
     # Switch the central viewport to the variant comparison dashboard
     def showDashboardView(self):
@@ -1621,7 +1679,7 @@ class MainWindow(QMainWindow):
              stats.actualSpeedUnitLabel()),
         ]
         if stats.vehicleCombo.count() > 1:
-            rows.insert(0, (lan.get("vehicle", "Vehicle"), "", self.getVehicleName(vehicleIndex)
+            rows.insert(0, (lan.get("vehicle", "Vehicle"), None, self.getVehicleName(vehicleIndex)
                             or str(vehicleIndex + 1), ""))
         self.runPanel.table.setRows(rows)
 
@@ -1630,6 +1688,71 @@ class MainWindow(QMainWindow):
         if not self.isWorkflowRefreshScheduled:
             self.isWorkflowRefreshScheduled = True
             QTimer.singleShot(0, self.refreshWorkflow)
+
+    def setStepFailed(self, stepKey, hasFailed):
+        (self.failedSteps.add if hasFailed else self.failedSteps.discard)(stepKey)
+        self.requestWorkflowRefresh()
+
+    # What the results on screen were calculated with is unknown in an opened project, so they count as current
+    def adoptCalculatedInputs(self):
+        self.failedSteps.clear()
+        self.designCalculatedWith = result_state.designInputs(self.dataStorage, self.lastCalculationMode == "asBuilt")
+        self.runCalculatedWith = result_state.runInputs(self.dataStorage, self.projectedTrainStops())
+
+    # Names of the inputs that changed after the calculation of a step, empty for a current result
+    def outdatedParts(self, stepKey):
+        if stepKey == workflow_dock.STEP_CANT:
+            if not track_elements.hasValues((self.dataStorage.get("LandXML") or {}).get("cantPossible")):
+                return []
+            calculatedWith, current = self.designCalculatedWith, result_state.designInputs(
+                self.dataStorage, self.lastCalculationMode == "asBuilt")
+        else:
+            if not self.hasRunResults():
+                return []
+            calculatedWith, current = self.runCalculatedWith, result_state.runInputs(
+                self.dataStorage, self.projectedTrainStops())
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        return [lan.get(f"part{part.capitalize()}", part) for part in result_state.changedParts(calculatedWith, current)]
+
+    def hasRunResults(self):
+        return any(track_elements.hasValues(self.dataStorage.get(f"kinematicsStationM_{index}"))
+                   for index in range(vehicle_catalog.MAX_VEHICLES))
+
+    def outdatedText(self, parts):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        return lan.get("outdatedText", "Changed after the calculation: {parts}.").format(parts=", ".join(parts))
+
+    def recalculateStep(self, stepKey):
+        if stepKey == workflow_dock.STEP_RUN:
+            self.calculateTrainSpeed()
+        elif self.lastCalculationMode == "asBuilt":
+            self.calculateGeometryI()
+        else:
+            self.calculateGeometry()
+
+    # An out of date result is not written to a file. True when the result of the step is current
+    def confirmCurrentResults(self, stepKey):
+        parts = self.outdatedParts(stepKey)
+        if not parts:
+            return True
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        if messages.tell(self, lan, messages.KIND_OUTDATED, lan.get("outdatedExport", "The result is out of date"),
+                         f'{self.outdatedText(parts)} {lan.get("outdatedExportText", "Calculate it again before you save it to a file.")}',
+                         actions=((lan.get("calculateAgain", "Calculate again"), True),)):
+            self.recalculateStep(stepKey)
+        return False
+
+    # A command needs a result that is not there yet
+    def tellNoResults(self, stepKey):
+        if not self.requireLine():
+            return
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        action = self.calculateTrainSpeedAction if stepKey == workflow_dock.STEP_RUN else self.calculateGeometryAction
+        if stepKey == workflow_dock.STEP_CANT and track_elements.hasValues(self.dataStorage["LandXML"].get("cantPossible")):
+            action = self.reportGeometryAction
+        if messages.tell(self, lan, messages.KIND_NEWS, lan.get("no_data", "No data available. Calculate values first."),
+                         actions=((action.text(), True),)):
+            action.trigger()
 
     # Places the user should look at, as the panel of the element shows them
     def collectChecks(self):
@@ -1674,8 +1797,7 @@ class MainWindow(QMainWindow):
         vehicles = profile_state.vehicleSettingsList(self.dataStorage)
         names = [self.getVehicleName(index) for index in range(len(vehicles))]
         hasDesign = track_elements.hasValues(lxml.get("cantPossible"))
-        hasRun = any(track_elements.hasValues(self.dataStorage.get(f"kinematicsStationM_{index}"))
-                     for index in range(vehicle_catalog.MAX_VEHICLES))
+        hasRun = self.hasRunResults()
         hasReport = bool(hasDesign and self.lastGeometryReportLines) or bool(
             hasRun and self.lastVehicleReportIndex is not None)
         checkText = lan.get("stepDoneCheck", "Done, {count} to check").format(count=len(checks))
@@ -1694,9 +1816,47 @@ class MainWindow(QMainWindow):
             workflow_dock.STEP_REPORT: (done, doneText) if hasReport
             else (waiting, lan.get("stepReportWaiting", "Not created yet")),
         }
+        # A result that is out of date keeps its numbers and loses its tick
+        outdatedParts = {stepKey: self.outdatedParts(stepKey)
+                         for stepKey in (workflow_dock.STEP_CANT, workflow_dock.STEP_RUN)}
+        outdatedTitle = lan.get("outdatedTitle", "Out of date")
+        for stepKey, parts in outdatedParts.items():
+            if parts:
+                steps[stepKey] = (workflow_dock.STATE_OUTDATED, f'{outdatedTitle}, {", ".join(parts)}')
+        if hasReport and any(outdatedParts.values()):
+            steps[workflow_dock.STEP_REPORT] = (workflow_dock.STATE_OUTDATED, outdatedTitle)
+        for stepKey in self.failedSteps:
+            steps[stepKey] = (workflow_dock.STATE_ERROR, lan.get("stepFailed", "Failed"))
+        if self.simulationController.isRunning():
+            steps[workflow_dock.STEP_RUN] = (workflow_dock.STATE_RUNNING, lan.get("stepRunning", "Running, {index} of {count}").format(
+                index=min(self.statusProgress.value() + 1, self.statusProgress.maximum()), count=self.statusProgress.maximum()))
         self.leftColumn.workflow.setSteps(steps)
+        calculateAgain = lan.get("calculateAgain", "Calculate again")
+        for panel, stepKey, titleText in (
+                (self.elementPanel, workflow_dock.STEP_CANT, lan.get("outdatedCant", "The cant design is out of date")),
+                (self.runPanel, workflow_dock.STEP_RUN, lan.get("outdatedRun", "The run is out of date"))):
+            parts = outdatedParts[stepKey]
+            panel.setOutdated(bool(parts), titleText, self.outdatedText(parts), calculateAgain)
+        self.sheetWidget.setOutdated(bool(outdatedParts[workflow_dock.STEP_CANT]), bool(outdatedParts[workflow_dock.STEP_RUN]))
+        self.refreshEmptyStates(elementCount, hasRun)
         self.elementPanel.setMessages(checks)
         self.updateStatusFacts()
+
+    # What to do first where there is nothing to show yet
+    def refreshEmptyStates(self, elementCount, hasRun):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        hasSpeedFile = track_elements.hasValues(self.dataStorage.get("speedLimits"))
+        self.sheetWidget.setEmpty(not elementCount and not hasSpeedFile)
+        if not elementCount:
+            self.runPanel.setEmpty(lan.get("elementNoLine", "Load the geometry of a line first."))
+        elif hasRun or self.simulationController.isRunning():
+            self.runPanel.setEmpty("")
+        elif any(profile_state.hasProfileData(self.dataStorage, profileKey) for profileKey in profile_state.PROFILE_KEYS):
+            self.runPanel.setEmpty(lan.get("runEmpty", "The run is not calculated yet."), self.calculateTrainSpeedAction,
+                                   lan.get("calculateRunButton", "Calculate the run"))
+        else:
+            self.runPanel.setEmpty(lan.get("runNeedsCant", "The run needs permitted speeds, design the cant first."),
+                                   self.calculateGeometryAction, lan.get("designCantButton", "Design the cant"))
 
     # Map every series toggle action onto the series key used by the plots
     def seriesVisibility(self):
@@ -1958,8 +2118,13 @@ class MainWindow(QMainWindow):
             kartoDataset = self.prepareKartoDataset(payload, True)
             self.projectFileManager.writeProjectArchive(filepath, payload, rawAssets, kartoDataset)
         except Exception as saveError:
-            QMessageBox.critical(self, lan.get("error", "Error"), str(saveError))
-            return False
+            self.setEngineStatus(lan.get("projectNotSaved", "The project was not saved"))
+            nextStep = messages.tellFailure(
+                self, lan, lan.get("projectNotSaved", "The project was not saved"),
+                f'{filepath}\n{lan.get("projectNotSavedText", "Your changes are only in the memory so far.")}', saveError,
+                ((lan.get("saveElsewhere", "Save elsewhere…"), self.saveProjectAs),
+                 (lan.get("tryAgain", "Try again"), lambda: self.writeProjectTo(filepath))))
+            return bool(nextStep and nextStep())
 
         self.currentProjectPath = str(filepath)
         self.recentProjectsStore.rememberProject(filepath)
@@ -1993,7 +2158,10 @@ class MainWindow(QMainWindow):
             payload, rawAssets = self.projectFileManager.readProjectArchive(filepath)
             self.projectFileManager.applyProjectPayload(self, payload, rawAssets)
         except Exception as loadError:
-            QMessageBox.critical(self, lan.get("error", "Error"), str(loadError))
+            if messages.tellUnreadableFile(
+                    self, lan, filepath, loadError,
+                    lan.get("projectUnreadableText", "Choose another project, or a backup of this one.")):
+                QTimer.singleShot(0, self.openProject)
             return False
 
         if adoptPath:
@@ -2001,6 +2169,7 @@ class MainWindow(QMainWindow):
             self.recentProjectsStore.rememberProject(filepath)
 
         self.refreshAfterProjectLoad()
+        self.adoptCalculatedInputs()
         self.clearProjectModified()
         self.showStatusMessage(
             lan.get("statusProjectLoaded", "Project loaded"))
@@ -2089,8 +2258,9 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         lxml = self.dataStorage.get("LandXML", {})
         if len(lxml.get("stationHorizontal", [])) == 0:
-            QMessageBox.warning(self, lan.get("error", "Error"),
-                                lan.get("no_data", "No data available. Calculate values first."))
+            self.requireLine()
+            return
+        if not self.confirmCurrentResults(workflow_dock.STEP_CANT):
             return
 
         filepath, _ = QFileDialog.getSaveFileName(
@@ -2103,15 +2273,13 @@ class MainWindow(QMainWindow):
             elementCount = landxml_exporter.exportAlignmentToFile(
                 filepath, lxml, self.projectMetadata, self.dataStorage.get("settingsData", {}))
         except Exception as exportError:
-            QMessageBox.critical(self, lan.get("error", "Error"), str(exportError))
+            if messages.tellUnwritableFile(self, lan, filepath, exportError):
+                self.exportLandXml()
             return
 
         successText = lan.get("landXmlExportDone", "Alignment exported to LandXML")
         elementsText = lan.get("landXmlExportElements", "Geometry elements")
-        QMessageBox.information(self, lan.get("exportLandXml", "Export Alignment to LandXML..."),
-                                f"{successText}\n{filepath}\n{elementsText}: {elementCount}")
-        self.showStatusMessage(successText)
-        self.setEngineStatus(f"{successText}: {filepath}")
+        self.setEngineStatus(f"{successText}: {filepath}. {elementsText}: {elementCount}")
 
     # Path the background recovery snapshot is written to for the current project
     def recoverySnapshotPath(self):
@@ -2225,6 +2393,7 @@ class MainWindow(QMainWindow):
             self.batchController.cancelBatch()
             self.batchController.waitForFinish()
         if self.optimizationController.isRunning():
+            self.optimizationController.cancelOptimization()
             self.optimizationController.waitForFinish()
         if self.simulationController.isRunning():
             self.simulationController.cancelSimulation()
@@ -2322,9 +2491,8 @@ class MainWindow(QMainWindow):
             "Show the run from the highest chainage towards the lowest, both directions are simulated"))
         self.scenarioMatrixAction.setText(lan.get("scenarioMatrix", "Scenario matrix..."))
         self.scheduleSettingsAction.setText(lan.get("scheduleSettings", "Timetable margins..."))
-        self.statusMatrixCancelButton.setText(lan.get("matrixCancel", "Cancel matrix"))
-        self.statusMatrixCancelButton.setToolTip(lan.get(
-            "matrixCancelTip", "Stops the scenario matrix after the current pass"))
+        if self.statusStopButton.isEnabled():
+            self.statusStopButton.setText(lan.get("workStop", "Stop"))
         self.refreshPatternCombo()
         if self.slewReportWindow is not None:
             self.slewReportWindow.updateTexts(lan)
@@ -2429,9 +2597,31 @@ class MainWindow(QMainWindow):
         if not filepath:
             return None, None
 
-        # Read file content
+        # Read file content, the reader reports a failure as a text in place of the content
         fileContent = readfile.ReadFile().Read(filepath)
+        if fileContent is None or fileContent.startswith("Error"):
+            if messages.tellUnreadableFile(self, self.translationManager.getLanguage(self.currentLanguage),
+                                           filepath, fileContent or ""):
+                return self.getFileContent()
+            return None, None
         return fileContent, Path(filepath).name
+
+    # The file holds nothing this command can use. Another one is chosen with the same command
+    def tellUnusableFile(self, fileName, textKey, fallback, retry, details=""):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        if messages.tellUnreadableFile(self, lan, fileName, details, lan.get(textKey, fallback)):
+            retry()
+
+    # A command that needs a line says so and offers the way to one, True when there is a line
+    def requireLine(self):
+        if track_elements.elementCount(self.dataStorage.get("LandXML") or {}):
+            return True
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        if messages.tell(self, lan, messages.KIND_NEWS, lan.get("needLine", "Load the geometry of the line first"),
+                         lan.get("needLineText", "This command works with the elements of a loaded line."),
+                         actions=((lan.get("loadLineButton", "Load LandXML…"), True),)):
+            self.openAutodetectXML()
+        return False
 
     def openFile(self):
         fileContent, _ = self.getFileContent()
@@ -2449,12 +2639,8 @@ class MainWindow(QMainWindow):
         elif xmlType == 2:
             self.parseXMLTTP(fileContent, fileName)
         else:
-            lan = self.translationManager.getLanguage(self.currentLanguage)
-            err = QMessageBox()
-            err.setWindowTitle(lan["error"])
-            err.setText(lan.get("unknown_xml_file", "Unknown XML file format."))
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+            self.tellUnusableFile(fileName, "unknown_xml_file", "Unknown XML format. Choose a LandXML or an XML TTP file.",
+                                  self.openAutodetectXML)
 
     def appendAutodetectXML(self):
         fileContent, fileName = self.getFileContent()
@@ -2467,12 +2653,8 @@ class MainWindow(QMainWindow):
         elif xmlType == 2:
             self.appendXMLTTPContent(fileContent, fileName)
         else:
-            lan = self.translationManager.getLanguage(self.currentLanguage)
-            err = QMessageBox()
-            err.setWindowTitle(lan["error"])
-            err.setText(lan.get("unknown_xml_file", "Unknown XML format."))
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+            self.tellUnusableFile(fileName, "unknown_xml_file", "Unknown XML format. Choose a LandXML or an XML TTP file.",
+                                  self.appendAutodetectXML)
 
     def openLandXML(self):
         fileContent, fileName = self.getFileContent()
@@ -2482,14 +2664,17 @@ class MainWindow(QMainWindow):
         fileContent, fileName = self.getFileContent()
         self.parseXMLTTP(fileContent, fileName)
 
+    # There is nothing to attach a speed file to, so the first one is loaded instead
+    def tellMissingSpeedFile(self):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        if messages.tell(self, lan, messages.KIND_NEWS, lan.get("needSpeedFile", "Load a file with speeds first"),
+                         lan.get("needSpeedFileText", "Another file can be attached only to speeds that are already loaded."),
+                         actions=((lan.get("loadSpeedFileButton", "Load XML TTP…"), True),)):
+            self.openXMLTTP()
+
     def appendXMLTTP(self):
         if "stationSpeedLimits" not in self.dataStorage or len(self.dataStorage.get("stationSpeedLimits", [])) == 0:
-            lan = self.translationManager.getLanguage(self.currentLanguage)
-            err = QMessageBox()
-            err.setWindowTitle(lan["error"])
-            err.setText(lan.get("no_data", "No data available. Calculate values first."))
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+            self.tellMissingSpeedFile()
             return
 
         fileContent, fileName = self.getFileContent()
@@ -2497,17 +2682,38 @@ class MainWindow(QMainWindow):
             return
         self.appendXMLTTPContent(fileContent, fileName)
 
+    # Speeds of an XML TTP file, or None after the user was told that there are none in it
+    def readSpeedFile(self, fileContent, fileName, retry):
+        details = ""
+        try:
+            speedData = readfile.ReadFile().ParseXMLTTP(fileContent)
+        except ElementTree.ParseError as parseError:
+            speedData, details = {}, str(parseError)
+        if len(speedData.get("speedLimits", [])):
+            return speedData
+        self.tellUnusableFile(fileName, "fileNoSpeeds", "The file holds no speeds. Choose an XML TTP file.", retry, details)
+        return None
+
+    # Elements of a LandXML file, or None after the user was told that there are none in it
+    def readLineFile(self, fileContent, fileName, alignmentIndex, retry):
+        details = ""
+        try:
+            lineData = readfile.ReadFile().ParseLandXML(fileContent, self.epsgInput, alignmentIndex)
+        except ElementTree.ParseError as parseError:
+            lineData, details = {}, str(parseError)
+        if len(lineData.get("stationHorizontal", [])):
+            return lineData
+        self.tellUnusableFile(fileName, "fileNoLine", "The file holds no alignment. Choose a LandXML file.", retry, details)
+        return None
+
     def appendXMLTTPContent(self, fileContent, fileName=None):
         if "stationSpeedLimits" not in self.dataStorage or len(self.dataStorage.get("stationSpeedLimits", [])) == 0:
-            lan = self.translationManager.getLanguage(self.currentLanguage)
-            err = QMessageBox()
-            err.setWindowTitle(lan["error"])
-            err.setText(lan.get("no_data", "No data available. Calculate values first."))
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+            self.tellMissingSpeedFile()
             return
 
-        XMLTTPData = readfile.ReadFile().ParseXMLTTP(fileContent)
+        XMLTTPData = self.readSpeedFile(fileContent, fileName, self.appendXMLTTP)
+        if XMLTTPData is None:
+            return
         newStations = XMLTTPData["stationSpeedLimits"]
         newSpeeds = XMLTTPData["speedLimits"]
 
@@ -2630,12 +2836,7 @@ class MainWindow(QMainWindow):
 
     def appendLandXML(self):
         if "LandXML" not in self.dataStorage or len(self.dataStorage.get("LandXML", {}).get("stationHorizontal", [])) == 0:
-            lan = self.translationManager.getLanguage(self.currentLanguage)
-            err = QMessageBox()
-            err.setWindowTitle(lan["error"])
-            err.setText(lan.get("no_data", "No data available. Calculate values first."))
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+            self.requireLine()
             return
 
         fileContent, fileName = self.getFileContent()
@@ -2647,12 +2848,7 @@ class MainWindow(QMainWindow):
         if self.raisePendingSeamReview():
             return
         if "LandXML" not in self.dataStorage or len(self.dataStorage.get("LandXML", {}).get("stationHorizontal", [])) == 0:
-            lan = self.translationManager.getLanguage(self.currentLanguage)
-            err = QMessageBox()
-            err.setWindowTitle(lan["error"])
-            err.setText(lan.get("no_data", "No data available. Calculate values first."))
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+            self.requireLine()
             return
 
         alignments = readfile.ReadFile().GetAlignments(fileContent)
@@ -2665,8 +2861,8 @@ class MainWindow(QMainWindow):
             else:
                 return
 
-        newLandXMLData = readfile.ReadFile().ParseLandXML(fileContent, self.epsgInput, selectedIdx)
-        if len(newLandXMLData.get("stationHorizontal", [])) == 0:
+        newLandXMLData = self.readLineFile(fileContent, fileName, selectedIdx, self.appendLandXML)
+        if newLandXMLData is None:
             return
 
         # A seam that overlaps, leaves a gap or steps sideways is shown before anything is merged
@@ -2915,14 +3111,14 @@ class MainWindow(QMainWindow):
             isAppend = True
             cropStation = oldEnd
             if abs(newStart - oldEnd) > 0.1 and warnOnGap:
-                QMessageBox.warning(self, lan.get("merge_gap_warning_title", "Warning"),
-                                    lan.get("merge_gap_warning_desc", "Gap > 100m"))
+                messages.tell(self, lan, messages.KIND_WARNING, lan.get("merge_gap_warning_title", "Warning"),
+                              lan.get("merge_gap_warning_desc", "Gap > 100m"))
         else:
             isAppend = False
             cropStation = oldStart
             if abs(oldStart - newEnd) > 0.1 and warnOnGap:
-                QMessageBox.warning(self, lan.get("merge_gap_warning_title", "Warning"),
-                                    lan.get("merge_gap_warning_desc", "Gap > 100m"))
+                messages.tell(self, lan, messages.KIND_WARNING, lan.get("merge_gap_warning_title", "Warning"),
+                              lan.get("merge_gap_warning_desc", "Gap > 100m"))
 
         if isAppend:
             mask = newStations > cropStation
@@ -3004,7 +3200,10 @@ class MainWindow(QMainWindow):
                 else:
                     return  # User cancelled the dialog, do nothing
 
-            LandXMLData = readfile.ReadFile().ParseLandXML(fileContent, self.epsgInput, selectedIdx)
+            # A file without a line must not replace the one that is loaded
+            LandXMLData = self.readLineFile(fileContent, fileName, selectedIdx, self.openLandXML)
+            if LandXMLData is None:
+                return
             self.updateTableLandXML(LandXMLData)
 
             # Save data to central data storage
@@ -3025,16 +3224,13 @@ class MainWindow(QMainWindow):
             self.setEngineStatus(self.translationManager.getLanguage(self.currentLanguage).get("dockLandXmlParsed", "LandXML"))
 
         else:
-            lan = self.translationManager.getLanguage(self.currentLanguage)
-            err = QMessageBox()
-            err.setWindowTitle(lan["error"])
-            err.setText(lan["no_file"])
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+            return
 
     def parseXMLTTP(self, fileContent, fileName=None):
         if fileContent is not None:
-            XMLTTPData = readfile.ReadFile().ParseXMLTTP(fileContent)
+            XMLTTPData = self.readSpeedFile(fileContent, fileName, self.openXMLTTP)
+            if XMLTTPData is None:
+                return
 
             lan = self.translationManager.getLanguage(self.currentLanguage)
 
@@ -3179,12 +3375,7 @@ class MainWindow(QMainWindow):
             self.plotSpeedLimits()
             self.updateMapWithSpeeds()
         else:
-            lan = self.translationManager.getLanguage(self.currentLanguage)
-            err = QMessageBox()
-            err.setWindowTitle(lan["error"])
-            err.setText(lan["no_file"])
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+            return
             
     # def importStopsTTP(self):
     #     file_content = self.getFileContent()
@@ -3703,6 +3894,7 @@ class MainWindow(QMainWindow):
         self.profileState.refreshAvailability(self.dataStorage)
 
         self.reportVehicleTable.setData({})
+        self.showReportParts()
         self.plotSpeedLimits()
         self.plotKinematics()
 
@@ -3761,7 +3953,8 @@ class MainWindow(QMainWindow):
             self.showStatusMessage(
                 lan.get("statusPresetsExported", "Presets exported"))
         except OSError as exportError:
-            QMessageBox.critical(self, lan.get("error", "Error"), str(exportError))
+            if messages.tellUnwritableFile(self, lan, filepath, exportError):
+                self.exportPresets()
 
     # Load a portable presets file and confirm before it overwrites the current setup
     def importPresets(self):
@@ -3775,8 +3968,9 @@ class MainWindow(QMainWindow):
         try:
             with open(filepath, encoding="utf-8") as fileHandle:
                 payload = json.load(fileHandle)
-        except (OSError, json.JSONDecodeError) as importError:
-            QMessageBox.critical(self, lan.get("error", "Error"), str(importError))
+        except (OSError, ValueError) as importError:
+            if messages.tellUnreadableFile(self, lan, filepath, importError):
+                self.importPresets()
             return
 
         answer = QMessageBox.question(
@@ -3799,7 +3993,9 @@ class MainWindow(QMainWindow):
             self.showStatusMessage(
                 lan.get("statusPresetsImported", "Presets imported"))
         except Exception as importError:
-            QMessageBox.critical(self, lan.get("error", "Error"), str(importError))
+            messages.tellFailure(self, lan, lan.get("presetsFailed", "The settings could not be applied"),
+                                 lan.get("presetsFailedText", "Check the file, some settings may have changed already."),
+                                 importError)
 
     # Geometry settings
     def openGeometrySettings(self):
@@ -3878,6 +4074,7 @@ class MainWindow(QMainWindow):
     # Wipe the entire project, the deferred complete reset scope of the purge dialog
     def performCompleteReset(self):
         self.cleanData()
+        self.failedSteps.clear()
         self.sourceStack.clearAll()
         self.mapWidget.clearViewState()
         self.dataStorage["settingsData"] = copy.deepcopy(default_values.defVal)
@@ -3894,8 +4091,8 @@ class MainWindow(QMainWindow):
     def openBatchProcessing(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         if self.batchController.isRunning():
-            QMessageBox.warning(self, lan.get("error", "Error"),
-                                lan.get("batchAlreadyRunning", "A batch is already running"))
+            messages.tell(self, lan, messages.KIND_NEWS, lan.get("batchAlreadyRunning", "A batch is already running"),
+                          lan.get("calculationBusy", "Wait for the running calculation to finish"))
             return
 
         dialog = BatchProcessingDialog(self.dataStorage.get("settingsData", {}), self.batchConfigStore, lan, self)
@@ -3929,8 +4126,8 @@ class MainWindow(QMainWindow):
         warnJunctions = [j for j in junctions if j["gapMeters"] > landxml_merger.JUNCTION_GAP_WARN_M]
         if warnJunctions:
             gapText = ", ".join(f"{number_format.number(j['gapMeters'])} m {lan.get('placeAt', 'at')} {number_format.chainage(j['stationKm'])}" for j in warnJunctions)
-            QMessageBox.warning(self, lan.get("merge_gap_warning_title", "Warning"),
-                                f"{lan.get('batchJunctionGapWarn', 'Large gap detected')}: {gapText}")
+            messages.tell(self, lan, messages.KIND_WARNING, lan.get("merge_gap_warning_title", "Warning"),
+                          f"{lan.get('batchJunctionGapWarn', 'Large gap detected')}: {gapText}")
 
         variantSpecs = batch_config.expandVariantSpecs(batchConfigData)
         return variantSpecs, mergedLandXml, junctions
@@ -3950,32 +4147,30 @@ class MainWindow(QMainWindow):
         try:
             variantSpecs, mergedLandXml, junctions = self.prepareBatchVariants(batchConfigData)
         except ValueError as exc:
-            QMessageBox.critical(self, lan.get("error", "Error"), str(exc))
+            if messages.tellFailure(self, lan, lan.get("batchFailed", "Batch failed"), str(exc),
+                                    actions=((lan.get("batchBackToSettings", "Back to the variants…"), True),)):
+                self.openBatchProcessing()
             return
 
         self.batchMergedLandXml = mergedLandXml
         self.batchJunctions = junctions
         self.batchResults.setBatchConfig(batchConfigData)
 
-        self.batchProgressDialog = BatchProgressDialog(lan, self)
-        self.batchProgressDialog.setVariantCount(len(variantSpecs))
-        self.batchProgressDialog.setPhase(lan.get("batchProgressGeometry", "Calculating variants..."))
-        self.batchProgressDialog.cancelRequested.connect(self.batchController.cancelBatch)
-        self.batchProgressDialog.show()
-
         self.setBatchActionsEnabled(False)
+        self.startWork(len(variantSpecs), self.batchController.cancelBatch)
+        self.showWork("statusBatchProgress", "Calculating variant {index} of {count}", 0, len(variantSpecs))
 
         baseStorage = {"settingsData": batchConfigData.get("baseSettings", {})}
         self.batchController.startBatch(baseStorage, variantSpecs, mergedLandXml=mergedLandXml)
 
-    # One variant has started, only used for progress feedback
+    # One variant has started, the status bar says which
     def onBatchVariantStarted(self, index, label):
-        pass
+        self.showWork("statusBatchProgress", "Calculating variant {index} of {count}", index,
+                      self.statusProgress.maximum(), label)
 
-    # One variant has finished, advance the progress dialog
+    # One variant has finished
     def onBatchVariantFinished(self, index, result):
-        if self.batchProgressDialog is not None:
-            self.batchProgressDialog.advance(index, result.get("spec", {}).get("label", result["variantId"]))
+        self.statusProgress.setValue(index + 1)
 
     # The whole batch has finished, successfully or partially (cancelled variants included)
     def onBatchFinished(self, results):
@@ -3990,29 +4185,37 @@ class MainWindow(QMainWindow):
         failedCount = sum(1 for result in results if result["status"] == "failed")
         cancelledCount = sum(1 for result in results if result["status"] == "cancelled")
         summaryText = lan.get("batchCancelled" if cancelledCount else "batchDone", "Batch completed")
-        if self.batchProgressDialog is not None:
-            self.batchProgressDialog.finish(summaryText)
+        self.endWork()
         self.setEngineStatus(summaryText)
         self.showDashboardView()
 
         if failedCount:
-            QMessageBox.warning(self, lan.get("error", "Error"),
-                                f"{failedCount} variant(s) failed, see the batch progress log")
+            failedLines = [f'{result.get("spec", {}).get("label", result["variantId"])}: {result.get("errorText", "")}'
+                           for result in results if result["status"] == "failed"]
+            messages.tellFailure(
+                self, lan, lan.get("batchSomeFailed", "Variants that could not be calculated: {count}").format(
+                    count=failedCount),
+                lan.get("batchSomeFailedText", "The other variants are complete. The details say what stopped each one."),
+                "\n".join(failedLines))
 
     # The worker thread raised an exception outside of a single variant's own try/except
     def onBatchFailed(self, message):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.setBatchActionsEnabled(True)
         self.applyActiveProfileResults()
-        if self.batchProgressDialog is not None:
-            self.batchProgressDialog.finish(lan.get("batchFailed", "Batch failed"))
-        QMessageBox.critical(self, lan.get("error", "Error"), message)
+        self.endWork()
+        self.setEngineStatus(lan.get("batchFailed", "Batch failed"))
+        messages.tellFailure(self, lan, lan.get("batchFailed", "Batch failed"),
+                             lan.get("failureKeepsResults", "The results from before stay as they were."), message)
 
     # Package the last batch's reports, protocols and comparison data into one ZIP archive
     def exportBatchArchive(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         if self.batchResults.isEmpty():
-            QMessageBox.warning(self, lan.get("error", "Error"), lan.get("dashboardNoResults", "No batch results yet"))
+            if messages.tell(self, lan, messages.KIND_NEWS, lan.get("dashboardNoResults", "No batch results yet"),
+                             lan.get("dashboardEmptyText", "Choose lines, vehicles and stops, and compare their results here."),
+                             actions=((lan.get("dashboardEmptyButton", "Calculate variants…"), True),)):
+                self.openBatchProcessing()
             return
 
         batchConfigData = self.batchResults.batchConfig()
@@ -4025,33 +4228,31 @@ class MainWindow(QMainWindow):
 
         exportFormats = batchConfigData.get("exportFormats", {"txt": True, "csv": True})
 
-        progressDialog = BatchProgressDialog(lan, self)
-        progressDialog.setVariantCount(len(self.batchResults.results()))
-        progressDialog.setPhase(lan.get("batchProgressZip", "Packaging archive..."))
-        # A synchronous write cannot be safely interrupted mid-archive
-        progressDialog.cancelButton.setEnabled(False)
-        progressDialog.show()
-        QApplication.processEvents()
+        # A synchronous write cannot be safely interrupted in the middle, so there is nothing to stop
+        self.startWork(len(self.batchResults.results()))
+        self.setEngineStatus(lan.get("batchProgressZip", "Packaging archive..."))
+        self.statusBarWidget.repaint()
 
         exporter = batch_export.BatchArchiveExporter(self.batchResults, batchConfigData,
                                                       self.translationManager.getFileLanguage(self.currentLanguage),
                                                       mergedLandXml=self.batchMergedLandXml, junctions=self.batchJunctions)
 
         def onArchiveProgress(index, total):
-            label = self.batchResults.results()[index].get("spec", {}).get("label", "")
-            progressDialog.advance(index, label)
-            QApplication.processEvents()
+            self.statusProgress.setValue(index + 1)
+            self.statusBarWidget.repaint()
 
         try:
             with tempfile.TemporaryDirectory() as tmpDir:
                 plotFormats = {key for key in ("png", "svg") if exportFormats.get(key)}
                 plotImagePaths = self.variantDashboardWidget.exportPlotImages(tmpDir, plotFormats) if plotFormats else []
                 exporter.exportArchive(zipPath, exportFormats, plotImagePaths, progressCallback=onArchiveProgress)
-            progressDialog.finish(lan.get("batchDone", "Batch completed"))
+            self.endWork()
             self.setEngineStatus(f"{lan.get('exportBatchArchive', 'Export batch reports to ZIP...')}: {zipPath}")
         except Exception as exc:
-            progressDialog.finish(lan.get("batchFailed", "Batch failed"))
-            QMessageBox.critical(self, lan.get("error", "Error"), str(exc))
+            self.endWork()
+            self.setEngineStatus(lan.get("fileUnwritable", "The file was not saved"))
+            if messages.tellUnwritableFile(self, lan, zipPath, exc):
+                self.exportBatchArchive()
 
     # Drop the chosen source stack entries and rebuild the affected datasets from the survivors
     def applySourceRemovals(self, removedSourceIds):
@@ -4146,8 +4347,8 @@ class MainWindow(QMainWindow):
         if not self.isCalculationRunning():
             return False
         lan = self.translationManager.getLanguage(self.currentLanguage)
-        QMessageBox.warning(self, lan.get("error", "Error"),
-                            lan.get("calculationBusy", "Wait for the running calculation to finish"))
+        messages.tell(self, lan, messages.KIND_NEWS, lan.get("calculationBusy", "Wait for the running calculation to finish"),
+                      lan.get("calculationBusyText", "Its progress and the button that stops it are in the status bar."))
         return True
 
     # Reopen the matrix dialog with the selection of the stored matrix
@@ -4165,9 +4366,7 @@ class MainWindow(QMainWindow):
 
         vehicles = scenario_matrix.matrixVehicles(self.dataStorage.get("settingsData", {}))
         if not simulation_runner.evaluableProfileKeys(self.dataStorage, vehicles):
-            headline = lan.get("statusSimulationNoProfile", "No speed profile is available to simulate")
-            self.setEngineStatus(headline)
-            QMessageBox.warning(self, lan.get("error", "Error"), headline)
+            self.tellNoProfile()
             return
 
         dialog = ScenarioMatrixDialog(self.dataStorage, lan, self, initialRequest)
@@ -4189,29 +4388,21 @@ class MainWindow(QMainWindow):
                 self.dataStorage, request["profileKeys"], request["vehicleIndices"],
                 request["patternKeys"], self.lastCalculationMode)
         except Exception as startError:
-            QMessageBox.critical(self, lan.get("error", "Error"), str(startError))
+            messages.tellFailure(self, lan, lan.get("matrixFailed", "Scenario matrix failed"),
+                                 lan.get("failureKeepsResults", "The results from before stay as they were."), startError)
             return
         self.setBatchActionsEnabled(False)
-        self.statusSimulationProgress.setMaximum(max(passCount, 1))
-        self.statusSimulationProgress.setValue(0)
-        self.statusSimulationProgress.show()
-        self.statusMatrixCancelButton.show()
+        self.startWork(passCount, self.scenarioMatrixController.cancelMatrix)
 
     # One engine pass finished, the status bar advances without blocking the event loop
     def onScenarioMatrixProgress(self, completedCount, totalCount):
-        lan = self.translationManager.getLanguage(self.currentLanguage)
-        self.statusSimulationProgress.setMaximum(max(totalCount, 1))
-        self.statusSimulationProgress.setValue(completedCount)
-        template = lan.get("statusMatrixProgress", "Scenario matrix: pass {index} of {count}")
-        self.setEngineStatus(template.format(index=min(completedCount + 1, totalCount),
-                                             count=totalCount))
+        self.showWork("statusMatrixProgress", "Scenario matrix: pass {index} of {count}", completedCount, totalCount)
 
     # Store the finished matrix in the data storage, a cancelled run leaves the previous one untouched
     def onScenarioMatrixFinished(self, payload):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.setBatchActionsEnabled(True)
-        self.statusSimulationProgress.hide()
-        self.statusMatrixCancelButton.hide()
+        self.endWork()
         # The flat arrays must describe the direction that is shown, whatever was toggled meanwhile
         self.applyActiveProfileResults()
 
@@ -4230,11 +4421,13 @@ class MainWindow(QMainWindow):
     def onScenarioMatrixFailed(self, message):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.setBatchActionsEnabled(True)
-        self.statusSimulationProgress.hide()
-        self.statusMatrixCancelButton.hide()
+        self.endWork()
         self.applyActiveProfileResults()
         self.setEngineStatus(lan.get("matrixFailed", "Scenario matrix failed"))
-        QMessageBox.critical(self, lan.get("error", "Error"), str(message))
+        if messages.tellFailure(self, lan, lan.get("matrixFailed", "Scenario matrix failed"),
+                                lan.get("failureKeepsResults", "The results from before stay as they were."), message,
+                                ((lan.get("tryAgain", "Try again"), True),)):
+            self.openScenarioMatrix()
 
     # Repaint the matrix panel from the current data storage
     def refreshScenarioMatrixDock(self):
@@ -4757,7 +4950,9 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         content = self.reportGeometryWidget.toPlainText()
         if not content:
-            QMessageBox.warning(self, lan.get("error", "Error"), lan.get("no_data", "No data available. Calculate values first."))
+            self.tellNoResults(workflow_dock.STEP_CANT)
+            return
+        if not self.confirmCurrentResults(workflow_dock.STEP_CANT):
             return
 
         reportFilter = "Text (*.txt);;PDF (*.pdf);;Markdown (*.md);;LaTeX (*.tex);;CSV (*.csv)"
@@ -4774,13 +4969,16 @@ class MainWindow(QMainWindow):
             else:
                 report_formats.writeReportFile(reportLines, filepath, titleText)
         except Exception as e:
-            QMessageBox.critical(self, lan.get("error", "Error"), f"{e}")
+            if messages.tellUnwritableFile(self, lan, filepath, e):
+                self.exportGeometryReport()
 
     def exportVehicleReport(self, vIdx=0):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         metrics = self.computeVehicleRunMetrics(vIdx)
         if not metrics["hasData"]:
-            QMessageBox.warning(self, lan.get("error", "Error"), lan.get("no_data", "No data available. Calculate values first."))
+            self.tellNoResults(workflow_dock.STEP_RUN)
+            return
+        if not self.confirmCurrentResults(workflow_dock.STEP_RUN):
             return
 
         reportFilter = "Text (*.txt);;PDF (*.pdf);;Markdown (*.md);;LaTeX (*.tex);;CSV (*.csv)"
@@ -4811,7 +5009,8 @@ class MainWindow(QMainWindow):
                 reportLines = self.buildVehicleReportLines(metrics, lan)
                 report_formats.writeReportFile(reportLines, filepath, titleText)
         except Exception as e:
-            QMessageBox.critical(self, lan.get("error", "Error"), f"{e}")
+            if messages.tellUnwritableFile(self, self.translationManager.getLanguage(self.currentLanguage), filepath, e):
+                self.exportVehicleReport(vIdx)
 
     # Store the parsed data and defer the table build until the dock is visible
     def updateTableLandXML(self, data):
@@ -4918,18 +5117,15 @@ class MainWindow(QMainWindow):
         return [profile for profile in ("I100", "I130", "I150", "K")
                 if lxml.get(f"converged_{profile}") is False]
 
-    # Tell the user when the published cant design is provisional rather than converged
-    def reportConvergenceWarnings(self):
-        unconverged = self.unconvergedProfiles()
-        if not unconverged:
-            return
+    # A provisional design is no reason to stop the work, the panel on the right says where to look
+    def showDesignDone(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
-        template = lan.get("geometryNotConverged",
-                           "The cant design did not converge for {profiles}. The reported cant "
-                           "and speeds are provisional; raise the iteration step or lower the "
-                           "initial speed and run it again.")
-        QMessageBox.warning(self, lan.get("error", "Error"),
-                            template.format(profiles=", ".join(unconverged)))
+        unconverged = self.unconvergedProfiles()
+        doneText = lan.get("statusGeometryDone", "Geometry calculated")
+        if unconverged:
+            doneText += ". " + lan.get("checkNotConverged", "The design is provisional for {profiles}.").format(
+                profiles=", ".join(unconverged))
+        self.setEngineStatus(doneText)
 
     # One guarded entry point for both cant design modes. setLoopsData zeroes every result
     # array before it computes anything, so an engine error escaping here used to leave a
@@ -4945,14 +5141,24 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             self.cleanCalculatedCants()
             self.cleanCalculatedSpeeds()
+            self.setStepFailed(workflow_dock.STEP_CANT, True)
             self.setEngineStatus(lan.get("geometryFailed", "Cant design failed"))
-            QMessageBox.critical(self, lan.get("error", "Error"), str(exc))
+            if messages.tellFailure(
+                    self, lan, lan.get("geometryFailed", "Cant design failed"),
+                    lan.get("geometryFailedText", "No result of the design is left. Check the limits and the elements of the line."),
+                    exc, ((lan.get("openLimits", "Open the limits…"), True),)):
+                self.openGeometrySettings()
             return False
+        self.setStepFailed(workflow_dock.STEP_CANT, False)
+        self.designCalculatedWith = result_state.designInputs(self.dataStorage, isAsBuilt)
         return True
 
     def calculateGeometry(self):
 
         if "alignmentCoordinates" not in self.dataStorage.get("LandXML",{}):
+            self.requireLine()
+            return
+        if self.warnIfCalculationRunning():
             return
         
         self.lastCalculationMode = "design"
@@ -4964,13 +5170,15 @@ class MainWindow(QMainWindow):
         self.plotSpeedLimits()
         self.geometryCalculationFinished.emit()
 
-        self.setEngineStatus(self.translationManager.getLanguage(self.currentLanguage).get("statusGeometryDone", "Geometry calculated"))
+        self.showDesignDone()
         self.markProjectModified()
-        self.reportConvergenceWarnings()
 
     def calculateGeometryI(self):
 
         if "alignmentCoordinates" not in self.dataStorage.get("LandXML",{}):
+            self.requireLine()
+            return
+        if self.warnIfCalculationRunning():
             return
         
         self.lastCalculationMode = "asBuilt"
@@ -4982,9 +5190,8 @@ class MainWindow(QMainWindow):
         self.plotSpeedLimits()
         self.geometryCalculationFinished.emit()
 
-        self.setEngineStatus(self.translationManager.getLanguage(self.currentLanguage).get("statusGeometryDone", "Geometry calculated"))
+        self.showDesignDone()
         self.markProjectModified()
-        self.reportConvergenceWarnings()
 
     # Launches the parametric slew/spiral optimizer on a worker thread, additive to the baseline
     def runAlignmentOptimization(self):
@@ -4992,8 +5199,9 @@ class MainWindow(QMainWindow):
             return
         lxml = self.dataStorage.get("LandXML", {})
         if "alignmentCoordinates" not in lxml:
+            self.requireLine()
             return
-        if self.optimizationController.isRunning():
+        if self.warnIfCalculationRunning():
             return
 
         lan = self.translationManager.getLanguage(self.currentLanguage)
@@ -5006,6 +5214,8 @@ class MainWindow(QMainWindow):
         config = self.dataStorage.get("settingsData", {}).get("alignmentOptimization", {})
         self.alignmentOptimizationAction.setEnabled(False)
         self.setEngineStatus(lan.get("statusOptimizationRunning", "Optimizing alignment..."))
+        self.startWork(0, self.optimizationController.cancelOptimization,
+                       lan.get("optStopTip", "The calculation stops after the current curve"))
         # Phase 2 reshapes geometry only, the cant and speed design stays an explicit separate step
         self.optimizationController.startOptimization(self.dataStorage, config,
                                                       self.lastCalculationMode, self.epsgInput,
@@ -5114,6 +5324,11 @@ class MainWindow(QMainWindow):
     def onOptimizationFinished(self, payload):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.alignmentOptimizationAction.setEnabled(True)
+        self.endWork()
+        if payload.get("wasCancelled"):
+            self.showImportedAlignment()
+            self.setEngineStatus(lan.get("optStopped", "Optimisation stopped, the line is as it was loaded"))
+            return
 
         summary = payload.get("summary") or {}
         lxml = self.dataStorage.setdefault("LandXML", {})
@@ -5153,8 +5368,17 @@ class MainWindow(QMainWindow):
     # Worker reports one finished curve group at a time, keeping the status bar alive on long corridors
     def onOptimizationProgress(self, completedGroups, totalGroups):
         lan = self.translationManager.getLanguage(self.currentLanguage)
+        self.statusProgress.setMaximum(max(totalGroups, 1))
+        self.statusProgress.setValue(completedGroups)
         template = lan.get("statusOptimizationProgress", "Optimizing alignment... {done}/{total} curve groups")
         self.setEngineStatus(template.format(done=completedGroups, total=totalGroups))
+
+    # The optimizer works on the line as it was loaded, and that line stays when it does not finish
+    def showImportedAlignment(self):
+        self.updateMapWithSpeeds()
+        self.plotCant()
+        self.updateOptimizationActionState()
+        self.requestWorkflowRefresh()
 
     # Micro benchmark line naming where the run actually spent its time
     def buildOptimizationTimingText(self, summary, lan):
@@ -5167,8 +5391,13 @@ class MainWindow(QMainWindow):
     def onOptimizationFailed(self, message):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.alignmentOptimizationAction.setEnabled(True)
+        self.endWork()
+        self.showImportedAlignment()
         self.setEngineStatus(lan.get("optFailed", "Alignment optimization failed"))
-        QMessageBox.critical(self, lan.get("error", "Error"), f"{message}")
+        if messages.tellFailure(self, lan, lan.get("optFailed", "Alignment optimization failed"),
+                                lan.get("optFailedText", "The line is as it was loaded."), message,
+                                ((lan.get("tryAgain", "Try again"), True),)):
+            self.runAlignmentOptimization()
 
     # Promote the worker's geometry onto the active keys, the baseline survives in its own copies
     def harvestOptimizedResults(self, payload):
@@ -5284,22 +5513,20 @@ class MainWindow(QMainWindow):
             station=number_format.number(summary.get("maxSlewStationKm") or 0.0, 3),
             meanSlew=number_format.number((summary.get("meanSlewCurvedM") or 0.0) * 1000.0, 1))
 
-    # A dialog either confirming the run or naming the constraints that blocked every group
+    # Changed elements are reported by the status bar. Nothing changed needs the reasons, so it gets a message
     def showOptimizationOutcome(self, summary, lan):
         if summary.get("optimizedGroupCount", 0) > 0:
-            QMessageBox.information(self, lan.get("alignmentOptimization", "Alignment Optimization"),
-                                    self.buildOptimizationSummaryText(summary, lan))
             return
 
         reasonCounts = {}
         for group in summary.get("groups", []):
             reasonCounts[group.get("status", "")] = reasonCounts.get(group.get("status", ""), 0) + 1
 
-        messageLines = [lan.get("optSummaryNoChange", "No element was modified.")]
+        messageLines = []
         for reasonCode, count in sorted(reasonCounts.items(), key=lambda item: -item[1]):
             messageLines.append(f"  {count}x  {lan.get(reasonCode, reasonCode)}")
-        QMessageBox.warning(self, lan.get("alignmentOptimization", "Alignment Optimization"),
-                            "\n".join(messageLines))
+        messages.tell(self, lan, messages.KIND_NEWS, lan.get("optSummaryNoChange", "No element was modified."),
+                      "\n".join(messageLines))
 
     # Restores the cached baseline and drops every optimizer output, wired to the Clear action
     def revertToBaselineAlignment(self):
@@ -5497,49 +5724,61 @@ class MainWindow(QMainWindow):
 
     # Evaluate every drivable speed profile tier in one click, on a worker thread
     def calculateTrainSpeed(self):
-        lan = self.translationManager.getLanguage(self.currentLanguage)
-        if self.simulationController.isRunning() or self.scenarioMatrixController.isRunning():
+        if self.warnIfCalculationRunning():
             return
 
         vehicles = profile_state.vehicleSettingsList(self.dataStorage)
         profileKeys = simulation_runner.evaluableProfileKeys(self.dataStorage, vehicles)
         if not profileKeys:
-            headline = lan.get("statusSimulationNoProfile",
-                               "No speed profile is available to simulate")
-            self.setEngineStatus(headline)
-            # A status bar line alone hid the reason, which is usually a certification ceiling
-            reasonTexts = self.buildProfileBlockedTexts()
-            blockedLines = [f"{profile_state.profileShortName(profileKey)}: {reasonTexts[profileKey]}"
-                            for profileKey in profile_state.PROFILE_KEYS
-                            if reasonTexts.get(profileKey)]
-            QMessageBox.warning(self, lan.get("error", "Error"),
-                                "\n".join([headline] + blockedLines))
+            self.tellNoProfile()
             return
 
         self.setBatchActionsEnabled(False)
         # Every tier runs once per direction, so the bar counts two passes per tier
-        self.statusSimulationProgress.setMaximum(len(profileKeys) * len(simulation_runner.DIRECTION_KEYS))
-        self.statusSimulationProgress.setValue(0)
-        self.statusSimulationProgress.show()
+        self.startWork(len(profileKeys) * len(simulation_runner.DIRECTION_KEYS),
+                       self.simulationController.cancelSimulation)
+        self.setStepFailed(workflow_dock.STEP_RUN, False)
         # Stops are projected here on the GUI thread, only the worker's own copy ever carries them
-        self.simulationController.startSimulation(self.dataStorage, profileKeys,
-                                                  self.projectedTrainStops())
+        projectedStops = self.projectedTrainStops()
+        self.runStartedWith = result_state.runInputs(self.dataStorage, projectedStops)
+        self.onSimulationProgress(0, self.statusProgress.maximum())
+        self.simulationController.startSimulation(self.dataStorage, profileKeys, projectedStops)
+        self.requestWorkflowRefresh()
+
+    # No permitted speed to drive by. Says why for every one of them, and offers the step that gives them
+    def tellNoProfile(self):
+        if not self.requireLine():
+            return
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        headline = lan.get("statusSimulationNoProfile", "No speed profile is available to simulate")
+        self.setEngineStatus(headline)
+        reasonTexts = self.buildProfileBlockedTexts()
+        blockedLines = [f"{profile_state.profileShortName(profileKey)}: {reasonTexts[profileKey]}"
+                        for profileKey in profile_state.PROFILE_KEYS if reasonTexts.get(profileKey)]
+        hasDesign = track_elements.hasValues(self.dataStorage["LandXML"].get("cantPossible"))
+        # With a design the reason is the vehicle, without one there is nothing to drive by yet
+        action = ((lan.get("openVehicles", "Open the vehicles…"), self.openVehicleSettings) if hasDesign
+                  else (self.calculateGeometryAction.text(), self.calculateGeometry))
+        nextStep = messages.tell(self, lan, messages.KIND_NEWS, headline, "\n".join(blockedLines), actions=(action,))
+        if nextStep:
+            nextStep()
 
     # One tier finished, the status bar advances without ever blocking the event loop
     def onSimulationProgress(self, completedCount, totalCount):
-        lan = self.translationManager.getLanguage(self.currentLanguage)
-        self.statusSimulationProgress.setMaximum(max(totalCount, 1))
-        self.statusSimulationProgress.setValue(completedCount)
-        template = lan.get("statusSimulationProfiles", "Simulating profile {index} of {count}")
-        self.setEngineStatus(template.format(index=min(completedCount + 1, totalCount),
-                                             count=totalCount))
+        self.showWork("statusSimulationProfiles", "Simulating profile {index} of {count}", completedCount, totalCount)
+        self.requestWorkflowRefresh()
 
     # Harvest the worker's cache, project the active tier onto the flat keys and refresh everything
     def onSimulationFinished(self, payload):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.setBatchActionsEnabled(True)
-        self.statusSimulationProgress.hide()
+        self.endWork()
+        if payload.get("wasCancelled"):
+            self.setEngineStatus(lan.get("statusSimulationStopped", "Run stopped, the results from before stay"))
+            self.requestWorkflowRefresh()
+            return
 
+        self.runCalculatedWith = self.runStartedWith
         self.simulationResultsByProfile = payload.get("resultsByProfile", {})
         # Travel times must be read on exactly the stationing the engine ran against
         self.dataStorage["simulatedTrainStops"] = payload.get("projectedTrainStops", [])
@@ -5547,7 +5786,6 @@ class MainWindow(QMainWindow):
         self.applyActiveProfileResults()
         self.rebuildVehicleReportMenus()
         self.vehicleCalculationFinished.emit()
-        self.reportSimulationWarnings()
 
         evaluatedKeys = payload.get("evaluatedProfileKeys", [])
         if not evaluatedKeys:
@@ -5561,9 +5799,13 @@ class MainWindow(QMainWindow):
     def onSimulationFailed(self, message):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         self.setBatchActionsEnabled(True)
-        self.statusSimulationProgress.hide()
+        self.endWork()
+        self.setStepFailed(workflow_dock.STEP_RUN, True)
         self.setEngineStatus(lan.get("simulationFailed", "Simulation failed"))
-        QMessageBox.critical(self, lan.get("error", "Error"), str(message))
+        if messages.tellFailure(self, lan, lan.get("simulationFailed", "Simulation failed"),
+                                lan.get("failureKeepsResults", "The results from before stay as they were."), message,
+                                ((lan.get("tryAgain", "Try again"), True),)):
+            self.calculateTrainSpeed()
 
     # Every vehicle the active tier could not fully simulate, paired with its warning key
     def collectSimulationWarnings(self):
@@ -5588,20 +5830,6 @@ class MainWindow(QMainWindow):
             simulation_runner.WARNING_NOT_CERTIFIED: lan.get(
                 "profileNotCertified", "Vehicle is not certified for the active speed profile"),
         }
-
-    # Collapse every vehicle warning of the active tier into a single message box
-    def reportSimulationWarnings(self):
-        warnings = self.collectSimulationWarnings()
-        if not warnings:
-            return
-
-        lan = self.translationManager.getLanguage(self.currentLanguage)
-        warningTexts = self.simulationWarningTexts()
-        warningLines = []
-        for vehicleIndex, warningKey in warnings:
-            caption = f'{lan.get("vehicle", "Vehicle")} {vehicleIndex + 1}'
-            warningLines.append(f"{caption}: {warningTexts.get(warningKey, warningKey)}")
-        QMessageBox.warning(self, lan.get("error", "Error"), "\n".join(warningLines))
 
     # Copy the active tier's cached arrays onto the flat kinematics keys every consumer already reads
     def applyActiveProfileResults(self):

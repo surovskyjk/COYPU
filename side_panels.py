@@ -1,15 +1,14 @@
 # Right column of the main window: the element at the cursor, what to check, and the summary of the run.
 # Here is also the strip with the calculation, which opens under the sheet
-from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QPainter
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 import icons
+import messages
 import number_format
 import track_elements
 from ui_kit import CollapsibleSection
-from workflow_dock import SIGN_SIZE, drawSign
 
 
 # Heading of a column that is the title bar of its dock at the same time, so it can still be dragged out
@@ -42,14 +41,34 @@ class ColumnTitleBar(QWidget):
 
 # Rows of name, symbol, value and unit with a thin line under each
 class PropertyTable(QWidget):
-    def __init__(self, parent=None):
+    # Symbols of the calculated values, only these can be out of date
+    def __init__(self, calculatedSymbols=(), parent=None):
         super().__init__(parent)
+        self.calculatedSymbols = calculatedSymbols
         self.grid = QGridLayout(self)
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setHorizontalSpacing(5)
         self.grid.setVerticalSpacing(0)
         self.grid.setColumnStretch(0, 1)
         self.rowLabels = []
+        self.isOutdated = False
+
+    # Numbers of an out of date result are grey and thinner, the message beside them says why
+    def setOutdated(self, isOutdated):
+        if self.isOutdated == isOutdated:
+            return
+        self.isOutdated = isOutdated
+        for labels, _ in self.rowLabels:
+            self.styleNumber(labels)
+
+    def styleNumber(self, labels):
+        label = labels[2]
+        isOutdated = self.isOutdated and labels[1].text() in {f"<i>{symbol}</i>" for symbol in self.calculatedSymbols}
+        if label.property("outdated") == isOutdated:
+            return
+        label.setProperty("outdated", isOutdated)
+        label.style().unpolish(label)
+        label.style().polish(label)
 
     def setRows(self, rows):
         while len(self.rowLabels) < len(rows):
@@ -73,6 +92,13 @@ class PropertyTable(QWidget):
                 label.setVisible(isUsed)
             if isUsed:
                 name, symbol, value, unit = rows[rowIndex]
+                # A name in place of a number is long, it must not push the units of the others out of the panel
+                isName = symbol is None
+                symbol = symbol or ""
+                self.grid.addWidget(labels[2], rowIndex * 2, 1 if isName else 2, 1, 3 if isName else 1)
+                labels[2].setWordWrap(isName)
+                labels[1].setVisible(not isName)
+                labels[3].setVisible(not isName)
                 labels[0].setText(name)
                 # The word km belongs to the number, every other symbol is a quantity
                 labels[1].setText(symbol if symbol == "km" else f"<i>{symbol}</i>")
@@ -80,54 +106,23 @@ class PropertyTable(QWidget):
                     Qt.AlignmentFlag.AlignRight if symbol == "km" else Qt.AlignmentFlag.AlignLeft))
                 labels[2].setText(value)
                 labels[3].setText(unit)
+                self.styleNumber(labels)
                 labels[2].setAccessibleName(f"{name} {value} {unit}")
 
 
-class SignLabel(QWidget):
-    def __init__(self, signName, parent=None):
-        super().__init__(parent)
-        self.signName = signName
-        self.setFixedSize(SIGN_SIZE, SIGN_SIZE + 2)
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        drawSign(painter, self.signName, QRectF(0, 2, SIGN_SIZE, SIGN_SIZE))
-
-
 # Message about a place on the line, with a button that goes there
-class CheckMessage(QFrame):
+class CheckMessage(messages.PanelMessage):
     goRequested = Signal(float)
 
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setProperty("message", "warning")
+        super().__init__(messages.KIND_WARNING, parent)
         self.targetKm = None
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 8, 10, 10)
-        layout.setSpacing(8)
-        layout.addWidget(SignLabel("warning"), 0, Qt.AlignmentFlag.AlignTop)
-        textLayout = QVBoxLayout()
-        textLayout.setSpacing(2)
-        self.titleLabel = QLabel()
-        self.titleLabel.setProperty("messageTitle", True)
-        self.titleLabel.setWordWrap(True)
-        self.textLabel = QLabel()
-        self.textLabel.setWordWrap(True)
-        self.goButton = QPushButton()
-        self.goButton.setProperty("compact", True)
-        self.goButton.clicked.connect(lambda checked=False: self.goRequested.emit(self.targetKm))
-        textLayout.addWidget(self.titleLabel)
-        textLayout.addWidget(self.textLabel)
-        textLayout.addWidget(self.goButton, 0, Qt.AlignmentFlag.AlignLeft)
-        layout.addLayout(textLayout, 1)
+        self.goButton = self.button
+        self.buttonClicked.connect(lambda: self.goRequested.emit(self.targetKm))
 
     def setMessage(self, titleText, messageText, targetKm=None, buttonText=""):
-        self.titleLabel.setText(titleText)
-        self.textLabel.setText(messageText)
         self.targetKm = targetKm
-        self.goButton.setText(buttonText)
-        self.goButton.setVisible(targetKm is not None)
+        self.setTexts(titleText, messageText, buttonText if targetKm is not None else "")
 
 
 def scrollable(content):
@@ -151,6 +146,9 @@ def pairText(lan, pair):
 class ElementPanel(QWidget):
     # Emitted with the chainage the cursor should go to
     goRequested = Signal(float)
+
+    # Emitted by the button beside a cant design that is out of date
+    recalculateRequested = Signal()
 
     # Emitted when the strip with the calculation should open or close
     verifyToggled = Signal(bool)
@@ -183,6 +181,10 @@ class ElementPanel(QWidget):
         self.verifyButton.setCheckable(True)
         self.verifyButton.setProperty("compact", True)
         self.verifyButton.toggled.connect(self.verifyToggled)
+        self.outdatedMessage = messages.PanelMessage(messages.KIND_OUTDATED)
+        self.outdatedMessage.buttonClicked.connect(self.recalculateRequested)
+        self.outdatedMessage.hide()
+        layout.addWidget(self.outdatedMessage)
         layout.addWidget(self.emptyLabel)
         layout.addWidget(self.table)
         layout.addWidget(self.verifyButton, 0, Qt.AlignmentFlag.AlignLeft)
@@ -259,6 +261,12 @@ class ElementPanel(QWidget):
                      lan.get("unitKmh", "km/h") if self.useKmh else lan.get("unitMs", "m/s")))
         self.table.setRows(rows)
 
+    # The cant and the speed of the element belong to a design made before the last change
+    def setOutdated(self, isOutdated, titleText="", messageText="", buttonText=""):
+        self.outdatedMessage.setTexts(titleText, messageText, buttonText)
+        self.outdatedMessage.setVisible(isOutdated)
+        self.table.setOutdated(isOutdated)
+
     # Messages as (title, text, chainage or None, caption of the button)
     def setMessages(self, messages):
         for message, content in zip(self.messages, messages):
@@ -271,6 +279,7 @@ class ElementPanel(QWidget):
 
     def updateTexts(self, lan):
         self.lan = lan
+        self.table.calculatedSymbols = (lan.get("symbolCant", "D"), lan.get("symbolDeficiency", "I"), "V")
         self.verifyButton.setText(lan.get("elementVerify", "Verify the calculation"))
         for button, languageKey, fallback in ((self.previousButton, "elementPrevious", "Element before"),
                                               (self.nextButton, "elementNext", "Element after")):
@@ -285,6 +294,9 @@ class ElementPanel(QWidget):
 
 # Summary of the run on top, everything else the statistics know one click below it
 class RunPanel(QWidget):
+    # Emitted by the button beside a run that is out of date
+    recalculateRequested = Signal()
+
     def __init__(self, lan, statisticsWidget, parent=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -294,17 +306,46 @@ class RunPanel(QWidget):
         layout = QVBoxLayout(content)
         layout.setContentsMargins(14, 0, 14, 8)
         layout.setSpacing(8)
-        self.table = PropertyTable()
+        self.table = PropertyTable(("t", "v"))
         self.detailSection = CollapsibleSection()
         self.detailSection.setContentWidget(statisticsWidget)
         statisticsWidget.setMinimumHeight(560)
+        self.outdatedMessage = messages.PanelMessage(messages.KIND_OUTDATED)
+        self.outdatedMessage.buttonClicked.connect(self.recalculateRequested)
+        self.outdatedMessage.hide()
+        self.emptyLabel = QLabel()
+        self.emptyLabel.setWordWrap(True)
+        self.emptyLabel.setProperty("soft", True)
+        self.emptyButton = QPushButton()
+        self.emptyButton.setProperty("compact", True)
+        self.emptyButton.clicked.connect(lambda checked=False: self.emptyAction.trigger())
+        self.emptyAction = None
+        layout.addWidget(self.outdatedMessage)
+        layout.addWidget(self.emptyLabel)
+        layout.addWidget(self.emptyButton, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.table)
         layout.addWidget(self.detailSection)
         layout.addStretch(1)
         rootLayout = QVBoxLayout(self)
         rootLayout.setContentsMargins(0, 0, 0, 0)
         rootLayout.addWidget(scrollable(content))
+        self.setEmpty("")
         self.updateTexts(lan)
+
+    # Without a run there are no figures, so the panel says what to do first. An empty text shows the figures
+    def setEmpty(self, messageText, action=None, buttonText=""):
+        self.emptyAction = action
+        self.emptyLabel.setText(messageText)
+        self.emptyLabel.setVisible(bool(messageText))
+        self.emptyButton.setText(buttonText)
+        self.emptyButton.setVisible(action is not None)
+        self.table.setVisible(not messageText)
+        self.detailSection.setVisible(not messageText)
+
+    def setOutdated(self, isOutdated, titleText="", messageText="", buttonText=""):
+        self.outdatedMessage.setTexts(titleText, messageText, buttonText)
+        self.outdatedMessage.setVisible(isOutdated)
+        self.table.setOutdated(isOutdated)
 
     def updateTexts(self, lan):
         self.titleBar.setTitle(lan.get("runTitle", "Run"))

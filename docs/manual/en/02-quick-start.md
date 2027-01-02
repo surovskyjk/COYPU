@@ -9,48 +9,48 @@ line exported by COYPU Feeder (a fitted OpenStreetMap geometry, not a surveyed a
 
 ## Before you start: the coordinate system
 
-COYPU does not read the coordinate system from the LandXML file. It uses the code set in **Map Settings**,
+COYPU does not read the coordinate system from the LandXML file. It uses the code set in **Map settings**,
 which is **EPSG:5514** (S-JTSK / Křovák, used in the Czech Republic) unless you change it.
 
-1. If your file uses another coordinate system, open the **Settings** tab and click **Map** in the
-   **Configuration** group.
-2. Type the EPSG code into **Input EPSG coordinate system of LandXML** (for example `EPSG:5514`).
-3. Click **OK**.
+1. If your file uses another coordinate system, open the **View** tab and click **Map…**.
+2. Type the EPSG code into **Coordinate system of the LandXML file (EPSG)** (for example `EPSG:5514`).
+3. Click **Apply map settings**.
 
 ## Step by step
 
-1. Start COYPU. A new, empty project is open (*Untitled.coypu* in the window title).
-2. On the **Project** tab, click **LandXML** in the **Open** group (or press <kbd>Ctrl</kbd>+<kbd>L</kbd>).
-3. Select your LandXML file and click **Open**. If the file contains several alignments, choose one in the
-   **Select Alignment** dialog and click **OK**.
-4. Check the result: the alignment is drawn on the map, the curvature appears in the **Track geometry and
-   speed profile** panel and the vertical profile in **Plots - Profile**. Step **1. Load LandXML** in the
-   **Workflow** panel turns green.
-5. Open the **Geometry** tab and click **Design** in the **Calculate** group (or press
-   <kbd>Ctrl</kbd>+<kbd>G</kbd>). COYPU designs the cant and computes the permissible speeds of the profiles
-   V100, V130, V150 and VK. The status bar says *Engine: Geometry calculated*.
-6. Open the **Simulation** tab and click **Vehicles** in the **Configuration** group.
-7. In the **Vehicle Settings** dialog, choose a vehicle from the **Catalog** list on the **Vehicle 1** tab,
-   or click **Load baseline trio** and confirm with **Yes** to get three typical vehicles. Click **OK**.
-8. Click **Stops** in the **Configuration** group.
-9. In the **Stops Settings** dialog, click **Add Row** for every stop and type its **Stop Name** and
-   **Stationing [km]**, or click **Import from CSV** to load a stops file. You need at least two stops.
-   Click **OK**.
-10. Click **Run simulation** in the **Calculate** group (or press <kbd>Ctrl</kbd>+<kbd>R</kbd>). A progress
-    bar appears in the status bar. When it disappears, the status bar says *Simulation finished* with the
-    list of evaluated speed profiles.
-11. Click the **Track Statistics** tab in the right-hand panel area. Choose a vehicle in the **Vehicle** list:
-    the cards show the **Total travel time**, the **Origin → Destination** time and the **Scheduled O→D**
-    time with timetable margins.
-12. On the **Project** tab, click **Save** (or press <kbd>Ctrl</kbd>+<kbd>S</kbd>), choose a folder and a file
-    name and click **Save**. The project is written as one `.coypu` file.
+The steps of the work are listed on the left under **Workflow**. Each step shows its result and gets a tick when it
+is done, and a click on a step starts it. The same commands are on the ribbon.
 
-![Simulation results: speed profile of three vehicles over the permissible speed V150, stops shown in the plots and on the map](../img/02-quick-start-result.png)
+1. Start COYPU. A new, empty project is open.
+2. Click **Load LandXML…** in the middle of the empty sheet (or press <kbd>Ctrl</kbd>+<kbd>L</kbd>).
+3. Select your LandXML file and open it. If the file contains several alignments, choose one in the **Select
+   alignment** window and click **Load alignment**.
+4. Check the result: the alignment is drawn on the map, and under it the sheet shows the horizontal alignment with
+   the radii and the vertical alignment. The step **Geometry** shows the number of elements.
+5. Open the **Geometry** tab and click **Design cant** (or press <kbd>Ctrl</kbd>+<kbd>G</kbd>). COYPU designs the
+   cant and computes the permitted speeds V100, V130, V150 and VK. The status bar says *Cant and speeds calculated*.
+6. Click the step **Vehicle** on the left, or **Vehicles…** on the **Simulation** tab.
+7. Select a vehicle in the **Catalogue** list and click **Replace shown**, or click **Load the three basic
+   vehicles** and confirm. Click **Apply vehicles**.
+8. Click the step **Stops** on the left, or **Stops…** on the **Simulation** tab.
+9. Click **Add row** for every stop and type its **Stop name** and **Chainage [km]**, or click **Import from CSV…**
+   to load a stops file. You need at least two stops. Click **Apply stops**.
+10. On the **Simulation** tab, choose the **Speed profile**. In the example it is **V130**, because one of the three
+    vehicles is approved only up to this profile. Then click **Calculate run** (or press
+    <kbd>Ctrl</kbd>+<kbd>R</kbd>). The status bar shows the progress and, at the end, *Run calculated* with the list
+    of the calculated speed profiles.
+11. Read the result: the run is drawn in the **Speed** row of the sheet, and the panel **Run** on the right shows the
+    **Running time** and the **Highest speed**. **Detailed statistics** under it also gives the **Running time, first
+    to last stop** and the **Running time by the timetable** with the margins.
+12. On the **Project** tab, click **Save** (or press <kbd>Ctrl</kbd>+<kbd>S</kbd>), choose a folder and a file name
+    and save. The project is written as one `.coypu` file.
 
-If a message box says that a vehicle *is not certified for the active speed profile*, that vehicle's
-permitted cant deficiency is lower than the one the active speed profile was designed for. Choose a lower
-profile (for example **V130 [km/h]**) in the **Speed profile** list on the **Simulation** tab; see
-[Run simulation](07-simulation.md#speed-profiles-and-vehicle-certification).
+![Result of the calculation: the run of three vehicles under the permitted speed V130, stops on the sheet and on the map](../img/02-quick-start-result.png)
+
+An orange message on the right marks something to check. *The vehicle is not approved for the selected speeds* means
+that the permitted cant deficiency of the vehicle is lower than the one the active speed profile was designed for.
+Choose a lower profile in the **Speed profile** list on the **Simulation** tab; see
+[Calculation of the run](07-simulation.md#speed-profiles-and-approval-of-vehicles).
 
 ## What next
 

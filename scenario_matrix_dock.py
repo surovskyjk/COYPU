@@ -1,10 +1,11 @@
 # Scenario matrix results panel and the dialog that chooses what a matrix run covers
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog,
-                               QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
+                               QGroupBox, QHBoxLayout, QHeaderView, QLabel, 
                                QPushButton, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
+import messages
 import karto_export
 import number_format
 import profile_state
@@ -12,7 +13,7 @@ import scenario_matrix
 import schedule_rules
 import simulation_runner
 import stops_model
-from ui_kit import WindowFooter, patternCaptionFor, scrolledPage, stopsCountText
+from ui_kit import WindowFooter, fitColumns, patternCaptionFor, scrolledPage, stopsCountText
 
 # Value modes of the matrix table
 VALUE_MODE_RAW = "raw"
@@ -23,6 +24,9 @@ TABLE_ROW_HEIGHT_PX = 22
 
 # The matrix names its rows in a header, which needs more height than plain cells
 MATRIX_ROW_HEIGHT_PX = 30
+
+# Three lines of a heading of the leg table
+LEG_HEADING_HEIGHT_PX = 72
 
 # Stands in for the dwell at the destination, which is not part of the journey
 NO_VALUE_TEXT = number_format.NO_VALUE_TEXT
@@ -78,32 +82,14 @@ class ScenarioMatrixWidget(QWidget):
         controlsLayout.addWidget(self.exportButton)
         outerLayout.addWidget(self.controlsHost)
 
-        self.staleHost = QWidget()
-        staleLayout = QHBoxLayout(self.staleHost)
-        staleLayout.setContentsMargins(0, 0, 0, 0)
-        self.staleLabel = QLabel()
-        self.staleLabel.setStyleSheet("font-weight: 600;")
-        self.staleLabel.setWordWrap(True)
-        self.rerunButton = QPushButton()
-        self.rerunButton.clicked.connect(self.rerunRequested)
-        staleLayout.addWidget(self.staleLabel, 1)
-        staleLayout.addWidget(self.rerunButton)
-        self.staleHost.setVisible(False)
-        outerLayout.addWidget(self.staleHost)
+        self.staleMessage = messages.PanelMessage(messages.KIND_OUTDATED)
+        self.staleMessage.buttonClicked.connect(self.rerunRequested)
+        self.staleMessage.hide()
+        outerLayout.addWidget(self.staleMessage)
 
         # Empty state: a centred message and the button that starts a first run
-        self.emptyHost = QWidget()
-        emptyLayout = QVBoxLayout(self.emptyHost)
-        emptyLayout.addStretch(1)
-        self.emptyLabel = QLabel()
-        self.emptyLabel.setProperty("role", "note")
-        self.emptyLabel.setWordWrap(True)
-        self.emptyLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.runButton = QPushButton()
-        self.runButton.clicked.connect(self.runRequested)
-        emptyLayout.addWidget(self.emptyLabel)
-        emptyLayout.addWidget(self.runButton, 0, Qt.AlignmentFlag.AlignHCenter)
-        emptyLayout.addStretch(1)
+        self.emptyHost = messages.EmptyState()
+        self.runButton = self.emptyHost.addButton(self.runRequested.emit)
         outerLayout.addWidget(self.emptyHost, 1)
 
         self.matrixTable = QTableWidget(0, 0)
@@ -127,6 +113,12 @@ class ScenarioMatrixWidget(QWidget):
         self.legTable.verticalHeader().setVisible(False)
         self.legTable.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT_PX)
         self.legTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        # The names of both stops are the longest text, their column is as wide as they need
+        self.legTable.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        # Seven headings fit a narrow panel only in two or three lines
+        self.legTable.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap)
+        self.legTable.horizontalHeader().setFixedHeight(LEG_HEADING_HEIGHT_PX)
         self.relaxedLabel = QLabel()
         self.relaxedLabel.setProperty("role", "note")
         self.relaxedLabel.setWordWrap(True)
@@ -212,6 +204,18 @@ class ScenarioMatrixWidget(QWidget):
             return scheduled["scheduledOriginDestS"] if scheduled else None
         return cell.get("rawOriginDestS")
 
+    # Old results stay, grey in a dashed edge, and are not written to a file
+    def showOutdated(self, isOutdated):
+        self.staleMessage.setVisible(isOutdated)
+        self.exportButton.setEnabled(not isOutdated)
+        self.exportButton.setToolTip(
+            self.lan.get("outdatedExportTip", "Out of date results are not saved, calculate them again first") if isOutdated
+            else self.lan.get("matrixExportTip", "Write every scenario with its legs and scheduled values to one CSV file"))
+        for table in (self.matrixTable, self.legTable):
+            table.setProperty("state", "outdated" if isOutdated else None)
+            table.style().unpolish(table)
+            table.style().polish(table)
+
     # Rebuild the matrix table and the leg table of the selected cell
     def rebuildView(self, index=None):
         matrix = self.currentMatrix()
@@ -231,7 +235,7 @@ class ScenarioMatrixWidget(QWidget):
         self.emptyHost.setVisible(not hasMatrix)
         self.controlsHost.setVisible(hasMatrix)
         self.tableSplitter.setVisible(hasMatrix)
-        self.staleHost.setVisible(hasMatrix and scenario_matrix.isMatrixStale(self.dataStorage))
+        self.showOutdated(hasMatrix and scenario_matrix.isMatrixStale(self.dataStorage))
         if not hasMatrix:
             self.matrixTable.blockSignals(False)
             return
@@ -268,6 +272,7 @@ class ScenarioMatrixWidget(QWidget):
                 self.matrixTable.setItem(
                     row, column, QTableWidgetItem(self.cellText(cell, valueMode, scheduleSettings, withHours)))
         self.matrixTable.blockSignals(False)
+        fitColumns(self.matrixTable, range(len(profileKeys)))
 
         # The selection survives a mode or direction switch, so its legs follow the new values
         if 0 <= selectedRow < self.matrixTable.rowCount() and 0 <= selectedColumn < self.matrixTable.columnCount():
@@ -374,6 +379,7 @@ class ScenarioMatrixWidget(QWidget):
             maxSpeeds = [section["maxSpeedKmh"] for section in sections if section.get("maxSpeedKmh") is not None]
             self.legTable.setItem(totalRow, 6, self.numberItem(
                 number_format.number(max(maxSpeeds)) if maxSpeeds else NO_VALUE_TEXT, True))
+        fitColumns(self.legTable, range(1, self.legTable.columnCount()))
 
     # Write every scenario of the stored matrix, with scheduled values, into one CSV file
     def exportCsv(self):
@@ -392,7 +398,8 @@ class ScenarioMatrixWidget(QWidget):
             with open(filepath, "w", newline="", encoding="utf-8") as fileHandle:
                 fileHandle.write(scenario_matrix.scenariosToCsv(scenarios))
         except OSError as exportError:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(exportError))
+            if messages.tellUnwritableFile(self, self.lan, filepath, exportError):
+                self.exportCsv()
 
     # Refresh every caption after a language change, then redraw the cached values
     def updateTexts(self, lan):
@@ -415,15 +422,15 @@ class ScenarioMatrixWidget(QWidget):
         self.directionCombo.setToolTip(self.lan.get(
             "matrixDirectionTip", "Forward runs along rising chainage, reverse against it"))
         self.exportButton.setText(self.lan.get("matrixExportCsv", "Export scenario matrix to CSV"))
-        self.exportButton.setToolTip(self.lan.get(
-            "matrixExportTip", "Write every scenario with its legs and scheduled values to one CSV file"))
-        self.staleLabel.setText(self.lan.get(
-            "matrixStale", "These results are out of date: stops, vehicles, speed profiles or the alignment changed since the run."))
-        self.rerunButton.setText(self.lan.get("matrixRerun", "Re-run"))
-        self.rerunButton.setToolTip(self.lan.get(
+        self.staleMessage.setTexts(
+            self.lan.get("outdatedMatrix", "The scenario matrix is out of date"),
+            self.lan.get("matrixStaleText", "The stops, vehicles, permitted speeds or the alignment changed after the calculation."),
+            self.lan.get("matrixRerun", "Re-run"))
+        self.staleMessage.button.setToolTip(self.lan.get(
             "matrixRerunTip", "Open the matrix dialog with the last selection"))
-        self.emptyLabel.setText(self.lan.get(
-            "matrixEmpty", "No scenario matrix yet. Run Simulation > Scenario matrix to fill this panel."))
+        self.emptyHost.setTexts(
+            self.lan.get("matrixEmpty", "No scenario matrix yet."),
+            self.lan.get("matrixEmptyText", "It compares the running times of all vehicles, stopping patterns and speeds."))
         self.runButton.setText(self.lan.get("matrixRunButton", "Run scenario matrix..."))
         self.relaxedLabel.setText(self.lan.get(
             "matrixLegRoundingRelaxed",

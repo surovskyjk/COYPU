@@ -1,8 +1,9 @@
 # Lateral slew analysis table, shared by the report window, the CSV/TXT export and the geometry report
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTableWidget,
                                QTableWidgetItem, QHeaderView, QPushButton, QFileDialog,
-                               QMessageBox, QPlainTextEdit)
+                               QPlainTextEdit)
 
+import messages
 import re
 
 import number_format
@@ -307,7 +308,8 @@ class SlewReportWindow(QDialog):
             headerRow, dataRows = buildSlewReportRows(self.dataStorage, fileWording(self.lan))
             report_formats.rowsToCsv(filePath, headerRow, dataRows)
         except Exception as exc:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), f"{exc}")
+            if messages.tellUnwritableFile(self, self.lan, filePath, exc):
+                self.exportCsv()
 
     def exportTxt(self):
         filePath, _ = QFileDialog.getSaveFileName(
@@ -319,4 +321,5 @@ class SlewReportWindow(QDialog):
             titleText = fileWording(self.lan).get("slewReportTitle", "Lateral Alignment Slew Summary")
             report_formats.writeReportFile(reportLines, filePath, titleText)
         except Exception as exc:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), f"{exc}")
+            if messages.tellUnwritableFile(self, self.lan, filePath, exc):
+                self.exportTxt()
