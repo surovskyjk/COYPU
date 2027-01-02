@@ -5,48 +5,47 @@
 ## Projekty
 
 Projekt COYPU je jeden soubor `.coypu`, který obsahuje veškerou vaši práci na jedné trati. Příkazy jsou na
-kartě **Projekt** ve skupině **Projekt**:
+kartě **Projekt**:
 
-| Tlačítko | Úplný název | Zkratka |
+| Tlačítko | Co dělá | Zkratka |
 |---|---|---|
-| **Nový** | *Nový projekt* | <kbd>Ctrl</kbd>+<kbd>N</kbd> |
-| **Otevřít** | *Otevřít projekt...* | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> |
-| **Uložit** | *Uložit projekt* | <kbd>Ctrl</kbd>+<kbd>S</kbd> |
-| **Uložit jako** | *Uložit projekt jako...* | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> |
-| **Vlastnosti** | *Vlastnosti projektu* | <kbd>Ctrl</kbd>+<kbd>I</kbd> |
-| **Nedávné projekty** | posledních pět otevřených nebo uložených projektů | – |
+| **Nový** | Založí prázdný projekt. | <kbd>Ctrl</kbd>+<kbd>N</kbd> |
+| **Otevřít…** | Otevře projekt. | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> |
+| **Uložit** | Uloží projekt. | <kbd>Ctrl</kbd>+<kbd>S</kbd> |
+| **Uložit jako…** | Uloží projekt pod novým názvem. | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> |
+| **Nedávné** | Otevře jeden z posledních pěti projektů. | – |
+| **Vlastnosti…** | Ukáže vlastnosti projektu. | <kbd>Ctrl</kbd>+<kbd>I</kbd> |
+| **Export LandXML…** | Uloží osu jako LandXML. | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> |
 
-Titulek okna ukazuje název souboru projektu (před prvním uložením `Bezejmenny.coypu`, v anglickém rozhraní
-`Untitled.coypu`). Hvězdička `*` za ním znamená, že projekt obsahuje neuložené změny.
+Název projektu je vlevo od příkazového pole (před prvním uložením *Bezejmenny*). Hvězdička `*` za ním znamená, že projekt obsahuje neuložené změny.
 
 ### Založení nového projektu
 
 1. Na kartě **Projekt** klikněte na **Nový**.
-2. Obsahuje-li otevřený projekt neuložené změny, COYPU se zeptá *Projekt obsahuje neuložené změny. Uložit je
-   před pokračováním?*. Klikněte na **Save** (Uložit), **Discard** (Zahodit) nebo **Cancel** (Zrušit).
-3. Všechna data se smažou a otevře se dialog **Vlastnosti projektu**. Vyplňte alespoň **Název projektu:**
-   a klikněte na **OK** (viz [Vlastnosti projektu](#vlastnosti-projektu)).
+2. Obsahuje-li otevřený projekt neuložené změny, COYPU se zeptá *V projektu jsou neuložené změny. Chcete
+   je nejdřív uložit?*. Klikněte na **Uložit**, **Zahodit** nebo **Zrušit**.
+3. Všechna data se smažou a otevře se okno **Vlastnosti projektu**. Vyplňte alespoň **Název projektu**
+   a klikněte na **Použít vlastnosti** (viz [Vlastnosti projektu](#vlastnosti-projektu)).
 4. Načtěte data podle kapitoly [Hlavní okno, načítání dat a mapa](03-loading-and-map.md).
 
 ### Uložení projektu
 
-1. Klikněte na **Uložit** (<kbd>Ctrl</kbd>+<kbd>S</kbd>). Napoprvé se otevře dialog **Uložit projekt jako...**.
+1. Klikněte na **Uložit** (<kbd>Ctrl</kbd>+<kbd>S</kbd>). Napoprvé se otevře okno pro název souboru.
 2. Zvolte složku a název souboru. Navržený název vychází z názvu projektu, například
    `Kralupy_nad_Vltavou_Neratovice_study.coypu` (písmena s diakritikou se vynechají, mezery a interpunkce se
    nahradí znakem `_`).
-3. Klikněte na **Uložit**. Stavový řádek ukáže *Projekt uložen*.
+3. Uložte soubor. Stavový řádek ukáže *Projekt uložen*.
 
-**Uložit jako** se vždy zeptá na nový název souboru; projekt pak pokračuje pod novým názvem.
+**Uložit jako…** se vždy zeptá na nový název souboru; projekt pak pokračuje pod novým názvem.
 
 ### Otevření projektu
 
-1. Klikněte na **Otevřít** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>), nebo klikněte na **Nedávné
-   projekty** a vyberte soubor ze seznamu.
+1. Klikněte na **Otevřít…** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>), nebo klikněte na **Nedávné** a vyberte soubor ze seznamu.
 2. Objeví-li se dotaz na neuložené změny, odpovězte na něj.
-3. Zvolte soubor `.coypu` a klikněte na **Otevřít**. Stavový řádek ukáže *Projekt načten*.
+3. Zvolte soubor `.coypu` a otevřete ho. Stavový řádek ukáže *Projekt načten*.
 
-Grafy, mapa, tabulky a reporty se zobrazí přesně tak, jak byly uloženy; nic se nemusí znovu počítat.
-**Nedávné projekty** › **Vymazat seznam** seznam vyprázdní; soubory, které už neexistují, se ze seznamu
+Grafy, mapa, tabulky a reporty se zobrazí tak, jak byly uloženy; nic se nemusí znovu počítat. Soubor nezaznamenává,
+s čím byly výsledky spočítány, a proto je COYPU ukazuje jako aktuální. **Nedávné** › **Vymazat seznam** seznam vyprázdní; soubory, které už neexistují, se ze seznamu
 vynechávají automaticky.
 
 Projekt uložený novější verzí COYPU s novějším formátem souboru se odmítne s hlášením. Projekty starších verzí
@@ -56,52 +55,49 @@ se při otevření převedou; chcete-li převedenou podobu zachovat, uložte je.
 
 | Ukládá se do projektu | Neukládá se do projektu |
 |---|---|
-| text každého importovaného souboru LandXML a XML TTP, takže projekt už původní soubory nepotřebuje | výsledky dávky (exportujte je tlačítkem **Export ZIP**, viz [kapitola 8](08-batch.md#export-dávky-do-archivu-zip)) |
-| vlastnosti projektu | klíč CARTO API mapy |
+| text každého importovaného souboru LandXML a XML TTP, takže projekt už původní soubory nepotřebuje | výsledky dávky (exportujte je tlačítkem **Export ZIP…**, viz [kapitola 8](08-batch.md#export-dávky-do-archivu-zip)) |
+| vlastnosti projektu | klíč CARTO mapy |
 | mezní hodnoty, návrhový přístup, ručně zadané rychlosti, vozidla, zastávky, zastavovací vzory a jízdní řádové rezervy | |
 | vypočtené převýšení, nedostatek převýšení, rychlostní profily, výsledky optimalizace a simulace, report geometrie a matice scénářů | |
-| rozvržení okna, motiv, jazyk, jednotky, hlavní pohled a nastavení a poloha mapy | |
+| rozvržení okna, motiv, jazyk, jednotky, zobrazená stránka a nastavení a poloha mapy | |
 | datová sada pro Karto (viz [níže](#datová-sada-pro-karto)) | |
 
-### Záložní snímky
+### Zálohy neuložené práce
 
-Dokud projekt obsahuje neuložené změny, COYPU každých pět minut na pozadí zapíše záložní snímek (stavový řádek
-ukáže *Záložní snímek uložen*):
+Dokud projekt obsahuje neuložené změny, COYPU každých pět minut na pozadí uloží zálohu (stavový řádek ukáže *Záloha
+uložena*):
 
 - u uloženého projektu vedle souboru projektu jako `<název projektu>.coypu.bak`,
 - u projektu, který ještě nebyl uložen, jako `config\untitled.coypu.bak` ve složce souboru `COYPU.exe`.
 
-Snímek se smaže, když projekt uložíte, založíte nový nebo COYPU řádně ukončíte. Nebyl-li COYPU ukončen řádně,
-při příštím spuštění se zobrazí dotaz *Byl nalezen neuložený záložní snímek. Chcete jej obnovit?*. Kliknutím
-na **Yes** (Ano) snímek načtete; obnovená práce je označena jako neuložená, proto ji uložte. Kliknutím na
-**No** (Ne) snímek smažete.
+Záloha se smaže, když projekt uložíte, založíte nový nebo COYPU řádně ukončíte. Nebylo-li COYPU ukončeno řádně, při
+příštím spuštění se zobrazí dotaz *Našla se záloha neuloženého projektu. Chcete ji obnovit?*. Kliknutím na **Ano** zálohu
+načtete; obnovená práce je označena jako neuložená, proto ji uložte. Kliknutím na **Ne** zálohu smažete.
 
 ## Vlastnosti projektu
 
-Klikněte na **Vlastnosti** (<kbd>Ctrl</kbd>+<kbd>I</kbd>). Otevře se dialog **Vlastnosti projektu**.
+Klikněte na **Vlastnosti…** (<kbd>Ctrl</kbd>+<kbd>I</kbd>). Otevře se okno **Vlastnosti projektu**.
 
-![Dialog Vlastnosti projektu](../img/09-project-properties.png)
+![Okno Vlastnosti projektu](../img/09-project-properties.png)
 
 | Skupina | Pole |
 |---|---|
-| **Identifikace** | **Název projektu:**, **Autor / projektant:**, **Číslo projektu / zakázky:**, **Datum / časové razítko:**, **Cílová norma:** (seznam návrhů, nebo vlastní text), **Popis / poznámky:** |
-| **Trať** | **Číslo trati:**, **Název trati:**, **Kategorie trati:** (**Neuvedeno**, **Regionální**, **Celostátní**, **TEN-T**, **Uživatelská**), **Vlastní kategorie:** (jen pro **Uživatelská**) |
-| **Označení úseku (nepovinné)** | **Traťový úsek:**, **Definiční úsek:**, **Kód TUDÚ:** |
-| **Souřadnicový systém** | **Souřadnicový systém:** (výchozí `S-JTSK / Bpv`), **Kód EPSG:** (výchozí `EPSG:5514`), **Polohové datum:** (výchozí `S-JTSK`), **Výškové datum:** (výchozí `Bpv`) |
+| **Projekt** | **Název projektu**, **Autor nebo projektant**, **Číslo zakázky**, **Datum**, **Norma** (seznam návrhů, nebo vlastní text), **Poznámky** |
+| **Trať** | **Číslo trati**, **Název trati**, **Kategorie trati** (**Neuvedeno**, **Regionální**, **Celostátní**, **TEN-T**, **Uživatelská**), **Vlastní kategorie** (jen pro **Uživatelská**) |
+| **Označení úseku (nepovinné)** | **Traťový úsek**, **Definiční úsek**, **Kód TUDÚ** |
+| **Souřadnicový systém** | **Souřadnicový systém** (výchozí `S-JTSK / Bpv`), **Kód EPSG** (výchozí `EPSG:5514`), **Polohové datum** (výchozí `S-JTSK`), **Výškové datum** (výchozí `Bpv`) |
 
 Všechna pole jsou nepovinná. Používají se v navržených názvech souborů, v hlavičce exportu LandXML a v datové
-sadě pro Karto. **Kód EPSG:** je zde jen popisem pro export; souřadnicový systém, ve kterém se soubory čtou, se
+sadě pro Karto. **Kód EPSG** je zde jen popisem pro export; souřadnicový systém, ve kterém se soubory čtou, se
 nastavuje v **Nastavení mapy** (viz [Mapa](03-loading-and-map.md#mapa)).
 
 ## Export osy do LandXML
 
 COYPU zapíše aktivní osu zpět do souboru LandXML 1.2, například pro program CAD nebo pro jiný člen rodiny COYPU.
 
-1. Na kartě **Projekt** klikněte ve skupině **Export** na **LandXML**
-   (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>).
+1. Na kartě **Projekt** klikněte na **Export LandXML…** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>).
 2. Zvolte složku a název souboru. Navržený název je `COYPU_<název projektu>.xml`.
-3. Klikněte na **Uložit**. Hlášení potvrdí *Osa byla exportována do LandXML* s názvem souboru a údajem
-   **Počet prvků geometrie**.
+3. Uložte soubor. Stavový řádek potvrdí *Osa exportována do LandXML* s počtem prvků.
 
 Soubor obsahuje:
 
@@ -114,82 +110,97 @@ Soubor obsahuje:
   hodnoty v milimetrech, s rychlostí profilu V150 v každém bodě převýšení (nebo v_init tam, kde rychlost
   vypočtena nebyla).
 
-Není-li načtena žádná osa, zobrazí se hlášení *Žádná data nejsou k dispozici. Proveďte nejprve výpočet.*
+Není-li načtena žádná osa, COYPU nabídne její načtení. Neaktuální navržené převýšení se neexportuje; COYPU nabídne,
+že ho nejdřív spočítá znovu.
 
 ## Datová sada pro Karto
 
-Při každém uložení projektu (a v každém záložním snímku) zapíše COYPU do souboru `.coypu` také datovou sadu pro
+Při každém uložení projektu (a v každé záloze) zapíše COYPU do souboru `.coypu` také datovou sadu pro
 COYPU Karto, jako položku `karto/dataset.json`. Samostatný příkaz pro ni neexistuje. Datová sada obsahuje
 identifikaci trati a projektu, osu koleje po 10 m (ve WGS 84 i ve zdrojových souřadnicích), začátky a konce
 oblouků a přechodnic, zastávky a tři zastavovací vzory, rychlostní profily, vozidla a jízdní doby z matice
 scénářů. Viz [Formáty souborů](10-file-formats.md#projektový-soubor-coypu).
 
-Nelze-li datovou sadu sestavit, projekt se uloží bez ní a stavový řádek ukáže *Datovou sadu pro Karto se
-nepodařilo sestavit, projekt byl uložen bez ní*.
+Nelze-li datovou sadu sestavit, projekt se uloží bez ní a stavový řádek ukáže *Projekt je uložen, ale bez dat
+pro COYPU Karto*.
 
 ## Přehled exportů
 
 | Co | Kde | Formáty | Kapitola |
 |---|---|---|---|
 | Report geometrie | **Geometrie** › **Export** | text, PDF, Markdown, LaTeX, CSV | [4](04-cant-design.md#report-geometrie) |
-| Tabulky mezních hodnot, ručně zadané rychlosti | **Nastavení pro GPK**, **Nastavení rychlostí** › **Exportovat do CSV** | CSV | [4](04-cant-design.md#nastavení-pro-gpk-mezní-hodnoty) |
-| Přehled posunů | **Posuny** › **Export CSV** / **Export TXT** | CSV, text | [5](05-optimisation.md#přehled-posunů) |
-| Jedno vozidlo, zastávky | **Exportovat vozidlo do CSV**, **Nastavení zastávek** › **Exportovat do CSV** | CSV | [6](06-vehicles-and-stops.md) |
-| Report vozidla | **Simulace** › **Export reportu vozidla** | text, PDF, Markdown, LaTeX, CSV | [7](07-simulation.md#report-vozidla) |
-| Matice scénářů | **Exportovat matici scénářů do CSV** | CSV | [7](07-simulation.md#matice-scénářů) |
+| Mezní hodnoty, ručně zadané rychlosti | **Meze normy…**, **Ruční rychlosti…** › **Exportovat do CSV…** | CSV | [4](04-cant-design.md#mezní-hodnoty-gpk) |
+| Přehled posunů | **Posuny osy…** › **Exportovat CSV…** / **Exportovat TXT…** | CSV, text | [5](05-optimisation.md#přehled-posunů) |
+| Jedno vozidlo, zastávky | **Vozidla…** › **Exportovat vozidlo do CSV…**, **Zastávky…** › **Exportovat do CSV…** | CSV | [6](06-vehicles-and-stops.md) |
+| Report jízdy | **Simulace** › **Export** | text, PDF, Markdown, LaTeX, CSV | [7](07-simulation.md#report-jízdy) |
+| Matice scénářů | panel **Matice scénářů** › **Exportovat CSV…** | CSV | [7](07-simulation.md#matice-scénářů) |
 | Jednotlivé grafy | pravé tlačítko myši na grafu | obrázek, data CSV | [7](07-simulation.md#práce-s-grafy) |
-| Výsledky dávky | **Dávka** › **Export ZIP** | ZIP | [8](08-batch.md#export-dávky-do-archivu-zip) |
-| Osa | **Projekt** › **Export** › **LandXML** | LandXML 1.2 | tato kapitola |
+| Výsledky dávky | **Dávka** › **Export ZIP…** | ZIP | [8](08-batch.md#export-dávky-do-archivu-zip) |
+| Osa | **Projekt** › **Export LandXML…** | LandXML 1.2 | tato kapitola |
 
-## Karta Nastavení
+## Vzhled aplikace
 
-![Karta Nastavení pásu karet](../img/09-ribbon-settings.png)
+**Vzhled** je na pravém konci každé karty pásu karet:
 
-| Skupina | Tlačítka |
+| Nabídka | Volby |
 |---|---|
-| **Motiv** | **Auto** (*Systémový (auto)*: řídí se světlým nebo tmavým režimem Windows), **Světlý** (*Vždy světlý*), **Tmavý** (*Vždy tmavý*). Stavový řádek ukazuje aktivní motiv. |
-| **Jazyk** | **Čeština**, **Deutsch**, **English**. Jazyk se změní okamžitě, bez restartu. |
-| **Konfigurace** | **Mapa** (**Nastavení mapy**, viz [kapitola 3](03-loading-and-map.md#mapa)), **Vozidla**, **Zastávky**, **Jízdní řádové rezervy** (viz [kapitola 6](06-vehicles-and-stops.md)), **Mezní hodnoty** (viz [kapitola 4](04-cant-design.md#nastavení-pro-gpk-mezní-hodnoty)), **Zkratky** (viz níže) |
-| **Předvolby** | **Export** (*Exportovat předvolby...*), **Import** (*Importovat předvolby...*) |
+| **Motiv** | **Podle systému** (světlý nebo tmavý režim Windows), **Světlý**, **Papírový**, **Tmavý**, **Kontrastní** |
+| **Barvy grafů** | **Klidné**, **Barevné**, **Černobílé** |
+| **Zvýraznění** | **Modrá**, **Petrolejová**, **Fialová**, **Grafitová** – barva hlavních tlačítek a výběru |
+| **Jazyk** | **Čeština**, **Deutsch**, **English** |
+| **Jednotky** | km/h a km (výchozí), nebo m/s a m |
 
-COYPU si mezi spuštěními pamatuje jazyk, motiv, jednotky, velikost okna a rozvržení panelů.
+Změna platí okamžitě, bez restartu. COYPU si mezi spuštěními pamatuje vzhled, jazyk, jednotky, velikost okna
+a rozvržení panelů.
+
+## Karta Zobrazení
+
+![Karta Zobrazení pásu karet](../img/09-ribbon-view.png)
+
+| Tlačítko | Co dělá |
+|---|---|
+| **List trati**, **Report**, **Porovnat varianty** | Přepínají stránku uprostřed okna. |
+| **Panely**, **Zdroj XML** | Zobrazují a skrývají panely (viz [kapitola 3](03-loading-and-map.md#další-panely)). |
+| **Výchozí rozložení** | Vrátí původní uspořádání okna. |
+| **Mapa…** | Otevře **Nastavení mapy** (viz [kapitola 3](03-loading-and-map.md#mapa)). |
+| **Zkratky…** | Otevře **Klávesové zkratky** (viz níže). |
+| **Předvolby** | **Načíst předvolby…** a **Exportovat předvolby…** |
 
 ### Předvolby
 
-Soubor předvoleb je soubor JSON s vaším osobním pracovním prostředím: rozvržením okna, motivem, jednotkami,
-zkratkami a aliasy, nastavením plovoucího příkazového vstupu a vozidly z katalogu v jednotlivých pozicích
-vozidel.
+Soubor předvoleb je soubor JSON s vaším osobním pracovním prostředím: rozvržením okna, motivem, jednotkami, zkratkami
+a psanými příkazy, nastavením malého příkazového pole a vozidly z katalogu.
 
-1. Ve skupině **Předvolby** klikněte na **Export**, zvolte název souboru (výchozí `config\presets.json` ve složce
-   souboru `COYPU.exe`) a klikněte na **Uložit**.
-2. Chcete-li předvolby použít, například na jiném počítači, klikněte na **Import**, zvolte soubor a potvrďte
-   dotaz *Tímto se přepíše aktuální rozvržení, zkratky, motiv a jednotky. Pokračovat?* tlačítkem **Yes** (Ano).
+1. Klikněte na **Předvolby** › **Exportovat předvolby…**, zvolte název souboru (výchozí `config\presets.json` ve složce
+   souboru `COYPU.exe`) a uložte ho.
+2. Chcete-li předvolby použít, například na jiném počítači, klikněte na **Předvolby** › **Načíst předvolby…**, zvolte
+   soubor a potvrďte dotaz *Přepíše se rozvržení oken, zkratky, motiv a jednotky. Chcete pokračovat?*.
 
 Vozidla se obnovují podle názvu v katalogu, proto musí být stejná vozidla v katalogu i na tomto počítači.
 
-### Klávesové zkratky a aliasy
+### Klávesové zkratky a psané příkazy
 
-1. Na kartě **Nastavení** klikněte na **Zkratky**. Dialog **Zkratky** uvádí každý příkaz s jeho názvem
-   (**Příkaz**), aliasem (**Alias**) a klávesovou zkratkou (**Zkratka**).
-2. Chcete-li změnit alias, dvakrát na něj klikněte a napište nový.
+1. Na kartě **Zobrazení** klikněte na **Zkratky…**. Okno **Klávesové zkratky** uvádí každý příkaz s jeho názvem
+   (**Příkaz**), psaným příkazem (**Psaný příkaz**) a klávesovou zkratkou (**Zkratka**).
+2. Chcete-li změnit psaný příkaz, dvakrát na něj klikněte a napište nový.
 3. Chcete-li změnit klávesovou zkratku, klikněte na buňku ve sloupci **Zkratka** a stiskněte novou kombinaci
    kláves.
-4. Nechcete-li, aby se při psaní otevíralo příkazové pole, zrušte zaškrtnutí **Povolit plovoucí příkazový
-   vstup**; pole **Příkaz...** ve stavovém řádku funguje dál.
-5. Klikněte na **OK**.
+4. Nechcete-li, aby se při psaní otevíralo příkazové pole, zrušte zaškrtnutí **Zadávat příkazy u kurzoru**; příkazové
+   pole vpravo nahoře funguje dál.
+5. Klikněte na **Uložit zkratky**.
 
-![Dialog Zkratky](../img/03-shortcuts.png)
+![Okno Klávesové zkratky](../img/03-shortcuts.png)
 
-Každý alias a každá zkratka musí být jedinečné, jinak **OK** ukáže *Duplicitní alias, zadejte pro každý příkaz
-jedinečný alias.* nebo *Duplicitní klávesová zkratka, přiřaďte každému příkazu jedinečnou kombinaci kláves.*
-Změny se ukládají do souboru `config\shortcuts.json` ve složce souboru `COYPU.exe`. Chcete-li se vrátit
-k výchozímu nastavení, ukončete COYPU a tento soubor smažte.
+Každý psaný příkaz a každá zkratka musí být jiné. Jinak okno zůstane otevřené a uvede *Stejný psaný příkaz se opakuje.
+Zadejte pro každý příkaz jiný.* nebo *Stejná klávesová zkratka se opakuje. Zadejte pro každý příkaz jinou.* Změny se
+ukládají do souboru `config\shortcuts.json` ve složce souboru `COYPU.exe`. Chcete-li se vrátit k výchozímu nastavení,
+ukončete COYPU a tento soubor smažte.
 
-## Skupina Relace
+## Nápověda, Feeder a Konec
 
-Skupina **Relace** na kartě **Projekt** má tři tlačítka: **Nápověda** (<kbd>F1</kbd>) zobrazí panel
-**Nápověda**, **Feeder** otevře ve webovém prohlížeči webovou stránku COYPU Feeder a **Konec** ukončí COYPU.
-Při ukončení se COYPU zeptá na neuložené změny a nejprve zastaví případný probíhající výpočet.
+Tato tlačítka jsou na konci karty **Projekt**. **Nápověda** otevře panel **Nápověda** (<kbd>F1</kbd>) nebo **O aplikaci…**
+s verzí a licencemi. **Feeder** otevře ve webovém prohlížeči stránku COYPU Feeder. **Konec** ukončí COYPU; aplikace se
+zeptá na neuložené změny a nejprve zastaví případný probíhající výpočet.
 
 ---
 

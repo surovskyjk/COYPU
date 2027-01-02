@@ -23,6 +23,7 @@ from PySide6.QtWidgets import QApplication
 import default_values
 import geometry_engine
 import gui  # registers the web engine before the application exists
+import messages
 import number_format
 import project_file
 import readfile
@@ -133,3 +134,12 @@ def application():
     instance = QApplication.instance() or QApplication(["COYPU"])
     instance.setStyle("Fusion")
     yield instance
+
+
+# A message window waits for a click that never comes, so every one is recorded and closed at once
+@pytest.fixture(autouse=True)
+def shownMessages(monkeypatch):
+    shown = []
+    monkeypatch.setattr(messages.MessageWindow, "exec",
+                        lambda window: shown.append(f"{window.titleLabel.text()} | {window.textLabel.text()}"))
+    return shown

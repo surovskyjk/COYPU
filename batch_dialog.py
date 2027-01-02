@@ -5,9 +5,10 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QFormLayout,
                                 QLabel, QLineEdit, QComboBox, QCheckBox, QPushButton, QListWidget,
-                                QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox,
+                                QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, 
                                 QSplitter, QWidget)
 
+import messages
 import batch_config
 import geometry_engine
 import number_format
@@ -249,10 +250,8 @@ class BatchProcessingDialog(QDialog):
 
         # One dialog for the whole selection, a single bad file never hides the ones that worked
         if problems:
-            QMessageBox.warning(self, self.lan.get("error", "Error"),
-                                self.lan.get("batchStopsImportProblems",
-                                             "Some stopping patterns could not be imported:")
-                                + "\n" + "\n".join(problems))
+            messages.tellFailure(self, self.lan, self.lan.get(
+                "batchStopsImportProblems", "Some stopping patterns could not be imported:"), "\n".join(problems))
 
     # Stops of the Os pattern from CSV text, the shared parser reads both the new and the legacy header
     def parseStopsCsv(self, fileContent):
@@ -289,9 +288,8 @@ class BatchProcessingDialog(QDialog):
                            if len(patternStops) >= 2]
 
         if not projectPatterns:
-            QMessageBox.warning(self, self.lan.get("error", "Error"),
-                                self.lan.get("batchProjectPatternsEmpty",
-                                             "The project has no stopping pattern with at least 2 stops"))
+            messages.tell(self, self.lan, messages.KIND_NEWS, self.lan.get(
+                "batchProjectPatternsEmpty", "The project has no stopping pattern with at least 2 stops"))
             return
 
         # A second click replaces the earlier project patterns instead of listing them twice
@@ -695,8 +693,8 @@ class BatchProcessingDialog(QDialog):
         configData = self.collectConfigData()
         problems = self.batchConfigStore.validateConfig(configData)
         if problems:
-            QMessageBox.warning(self, self.lan.get("error", "Error"),
-                                "\n".join(self.lan.get(code, code) for code in problems))
+            messages.tell(self, self.lan, messages.KIND_NEWS, self.lan.get("batchNotReady", "The variants are not complete yet"),
+                          "\n".join(self.lan.get(code, code) for code in problems))
             return
         self.finalConfigData = configData
         self.accept()
@@ -714,7 +712,8 @@ class BatchProcessingDialog(QDialog):
         try:
             self.batchConfigStore.saveConfig(filePath, self.collectConfigData())
         except OSError as exc:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(exc))
+            if messages.tellUnwritableFile(self, self.lan, filePath, exc):
+                self.savePresetFile()
 
     def loadPresetFile(self):
         filePath, _ = QFileDialog.getOpenFileName(
@@ -724,7 +723,8 @@ class BatchProcessingDialog(QDialog):
         try:
             configData = self.batchConfigStore.loadConfig(filePath)
         except (OSError, ValueError) as exc:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(exc))
+            if messages.tellUnreadableFile(self, self.lan, filePath, exc):
+                self.loadPresetFile()
             return
         self.applyConfigData(configData)
 

@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QSizePolicy, QT
 import design_look
 import geometry_engine
 import icons
+import messages
 import number_format
 import plot_widgets
 import profile_state
@@ -939,12 +940,13 @@ class ReadoutLine(QWidget):
         layout.addWidget(self.sample)
         layout.addWidget(self.text, 1)
 
-    def setValue(self, symbol, value, unit="", seriesKey=None, fillToken=None):
+    def setValue(self, symbol, value, unit="", seriesKey=None, fillToken=None, isOutdated=False):
         tokens = design_look.currentTokens()
         soft = f"color:{tokens['inkSoft']}"
         isWord = symbol == "km"
         symbolText = f"<span style='{soft}'>{symbol}</span>" if isWord else f"<i style='{soft}'>{symbol}</i>"
-        self.text.setText(f"{symbolText} <span style='font-size:{tokens['size']['value']}px;font-weight:600'>{value}"
+        weight = f"font-weight:400;{soft}" if isOutdated else "font-weight:600"
+        self.text.setText(f"{symbolText} <span style='font-size:{tokens['size']['value']}px;{weight}'>{value}"
                           f"</span> <span style='{soft}'>{unit}</span>")
         self.sample.setVisible(seriesKey is not None)
         if seriesKey is not None:
@@ -1089,6 +1091,10 @@ class TrackSheetWidget(QWidget):
     # Emitted when the user switches a row on or off, or changes the grid
     rowsChanged = Signal()
 
+    # Asked by the sheet without a line, handled by the main window
+    loadRequested = Signal()
+    openRequested = Signal()
+
     def __init__(self, mapWidget, lan, refreshCallback, parent=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -1176,6 +1182,14 @@ class TrackSheetWidget(QWidget):
         rootLayout.addWidget(plotFrame, 1)
         rootLayout.addWidget(axisFrame)
         self.plotFrame, self.axisFrame = plotFrame, axisFrame
+
+        # Without a line the scales would show numbers of nothing, so the way to a line stands there instead
+        self.isCantOutdated = self.isRunOutdated = False
+        self.isEmpty = False
+        self.emptyState = messages.EmptyState(self)
+        self.loadButton = self.emptyState.addButton(self.loadRequested.emit)
+        self.openButton = self.emptyState.addButton(self.openRequested.emit)
+        self.emptyState.hide()
         self.updateTexts(lan)
 
     def squareButton(self, iconName, handler):
@@ -1249,6 +1263,27 @@ class TrackSheetWidget(QWidget):
                 top += plotHeights[rowKey]
         for rowKey in shown:
             self.headings[rowKey].fit()
+        self.placeEmptyState()
+
+    def setEmpty(self, isEmpty):
+        self.isEmpty = bool(isEmpty)
+        self.placeEmptyState()
+
+    # The message covers the charts and the scale of chainage, the map above keeps its tools
+    def placeEmptyState(self):
+        mapHeight = self.shownHeights.get(ROW_MAP, 0)
+        hasCharts = self.height() - mapHeight > AXIS_ROW_HEIGHT
+        self.emptyState.setVisible(self.isEmpty and hasCharts)
+        if self.isEmpty and hasCharts:
+            self.emptyState.setGeometry(NAME_WIDTH, mapHeight + 1, max(0, self.width() - NAME_WIDTH),
+                                        self.height() - mapHeight - 1)
+            self.emptyState.raise_()
+
+    # Values of a design or a run from before the last change are grey at the cursor too
+    def setOutdated(self, isCantOutdated, isRunOutdated):
+        if (isCantOutdated, isRunOutdated) != (self.isCantOutdated, self.isRunOutdated):
+            self.isCantOutdated, self.isRunOutdated = isCantOutdated, isRunOutdated
+            self.updateReadouts()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -1350,12 +1385,14 @@ class TrackSheetWidget(QWidget):
         cantValues = designed if hasDesign else lxml.get("cant")
         cant = self.signedValueAt(lxml, cantStations, cantValues, km)
         cantHeading.line("cant", 0).setValue(lan.get("symbolCant", "D"), self.text(cant), "mm",
-                                             "cantPossible" if hasDesign else "cant", "seriesArea")
+                                             "cantPossible" if hasDesign else "cant", "seriesArea",
+                                             isOutdated=hasDesign and self.isCantOutdated)
         profileKey = self.canvas.activeProfileKey
         if profileKey != "TTP":
             deficiency = self.signedValueAt(lxml, lxml.get("stationCantPossible"), lxml.get(f"cDef{profileKey}"), km)
             cantHeading.line("deficiency", 1).setValue(
-                lan.get("symbolDeficiency", "I"), self.text(deficiency), "mm", f"cDef{profileKey}")
+                lan.get("symbolDeficiency", "I"), self.text(deficiency), "mm", f"cDef{profileKey}",
+                isOutdated=self.isCantOutdated)
         else:
             cantHeading.hideLines(["deficiency"])
         cantHeading.line("limits", 2).setNote(self.limitText(limits))
@@ -1394,12 +1431,14 @@ class TrackSheetWidget(QWidget):
             symbol = "v" if vehicleCount == 1 else f"v<sub>{vehicleIndex + 1}</sub>"
             heading.line(lineKey, 0 if vehicleIndex == 0 else 6 + vehicleIndex).setValue(
                 symbol, self.text(None if speed is None else speed * self.canvas.displaySpeedFactor(),
-                                  0 if self.canvas.useKmh else 1), speedUnit, f"vehicleSpeed{vehicleIndex}")
+                                  0 if self.canvas.useKmh else 1), speedUnit, f"vehicleSpeed{vehicleIndex}",
+                isOutdated=self.isRunOutdated)
         heading.line("limitNote", 3).setNote(lan.get("sheetSpeedPermitted", "Permitted"))
         limit = (track_elements.permittedSpeedAt(storage, self.canvas.activeProfileKey, km)
                  if km is not None else None)
         heading.line("limit", 1).setValue("V", self.text(None if limit is None else limit * speedFactor,
-                                                         0 if self.canvas.useKmh else 1), speedUnit, "activeLimit")
+                                                         0 if self.canvas.useKmh else 1), speedUnit, "activeLimit",
+                                          isOutdated=self.isCantOutdated)
         heading.line("timeNote", 5).setNote(lan.get("sheetTimeSinceStart", "Time since the start"))
         seconds = self.valueAt(self.runStationsKm(0), storage.get("kinematicsTimeS_0"), km)
         if seconds is None:
@@ -1407,7 +1446,8 @@ class TrackSheetWidget(QWidget):
         else:
             withHours = number_format.needsHours([seconds])
             heading.line("time", 2).setValue("t", number_format.runningTime(seconds, withHours=withHours),
-                                             number_format.runningTimeUnit(lan, withHours))
+                                             number_format.runningTimeUnit(lan, withHours),
+                                             isOutdated=self.isRunOutdated)
 
     def runStationsKm(self, vehicleIndex):
         stationsM = self.dataStorage.get(f"kinematicsStationM_{vehicleIndex}")
@@ -1449,6 +1489,10 @@ class TrackSheetWidget(QWidget):
 
     def updateTexts(self, lan):
         self.lan = lan
+        self.emptyState.setTexts(lan.get("sheetEmpty", "The project has no line yet"),
+                                 lan.get("sheetEmptyText", "Load a LandXML file with the geometry, or open a saved project."))
+        self.loadButton.setText(lan.get("loadLineButton", "Load LandXML…"))
+        self.openButton.setText(lan.get("openProject", "Open project…"))
         self.canvas.updateLabels(lan)
         self.canvas.setAccessibleName(lan.get("viewSheet", "Sheet of the line"))
         self.updateHoldHint()

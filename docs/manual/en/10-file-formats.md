@@ -6,16 +6,16 @@ This chapter lists the files COYPU reads and writes. All text files are UTF-8.
 
 | Extension | Content | Read | Written |
 |---|---|---|---|
-| `.xml` | LandXML alignment | **Project** › **Open** / **Append** › **LandXML**, batch track sources | **Project** › **Export** › **LandXML** |
-| `.xml` | XML TTP line speeds | **Project** › **Open** / **Append** › **XML TTP** | – |
-| `.coypu` | COYPU project | **Open**, **Recent Projects** | **Save**, **Save As** |
-| `.coypu.bak` | recovery snapshot | at start, after a confirmation | every five minutes while there are unsaved changes |
-| `.csv` | norm limits, manual speed limits, vehicles, stops | the **Import** buttons of the dialogs | the **Export** buttons of the dialogs |
-| `.csv` | reports, scenario matrix, slew summary, plot data | – | the export commands |
+| `.xml` | LandXML alignment | **Project** › **Load data** or **Append**, **Calculate variants** › **Line** | **Project** › **Export LandXML…** |
+| `.xml` | XML TTP line speeds | **Project** › **Load data** or **Append** | – |
+| `.coypu` | COYPU project | **Open…**, **Recent** | **Save**, **Save as…** |
+| `.coypu.bak` | backup of unsaved work | at start, after a confirmation | every five minutes while there are unsaved changes |
+| `.csv` | limits, manual speeds, vehicles, stops | the import buttons of the windows | the export buttons of the windows |
+| `.csv` | reports, scenario matrix, overview of the shifts, chart data | – | the export commands |
 | `.txt`, `.pdf`, `.md`, `.tex` | reports | – | the report exports |
-| `.png`, `.svg` | plots | – | the context menu of a plot, the batch ZIP |
-| `.json` | presets, batch presets | **Import** (**Presets**), **Load preset...** | **Export** (**Presets**), **Save preset...** |
-| `.zip` | batch results | – | **Batch** › **Export ZIP** |
+| `.png`, `.svg` | charts | – | the right-click menu of a chart, the batch ZIP |
+| `.json` | presets, batch presets | **View** › **Presets** › **Import presets…**, **Load preset…** | **View** › **Presets** › **Export presets…**, **Save preset…** |
+| `.zip` | batch results | – | **Batch** › **Export ZIP…** |
 
 ## LandXML
 
@@ -29,7 +29,7 @@ COYPU reads LandXML files (version 1.2 is the version it writes) and recognises 
   is level.
 
 Stations are in metres in the file and are shown in kilometres in COYPU. The coordinate system is not taken
-from the file: set it in **Map Settings** before loading (see [The map](03-loading-and-map.md#the-map)).
+from the file: set it in **Map settings** before loading (see [The map](03-loading-and-map.md#the-map)).
 
 The LandXML export is described in
 [Exporting the alignment to LandXML](09-projects-and-exports.md#exporting-the-alignment-to-landxml).
@@ -40,11 +40,11 @@ XML TTP files are recognised by the root element `ArrayOfTab6b`. COYPU reads eve
 from the element `umisteni` (km, a decimal comma is allowed) and its speed from `rychlostnikN` (km/h). Entries
 that are not numbers are skipped.
 
-## Norm limit tables CSV
+## Limits CSV
 
-**Track Geometry Settings** › **Export to CSV** writes all four tables into one comma-separated file. The first
+**Track geometry limits** › **Export to CSV…** writes all four tables into one comma-separated file. The first
 row is the header `Section,Col1,Col2,Col3,Col4,Col5,Col6,Col7,Col8`. Every further row starts with the table
-name and continues with the columns of that table in the order of the dialog:
+name and continues with the columns of that table in the order of the window:
 
 | First column | Further columns |
 |---|---|
@@ -63,19 +63,19 @@ nLin,0,80,10,500,6,500,6,400
 nILin,0,160,10,4,4
 ```
 
-**Import from CSV** reads the same layout. Rows of an unknown table or with too few columns are skipped; a
+**Import from CSV…** reads the same layout. Rows of an unknown table or with too few columns are skipped; a
 table that has no rows in the file keeps its current values.
 
-## Manual speed limits CSV
+## Manual speeds CSV
 
-**Speed Limits Settings** › **Export to CSV** writes the header `Station,Speed` and one row per limit:
-stationing [km] and speed limit [km/h]. **Import from CSV** skips the first row and reads the first two
+**Manual speeds…** › **Export to CSV…** writes the header `Station,Speed` and one row per limit:
+stationing [km] and speed limit [km/h]. **Import from CSV…** skips the first row and reads the first two
 columns of every other row.
 
 ## Vehicle CSV
 
-Every vehicle of the catalog is one comma-separated file in the `vehicles` folder; **Export vehicle to CSV** and
-**Import vehicle from CSV** in **Vehicle Settings** use the same format. The first row is the header
+Every vehicle of the catalogue is one comma-separated file in the `vehicles` folder; **Export vehicle to CSV…** and
+**Import vehicle from CSV…** in the **Vehicles** window use the same format. The first row is the header
 `Section,Col1,Col2,Col3,Col4,Col5,Col6`. Further rows:
 
 | First column | Further columns | Meaning |
@@ -109,7 +109,7 @@ the `Meta` row wins.
 
 ## Stops CSV
 
-**Stops Settings** › **Export to CSV** writes this header and one row per stop:
+**Stops…** › **Export to CSV…** writes this header and one row per stop:
 
 ```csv
 stopName,stationingKm,dwellTimeS,municipalityName,population,stopInOs,stopInSp,stopInEx
@@ -126,7 +126,7 @@ Netřeba,7.611,30,,,1,0,0
 | `municipalityName`, `population` | optional; the population drives the automatic Sp rule |
 | `stopInOs`, `stopInSp`, `stopInEx` | `1` = the stop is in the pattern, `0` = it is not |
 
-**Import from CSV** (and **Add stopping pattern...** in the batch) is tolerant:
+**Import from CSV…** (and **Add stopping pattern…** in the batch) is tolerant:
 
 - the separator is detected: semicolon, tab or comma; a decimal comma is accepted,
 - the column order does not matter, and other spellings of the header are accepted, for example `name`,
@@ -134,8 +134,8 @@ Netřeba,7.611,30,,,1,0,0
   lower case, spaces and underscores ignored),
 - pattern flags may be `1`/`0`, `true`/`false`, `yes`/`no`, `ano`/`ne`, `x`; an empty flag means that the
   automatic rule decides (see [Stops and stopping patterns](06-vehicles-and-stops.md#stops-and-stopping-patterns));
-  a flag that contradicts the rule is kept as a manual override,
-- a missing dwell time is replaced by the **Default Dwell Time [s]**,
+  a flag that contradicts the rule is kept as changed by hand,
+- a missing dwell time is replaced by the **Default dwell time [s]**,
 - a file without a recognisable header is read in the older format: chainage [km], dwell time [s], name, for
   example:
 
@@ -147,7 +147,7 @@ Netřeba,7.611,30,,,1,0,0
 
 ## Scenario matrix CSV
 
-**Export scenario matrix to CSV** (default name `scenario_matrix.csv`) writes one row per leg of every scenario
+**Export CSV…** (default name `scenario_matrix.csv`) writes one row per leg of every scenario
 (and one row for a scenario without legs). The first 13 columns describe the scenario and repeat on each of its
 rows, the last 8 describe the leg:
 
@@ -180,20 +180,20 @@ km/h) and the blocks `line`, `crs`, `centerline` (every 10 m, with latitude/long
 matrix; `status` is `missing` when no matrix has been run, `stale` when it is out of date). COYPU itself never
 reads this entry.
 
-A recovery snapshot (`.coypu.bak`) has the same format.
+A backup (`.coypu.bak`) has the same format.
 
 ## Presets and batch presets
 
-- **Presets** (**Settings** tab) are JSON files with the window layout, the theme, the units, the command list
-  with aliases and shortcuts, the floating command box setting and the catalog names of the vehicles.
-- **Batch presets** (**Save preset...** in **Batch Processing**) are JSON files with the whole batch
+- **Presets** (**View** tab) are JSON files with the window layout, the theme, the units, the list of typed commands
+  and shortcuts, the setting of the small command box and the catalogue names of the vehicles.
+- **Batch presets** (**Save preset…** in **Calculate variants**) are JSON files with the whole batch
   configuration, including the paths of the LandXML files and the stops of every stopping pattern.
 
 ## Reports
 
-The geometry report and the vehicle report can be saved as Text (`.txt`), PDF, Markdown (`.md`), LaTeX
+The geometry report and the run report can be saved as Text (`.txt`), PDF, Markdown (`.md`), LaTeX
 (`.tex`) or CSV. In the CSV of the geometry report every line of the report is one row of a single column; the
-CSV of the vehicle report contains the table of the run with every computed point. The structure of the
+CSV of the run report contains the table of the run with every computed point. The structure of the
 batch ZIP is described in [chapter 8](08-batch.md#exporting-the-batch-to-a-zip-archive).
 
 ---

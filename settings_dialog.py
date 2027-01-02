@@ -2,9 +2,10 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QTableWidget, QTableWidgetItem,
-                               QHeaderView, QMessageBox, QKeySequenceEdit,
+                               QHeaderView, QKeySequenceEdit,
                                QCheckBox)
 
+import messages
 from ui_kit import WindowFooter
 
 COLUMN_COMMAND = 0
@@ -68,12 +69,10 @@ class ShortcutSettingsDialog(QDialog):
         shortcuts = [command["shortcut"] for command in commands if command["shortcut"]]
 
         if len(aliases) != len(set(aliases)):
-            QMessageBox.warning(self, self.lan.get("error", "Error"),
-                                self.lan.get("shortcutDuplicateAlias", "Duplicate alias found."))
+            messages.tellFailure(self, self.lan, self.lan.get("shortcutDuplicateAlias", "Duplicate alias found."))
             return
         if len(shortcuts) != len(set(shortcuts)):
-            QMessageBox.warning(self, self.lan.get("error", "Error"),
-                                self.lan.get("shortcutDuplicateKey", "Duplicate shortcut found."))
+            messages.tellFailure(self, self.lan, self.lan.get("shortcutDuplicateKey", "Duplicate shortcut found."))
             return
         self.accept()
 

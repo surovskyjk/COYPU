@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog,
                                QListWidget, QListWidgetItem, QMessageBox, QPushButton,
                                QSizePolicy, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+from input_check import InputCheck
+import messages
 import default_values
 import number_format
 import readfile
@@ -18,12 +20,16 @@ from vehicle_catalog import (CatalogVehicle, DEFAULT_MAX_CANT_DEFICIENCY_MM,
                              DEFAULT_ROT_MASS_FACTOR, MAX_VEHICLES, VehicleCatalog, toFloat)
 
 
+# A train that cannot brake never stops, and the engine divides by this value [m/s2]
+MINIMUM_BRAKE_DECEL = 0.01
+
+
 # Small pyqtgraph canvas rendering the tractive effort against speed curve
 class TractiveCurveWidget(CoypuPlotWidget):
     def __init__(self, lan, parent=None):
         super().__init__(lan, parent)
 
-        self.plotTraction = self.addPlotRow("traction", 0)
+        self.plotTraction = self.addPlotRow("traction", 0, legendCorner="topRight")
 
         self.updateLabels(lan)
         self.applyTheme(False)
@@ -251,6 +257,7 @@ class VehicleTab(QWidget):
                 field.setAlignment(Qt.AlignmentFlag.AlignRight)
             gridLayout.addWidget(label, 2 * row, column)
             gridLayout.addWidget(field, 2 * row + 1, column)
+        self.fieldNames = {field: caption for caption, field in fields}
         gridLayout.setColumnStretch(0, 3)
         for column in (1, 2, 3):
             gridLayout.setColumnStretch(column, 2)
@@ -292,6 +299,15 @@ class VehicleTab(QWidget):
         self.btnExportVehicle = QPushButton(lan.get("exportVehicleCSV", "Export vehicle to CSV"))
         self.btnExportVehicle.clicked.connect(self.exportVehicleCSV)
         outerLayout.addLayout(buttonRow(self.btnImportVehicle, self.btnExportVehicle))
+
+    # Fields that hold a number, as (field, name, smallest possible value)
+    def numberFields(self):
+        return [(field, name, MINIMUM_BRAKE_DECEL if field is self.inputBrakeDecel else 0)
+                for field, name in self.fieldNames.items() if field is not self.inputVehicleName]
+
+    def numberTables(self):
+        return [(self.tableRes, self.lan["vehicleResistance"]), (self.tableTrac, self.lan["vehicleTraction"]),
+                (self.tableParam, self.lan["vehicleParam"])]
 
     # Name and note of this vehicle for the list on the left
     def summary(self):
@@ -409,13 +425,16 @@ class VehicleTab(QWidget):
 
         fileContent = readfile.ReadFile().Read(filepath)
         if not isinstance(fileContent, str) or fileContent.startswith("Error"):
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(fileContent))
+            if messages.tellUnreadableFile(self, self.lan, filepath, fileContent or ""):
+                self.importVehicleCSV()
             return
 
         try:
             catalogVehicle = VehicleCatalog().parseCsvText(fileContent, Path(filepath).name)
         except (csv.Error, ValueError) as importError:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(importError))
+            if messages.tellUnreadableFile(self, self.lan, filepath, importError, self.lan.get(
+                    "fileNoVehicle", "The file holds no vehicle. Choose a CSV file saved by this program.")):
+                self.importVehicleCSV()
             return
 
         self.applyCatalogVehicle(catalogVehicle)
@@ -433,7 +452,8 @@ class VehicleTab(QWidget):
             with open(filepath, "w", encoding="utf-8", newline="") as fileHandle:
                 fileHandle.write(csvText)
         except OSError as exportError:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(exportError))
+            if messages.tellUnwritableFile(self, self.lan, filepath, exportError):
+                self.exportVehicleCSV()
 
     # Collect every field into the settings dictionary the simulation engine expects
     def getSettings(self):
@@ -614,9 +634,29 @@ class VehicleSettingsDialog(QDialog):
             self.addVehicle(vData)
         self.vehicleList.setCurrentRow(0)
 
-        self.footer = WindowFooter(self, lan, lan.get("mainVehicles", "Apply vehicles"), self.accept)
+        self.footer = WindowFooter(self, lan, lan.get("mainVehicles", "Apply vehicles"), self.onAccept)
         layout.addWidget(self.footer)
+        self.inputCheck = InputCheck(self, lan, layout, self.footer)
+        for index in range(self.pages.count()):
+            self.checkInputs(self.pages.widget(index))
         self.refreshButtons()
+
+    # Every number of one vehicle has to be usable before the window closes
+    def checkInputs(self, tab):
+        def show(section=None):
+            self.vehicleList.setCurrentRow(self.pages.indexOf(tab))
+            if section is not None:
+                section.setExpanded(True)
+
+        for field, name, minimum in tab.numberFields():
+            self.inputCheck.addField(field, name, minimum, show=show)
+        for table, name in tab.numberTables():
+            self.inputCheck.addTable(table, name, range(1, table.columnCount()),
+                                     show=lambda: show(tab.advancedSection))
+
+    def onAccept(self):
+        if self.inputCheck.confirm():
+            self.accept()
 
     # Append one vehicle built from the given settings dictionary
     def addVehicle(self, vData):
@@ -626,6 +666,8 @@ class VehicleSettingsDialog(QDialog):
         self.vehicleList.addEntry("")
         tab.summaryChanged.connect(self.refreshNames)
         self.refreshNames()
+        if hasattr(self, "inputCheck"):
+            self.checkInputs(tab)
         return tab
 
     # Number, name and main values of every vehicle in the list
@@ -686,6 +728,7 @@ class VehicleSettingsDialog(QDialog):
         if self.pages.count() <= 1:
             return
         index = self.vehicleList.currentRow() if index is None else index
+        self.inputCheck.forget(self.pages.widget(index))
         self.pages.removeWidget(self.pages.widget(index))
         self.vehicleList.takeItem(index)
         self.pages.setCurrentIndex(self.vehicleList.currentRow())
@@ -748,10 +791,9 @@ class VehicleSettingsDialog(QDialog):
         self.vehicleList.setCurrentRow(0)
 
         if missingNames:
-            QMessageBox.warning(
-                self, self.lan.get("error", "Error"),
-                self.lan.get("baselineTrioMissing",
-                             "These vehicles are missing from the catalog:") + "\n" + "\n".join(missingNames))
+            messages.tell(self, self.lan, messages.KIND_WARNING,
+                          self.lan.get("baselineTrioMissing", "These vehicles are missing from the catalog:"),
+                          "\n".join(missingNames))
 
     # Collect the settings of every vehicle
     def getSettings(self):
