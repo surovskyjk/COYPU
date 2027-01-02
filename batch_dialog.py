@@ -2,16 +2,18 @@
 import copy
 from pathlib import Path
 
-from PySide6.QtWidgets import (QDialog, QVBoxLayout, QFormLayout, QTabWidget, QWidget,
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QDialog, QVBoxLayout, QFormLayout,
                                 QLabel, QLineEdit, QComboBox, QCheckBox, QPushButton, QListWidget,
-                                QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox)
+                                QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox,
+                                QSplitter, QWidget)
 
 import batch_config
 import geometry_engine
 import number_format
 import readfile
 import stops_model
-from ui_kit import WindowButton, WindowFooter, buttonRow, stopsCountText
+from ui_kit import PageList, WindowButton, WindowFooter, buttonRow, fitHeadings, stopsCountText
 
 # Default export formats offered on the Output tab, key -> initially checked
 DEFAULT_EXPORT_FORMATS = (("txt", True), ("csv", True), ("md", False),
@@ -20,6 +22,24 @@ DEFAULT_EXPORT_FORMATS = (("txt", True), ("csv", True), ("md", False),
 
 # Height of a table row that holds a list or a field
 CONTROL_ROW_HEIGHT = 40
+
+# Lowest width of a column with a list of levels
+APPROACH_COLUMN_MIN_WIDTH_PX = 130
+
+# Rows of the table of variants, a fine sensitivity step can make thousands of them
+MAX_LISTED_VARIANTS = 100
+
+# Lowest height of the table of variants
+VARIANT_TABLE_MIN_HEIGHT_PX = 90
+
+# Lowest height of the chosen part above it
+PAGE_MIN_HEIGHT_PX = 130
+
+# First heights of the chosen part and of the variants under it
+SPLIT_HEIGHTS_PX = (340, 260)
+
+# Problems that only say what is not filled in yet, which is not a mistake of the user
+MISSING_PROBLEMS = ("batchProblemNoTrackSources", "batchProblemNoStopsProfiles", "batchProblemNoDesignApproaches")
 
 
 class BatchProcessingDialog(QDialog):
@@ -34,8 +54,8 @@ class BatchProcessingDialog(QDialog):
         self.isFullyBuilt = False
 
         self.setWindowTitle(self.lan.get("batchTitle", "Batch Processing"))
-        self.setMinimumSize(720, 560)
-        self.resize(980, 620)
+        self.setMinimumSize(720, 400)
+        self.resize(1240, 760)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -46,8 +66,9 @@ class BatchProcessingDialog(QDialog):
         nameLayout.addRow(QLabel(self.lan.get("batchConfigName", "Configuration name")), self.configNameInput)
         layout.addLayout(nameLayout)
 
-        self.tabs = QTabWidget()
-        layout.addWidget(self.tabs, 1)
+        self.pageList = PageList()
+        self.pageItems = {}
+        layout.addWidget(self.pageList, 1)
         self.buildTrackSourcesTab()
         self.buildStopsProfilesTab()
         self.buildDesignApproachesTab()
@@ -57,7 +78,38 @@ class BatchProcessingDialog(QDialog):
 
         self.variantPreviewLabel = QLabel()
         self.variantPreviewLabel.setWordWrap(True)
-        layout.addWidget(self.variantPreviewLabel)
+        variantHost = QWidget()
+        variantLayout = QVBoxLayout(variantHost)
+        variantLayout.setContentsMargins(0, 8, 0, 0)
+        variantLayout.addWidget(self.variantPreviewLabel)
+        self.variantProductLabel = QLabel()
+        self.variantProductLabel.setProperty("role", "note")
+        self.variantProductLabel.setWordWrap(True)
+        variantLayout.addWidget(self.variantProductLabel)
+        self.variantTable = QTableWidget(0, 5)
+        self.variantTable.setHorizontalHeaderLabels([
+            self.lan.get("batchVariantColumn", "Variant"),
+            self.lan.get("batchVariantStops", "Stopping pattern"),
+            self.lan.get("batchVariantApproach", "Design approach"), "",
+            self.lan.get("batchTabOptimization", "Optimization")])
+        self.variantTable.verticalHeader().setVisible(False)
+        self.variantTable.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.variantTable.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.variantTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.variantTable.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        fitHeadings(self.variantTable)
+        self.variantTable.setMinimumHeight(VARIANT_TABLE_MIN_HEIGHT_PX)
+        variantLayout.addWidget(self.variantTable, 1)
+        # Without a table the message stays at the top
+        variantLayout.addStretch(0)
+        # The chosen part and the table share the height, the line between them can be dragged
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(self.pageList.pages)
+        splitter.addWidget(variantHost)
+        splitter.setSizes(SPLIT_HEIGHTS_PX)
+        self.pageList.rightLayout.addWidget(splitter)
+        self.pageList.pages.setMinimumHeight(PAGE_MIN_HEIGHT_PX)
 
         self.savePresetButton = WindowButton(self.lan.get("batchSavePreset", "Save preset..."))
         self.savePresetButton.clicked.connect(self.savePresetFile)
@@ -70,11 +122,15 @@ class BatchProcessingDialog(QDialog):
         self.isFullyBuilt = True
         self.refreshVariantPreview()
 
-    # --- Track sources tab ------------------------------------------------
+    # One part of the settings, its item in the list on the left gets a note later
+    def addPage(self, nameKey, fallback):
+        layout, self.pageItems[nameKey] = self.pageList.addPage(self.lan.get(nameKey, fallback))
+        return layout
+
+    # --- Track sources page ------------------------------------------------
 
     def buildTrackSourcesTab(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
+        layout = self.addPage("batchTabTrackSources", "Track sources")
 
         self.trackSourceList = QListWidget()
         layout.addWidget(self.trackSourceList, 1)
@@ -98,7 +154,6 @@ class BatchProcessingDialog(QDialog):
         formLayout.addRow(QLabel(self.lan.get("batchChainageMode", "Chainage mode")), self.chainageModeCombo)
         layout.addLayout(formLayout)
 
-        self.tabs.addTab(tab, self.lan.get("batchTabTrackSources", "Track sources"))
 
     def addTrackFiles(self):
         filePaths, _ = QFileDialog.getOpenFileNames(
@@ -134,11 +189,10 @@ class BatchProcessingDialog(QDialog):
         for source in self.trackSources:
             self.trackSourceList.addItem(source["fileName"])
 
-    # --- Stopping patterns tab ---------------------------------------------
+    # --- Stopping patterns page ---------------------------------------------
 
     def buildStopsProfilesTab(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
+        layout = self.addPage("batchTabStopsProfiles", "Stopping patterns")
 
         self.stopsProfileList = QListWidget()
         layout.addWidget(self.stopsProfileList, 1)
@@ -152,7 +206,6 @@ class BatchProcessingDialog(QDialog):
         self.removeStopsProfileButton.clicked.connect(self.removeStopsProfile)
         layout.addLayout(buttonRow(self.addStopsProfileButton, self.addProjectPatternsButton, self.removeStopsProfileButton))
 
-        self.tabs.addTab(tab, self.lan.get("batchTabStopsProfiles", "Stopping patterns"))
 
     # Several patterns are usually compared in one batch, so the picker takes them all at once
     def addStopsProfile(self):
@@ -261,11 +314,10 @@ class BatchProcessingDialog(QDialog):
             stopCount = len(profile.get("trainStops", []))
             self.stopsProfileList.addItem(f"{profile.get('label', '')} ({stopsCountText(self.lan, stopCount)})")
 
-    # --- Design approaches tab ---------------------------------------------
+    # --- Design approaches page ---------------------------------------------
 
     def buildDesignApproachesTab(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
+        layout = self.addPage("batchTabApproaches", "Design approaches")
 
         self.approachTable = QTableWidget(0, 5)
         self.approachTable.setHorizontalHeaderLabels([
@@ -277,8 +329,9 @@ class BatchProcessingDialog(QDialog):
         for column, nameKey in enumerate(("cant_def", "abrupt_cant_def", "nLin", "nILin"), start=1):
             self.approachTable.horizontalHeaderItem(column).setToolTip(self.lan.get(nameKey, nameKey))
         self.approachTable.verticalHeader().setDefaultSectionSize(CONTROL_ROW_HEIGHT)
-        self.approachTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.approachTable.horizontalHeader().setStretchLastSection(True)
+        self.approachTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.approachTable.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.approachTable.horizontalHeader().setMinimumSectionSize(APPROACH_COLUMN_MIN_WIDTH_PX)
         layout.addWidget(self.approachTable, 1)
 
         self.addApproachButton = QPushButton(self.lan.get("addRow", "Add Row"))
@@ -287,17 +340,21 @@ class BatchProcessingDialog(QDialog):
         self.removeApproachButton.clicked.connect(self.removeApproachRow)
         layout.addLayout(buttonRow(self.addApproachButton, self.removeApproachButton))
 
-        self.tabs.addTab(tab, self.lan.get("batchTabApproaches", "Design approaches"))
 
         # Seeded with three representative combinations, all editable and removable
         self.addApproachRow(self.lan.get("batchApproachStandard", "Standard values"), "standard", "standard", "standard", "standard")
         self.addApproachRow(self.lan.get("batchApproachLimit", "Limit values"), "limit", "limit", "limit", "limit")
         self.addApproachRow(self.lan.get("batchApproachMarginal", "Maximum I"), "minmax", "limit", "limit", "limit")
 
-    def buildApproachLevelCombo(self, currentLevel):
+    def buildApproachLevelCombo(self, currentLevel, paramKey):
         combo = QComboBox()
         for levelKey in batch_config.APPROACH_LEVELS:
-            combo.addItem(self.lan.get(levelKey, levelKey), levelKey)
+            levelText = self.lan.get(levelKey, levelKey)
+            # The outermost limit is a maximum for a deficiency and a minimum for a gradient
+            if levelKey == "minmax":
+                levelText = (self.lan.get("batchLevelMaximum", "Maximum") if paramKey in ("I", "dI")
+                             else self.lan.get("batchLevelMinimum", "Minimum"))
+            combo.addItem(levelText, levelKey)
         index = combo.findData(currentLevel)
         combo.setCurrentIndex(max(0, index))
         combo.currentIndexChanged.connect(self.refreshVariantPreview)
@@ -307,8 +364,9 @@ class BatchProcessingDialog(QDialog):
         row = self.approachTable.rowCount()
         self.approachTable.insertRow(row)
         self.approachTable.setItem(row, 0, QTableWidgetItem(label or f"Approach {row + 1}"))
-        for col, level in zip((1, 2, 3, 4), (iLevel, dILevel, nLinLevel, nILinLevel)):
-            self.approachTable.setCellWidget(row, col, self.buildApproachLevelCombo(level))
+        for col, level, paramKey in zip((1, 2, 3, 4), (iLevel, dILevel, nLinLevel, nILinLevel),
+                                        batch_config.APPROACH_PARAMETERS):
+            self.approachTable.setCellWidget(row, col, self.buildApproachLevelCombo(level, paramKey))
         self.refreshVariantPreview()
 
     def removeApproachRow(self):
@@ -329,11 +387,10 @@ class BatchProcessingDialog(QDialog):
             approaches.append({"approachId": f"a{row + 1}", "label": label, "approach": approach})
         return approaches
 
-    # --- Optimization tab ----------------------------------------------------
+    # --- Optimization page ----------------------------------------------------
 
     def buildOptimizationTab(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
+        layout = self.addPage("batchTabOptimization", "Optimization")
 
         self.includeBaselineCheck = QCheckBox(self.lan.get("batchIncludeBaseline", "Include baseline scenario (no optimization)"))
         self.includeBaselineCheck.setChecked(True)
@@ -361,7 +418,6 @@ class BatchProcessingDialog(QDialog):
         self.removeScenarioButton.clicked.connect(self.removeOptimizationScenarioRow)
         layout.addLayout(buttonRow(self.addScenarioButton, self.removeScenarioButton))
 
-        self.tabs.addTab(tab, self.lan.get("batchTabOptimization", "Optimization"))
 
     def buildOptModeCombo(self, allowedModes, currentMode):
         combo = QComboBox()
@@ -443,11 +499,10 @@ class BatchProcessingDialog(QDialog):
             })
         return scenarios
 
-    # --- Sensitivity tab -----------------------------------------------------
+    # --- Sensitivity page -----------------------------------------------------
 
     def buildSensitivityTab(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
+        layout = self.addPage("batchTabSensitivity", "Sensitivity")
 
         self.sweepEnabledCheck = QCheckBox(self.lan.get("batchSweepEnabled", "Enable sensitivity sweep"))
         self.sweepEnabledCheck.stateChanged.connect(self.onSweepToggled)
@@ -471,7 +526,6 @@ class BatchProcessingDialog(QDialog):
         layout.addLayout(formLayout)
         layout.addStretch(1)
 
-        self.tabs.addTab(tab, self.lan.get("batchTabSensitivity", "Sensitivity"))
         self.onSweepToggled(0)
 
     def onSweepToggled(self, state):
@@ -494,11 +548,10 @@ class BatchProcessingDialog(QDialog):
         return {"isEnabled": isEnabled, "paramKey": self.sweepParamCombo.currentData(),
                 "minValue": minValue, "maxValue": maxValue, "stepValue": stepValue}
 
-    # --- Output tab ------------------------------------------------------------
+    # --- Output page ------------------------------------------------------------
 
     def buildOutputTab(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
+        layout = self.addPage("batchTabOutput", "Output")
 
         formLayout = QFormLayout()
         self.calculationModeCombo = QComboBox()
@@ -522,11 +575,11 @@ class BatchProcessingDialog(QDialog):
         for formatKey, defaultChecked in DEFAULT_EXPORT_FORMATS:
             check = QCheckBox(self.lan.get(f"format{formatKey.capitalize()}", formatKey.upper()))
             check.setChecked(defaultChecked)
+            check.toggled.connect(self.refreshVariantPreview)
             self.formatChecks[formatKey] = check
             layout.addWidget(check)
         layout.addStretch(1)
 
-        self.tabs.addTab(tab, self.lan.get("batchTabOutput", "Output"))
 
     # --- Cross-tab config assembly ------------------------------------------
 
@@ -559,19 +612,84 @@ class BatchProcessingDialog(QDialog):
         if not self.isFullyBuilt:
             return
         configData = self.collectConfigData()
+        self.refreshNotes(configData)
         problems = self.batchConfigStore.validateConfig(configData)
+        specs = []
+        if not problems:
+            try:
+                specs = batch_config.expandVariantSpecs(configData)
+            except ValueError as exc:
+                problems = [str(exc)]
+
+        self.variantProductLabel.setVisible(bool(specs))
+        self.variantTable.setVisible(bool(specs))
         if problems:
+            self.variantPreviewLabel.setProperty("role", "")
             self.variantPreviewLabel.setText("; ".join(self.lan.get(code, code) for code in problems))
-            self.setPreviewError(True)
+            self.setPreviewError(any(code not in MISSING_PROBLEMS for code in problems))
             return
+        self.variantPreviewLabel.setProperty("role", "title")
+        previewText = self.lan.get("batchVariantPreview", "{count} variants will be executed")
+        self.variantPreviewLabel.setText(previewText.format(count=len(specs)))
+        self.setPreviewError(False)
+        self.refreshVariantTable(configData, specs)
+
+    # What is set in each part, shown in the list on the left
+    def refreshNotes(self, configData):
+        sweep = configData["sweep"]
         try:
-            variantCount = len(batch_config.expandVariantSpecs(configData))
-            previewText = self.lan.get("batchVariantPreview", "{count} variants will be executed")
-            self.variantPreviewLabel.setText(previewText.format(count=variantCount))
-            self.setPreviewError(False)
-        except ValueError as exc:
-            self.variantPreviewLabel.setText(str(exc))
-            self.setPreviewError(True)
+            sweepCount = len(batch_config.sweepValues(sweep)) if sweep["isEnabled"] else 0
+        except ValueError:
+            sweepCount = 0
+        scenarioCount = len(configData["optimizationScenarios"])
+        unused = self.lan.get("batchNoteUnused", "not used")
+        notes = {
+            "batchTabTrackSources": self.countNote("batchNoteFiles", "files: {count}", len(self.trackSources)),
+            "batchTabStopsProfiles": self.countNote("batchNotePatterns", "patterns: {count}", len(self.stopsProfiles)),
+            "batchTabApproaches": self.countNote("batchNoteApproaches", "approaches: {count}",
+                                                 len(configData["designApproaches"])),
+            "batchTabSensitivity": (self.countNote("batchNoteValues", "values: {count}", sweepCount)
+                                    if sweep["isEnabled"] else unused),
+            "batchTabOptimization": (self.countNote("batchNoteSettings", "settings: {count}", scenarioCount)
+                                     if scenarioCount else unused),
+            "batchTabOutput": self.countNote("batchNoteFormats", "formats: {count}",
+                                             sum(configData["exportFormats"].values())),
+        }
+        for nameKey, note in notes.items():
+            self.pageList.names.setNote(self.pageItems[nameKey], note)
+
+    def countNote(self, textKey, fallback, count):
+        return self.lan.get(textKey, fallback).format(count=count)
+
+    # The variants in the order of the calculation, and the counts they come from
+    def refreshVariantTable(self, configData, specs):
+        counts = (
+            ("batchTabStopsProfiles", len({spec["stopsProfileId"] for spec in specs})),
+            ("batchTabApproaches", len({spec["approachId"] for spec in specs})),
+            ("batchTabSensitivity", len({spec["sweepValue"] for spec in specs})),
+            ("batchTabOptimization", len({spec["scenarioId"] for spec in specs})),
+        )
+        self.variantProductLabel.setText(" × ".join(
+            f"{self.lan.get(nameKey, nameKey)} {count}" for nameKey, count in counts
+            if count > 1 or nameKey in ("batchTabStopsProfiles", "batchTabApproaches")))
+
+        isSweep = bool(specs[0]["sweepParamKey"])
+        self.variantTable.setColumnHidden(3, not isSweep)
+        if isSweep:
+            self.variantTable.horizontalHeaderItem(3).setText(self.sweepParamCombo.currentText())
+        listed = specs[:MAX_LISTED_VARIANTS]
+        hiddenCount = len(specs) - len(listed)
+        self.variantTable.setRowCount(len(listed) + (1 if hiddenCount else 0))
+        for row, spec in enumerate(listed):
+            sweepText = number_format.inputText(spec["sweepValue"]) if isSweep else ""
+            for column, text in enumerate((
+                    str(row + 1), spec["stopsProfileLabel"], spec["approachLabel"], sweepText,
+                    spec["scenarioLabel"] or self.lan.get("batchNoOptimization", "without optimization"))):
+                self.variantTable.setItem(row, column, QTableWidgetItem(text))
+        if hiddenCount:
+            moreText = self.countNote("batchMoreVariants", "more variants: {count}", hiddenCount)
+            for column, text in enumerate(("…", moreText, "", "", "")):
+                self.variantTable.setItem(len(listed), column, QTableWidgetItem(text))
 
     def onAccept(self):
         configData = self.collectConfigData()

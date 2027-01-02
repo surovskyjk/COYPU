@@ -132,7 +132,7 @@ Tile terms the map follows:
 
 ## Norm Limit Tables (Configurable, CSV Import/Export)
 
-The geometry solver uses four speed-dependent norm limit tables. Each can be edited in the Settings dialog and imported or exported as CSV.
+The geometry solver uses four speed-dependent norm limit tables. Each has its own page in the window with the limits, and all of them are imported or exported together as one CSV.
 
 - `I` - maximum permissible cant deficiency by speed range and design approach [mm]
 - `DI` - maximum permissible sudden cant deficiency change (deltaI) [mm]
@@ -146,7 +146,7 @@ CSV format for geometry limits: one row per speed band, first column is the sect
 ## Vehicle Catalog and CSV Format
 
 The `vehicles/` folder in the repository root is a catalog of ready-made vehicle CSV files, scanned automatically on
-startup and offered as presets in the Vehicle Settings dialog and the standalone Vehicle Catalog browser. Drop an
+startup and offered in the left column of the Vehicles window and in the standalone Vehicle Catalog browser. Drop an
 extra CSV into `vehicles/` (next to the executable when running a packaged build) to add it to the catalog on the
 next launch.
 
@@ -162,7 +162,8 @@ identifier in the first column:
 
 Multiple vehicles can be defined per project (1 to 5); each is simulated independently.
 
-The Vehicle Settings dialog has a **Load baseline trio** button that sets three vehicles from the catalog in one
+The Vehicles window lists the vehicles of the project and the catalog on the left. A catalog vehicle is added as a new
+one, or its values replace those of the shown vehicle. The **Load baseline trio** button sets three vehicles from the catalog in one
 click: `DMU BR 650 (CD 840)`, `Generic BEMU` and `Expres (230 km/h)`. A name missing from the catalog is reported
 and the vehicle is left unchanged. Every vehicle also has an optional label for each direction (forward is rising
 chainage); an empty label resolves automatically to "origin stop -> destination stop" of that direction.
@@ -237,7 +238,9 @@ stopName,stationingKm,dwellTimeS,municipalityName,population,stopInOs,stopInSp,s
   simulates exactly the same stops as before
 - an Sp or Ex value that differs from the automatic rule is read as a manual override
 
-In the Batch dialog every CSV with a named header adds three stopping pattern profiles ("file - Os", "file - Sp",
+The window for variants shows a table of every variant before the calculation starts (the first 100 when there are more).
+
+In that window every CSV with a named header adds three stopping pattern profiles ("file - Os", "file - Sp",
 "file - Ex", the Sp rule uses the project's population threshold and a pattern needs at least 2 stops), a legacy
 CSV adds one, and **Add project patterns (Os/Sp/Ex)** adds the patterns of the open project, replacing the ones a
 previous click added.
