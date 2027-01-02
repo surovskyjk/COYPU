@@ -1,12 +1,18 @@
 # COYPU Speed
 
+> **In development.** COYPU Speed is still in development. Functions, files and results may change. A qualified person must check the results before they are used.
+>
+> **Ve vývoji.** COYPU Speed je stále ve vývoji. Funkce, soubory i výsledky se mohou změnit. Výsledky musí před použitím zkontrolovat kvalifikovaná osoba.
+>
+> **In Entwicklung.** COYPU Speed ist noch in Entwicklung. Funktionen, Dateien und Ergebnisse können sich ändern. Eine qualifizierte Person muss die Ergebnisse prüfen, bevor sie verwendet werden.
+
 **https://github.com/surovskyjk/COYPU**
 
 A desktop application for railway track geometry analysis and train performance simulation, developed as part of a master's thesis. The tool follows the Czech railway standard CSN 73 6360-1.
 
 Built with Python and PySide6.
 
-**Current version: 0.4.0** - downloads and release notes are on the [Releases](https://github.com/surovskyjk/COYPU/releases) page.
+**Current version: 0.4.0 (in development)** - downloads and release notes are on the [Releases](https://github.com/surovskyjk/COYPU/releases) page.
 
 ## Documentation
 

@@ -4283,7 +4283,9 @@ class MainWindow(QMainWindow):
     def showAbout(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         QMessageBox.about(self, lan.get("aboutTitle", "About COYPU Speed"), lan.get(
-            "aboutText", "COYPU Speed {version}").format(version=app_version.__version__))
+            "aboutText", "COYPU Speed {version} ({label})\n\n{notice}").format(
+            version=app_version.__version__, label=lan.get("developmentLabel", "In development"),
+            notice=lan.get("developmentNotice", "")))
 
     # Opens the Coypu Feeder companion project in the system default browser
     def openCoypuFeeder(self):

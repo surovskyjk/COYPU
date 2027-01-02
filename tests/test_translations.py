@@ -233,3 +233,12 @@ def testCzechUsesVzorForAStoppingPattern():
     for key in ("activeStopPattern", "stopsPatternTooFew", "batchAddProjectPatterns", "matrixPatterns"):
         assert "vzorec" not in czech[key].lower() and "vzorce" not in czech[key].lower(), key
         assert "vzor" in czech[key].lower(), key
+
+
+# About names the unfinished state beside the version number and repeats the notice of the README word for word
+def testDevelopmentNoticeIsInAboutAndReadme():
+    readme = (TRANSLATIONS_DIR.parent / "README.md").read_text(encoding="utf-8")
+    for fileName in LOCALE_FILES:
+        locale = loadLocale(fileName)
+        assert locale["aboutText"].startswith("COYPU Speed {version} ({label})\n\n{notice}\n\n"), fileName
+        assert f"> **{locale['developmentLabel']}.** {locale['developmentNotice']}" in readme, fileName
