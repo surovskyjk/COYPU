@@ -3729,11 +3729,18 @@ class MainWindow(QMainWindow):
                 "The CARTO key could not be saved securely and applies to this session only"))
         self.mapWidget.setCartoApiKey(apiKey)
 
+    # Captions of the commands by the name of their action, without the mark of a window
+    def commandCaptions(self):
+        names = {command.get("action", "") for command in self.shortcutManager.commands}
+        return {name: getattr(self, name).text().replace("&", "").rstrip("….")
+                for name in names if getattr(self, name, None) is not None}
+
     # Custom shortcuts and command aliases
     def openShortcutSettings(self):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         dialog = ShortcutSettingsDialog(self.shortcutManager.commands,
-                                        self.shortcutManager.floatingInputEnabled, lan, self)
+                                        self.shortcutManager.floatingInputEnabled, lan, self,
+                                        captions=self.commandCaptions())
         if dialog.exec():
             self.shortcutManager.saveCommands(dialog.getCommands(), dialog.isFloatingInputEnabled())
             self.shortcutManager.applyShortcuts(self)
@@ -3825,7 +3832,7 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         dialog = VehicleCatalogDialog(self.vehicleCatalog, lan,
                                       isDarkActive=self.themeManager.isDarkActive,
-                                      tokens=self.themeManager.currentTokens, parent=self)
+                                      tokens=self.themeManager.currentTokens, parent=self, canAssign=False)
         dialog.exec()
 
     # Granular purge: segment manager plus optional calculation, stops and complete reset scopes

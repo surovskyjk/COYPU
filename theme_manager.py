@@ -263,6 +263,18 @@ QToolButton[square="true"]:focus {{
     border: 2px solid {tokens['accent']};
     padding: 1px 2px;
 }}
+QAbstractItemView::indicator {{
+    width: 16px;
+    height: 16px;
+    border: 1px solid {tokens['lineStrong']};
+    border-radius: {tokens['radius']['control']}px;
+    background: {tokens['surface']};
+}}
+QAbstractItemView::indicator:checked {{
+    background: {tokens['fill']};
+    border-color: {tokens['fill']};
+    image: url("{pictures}/check.svg");
+}}
 QPushButton[compact="true"] {{
     padding: 3px 9px;
 }}

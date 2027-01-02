@@ -1,6 +1,8 @@
 # Modal progress dialog shown while a batch of variants runs and while the archive is packaged
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QProgressBar, QPlainTextEdit, QDialogButtonBox
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QProgressBar, QPlainTextEdit
+
+from ui_kit import WindowFooter
 
 
 class BatchProgressDialog(QDialog):
@@ -31,10 +33,9 @@ class BatchProgressDialog(QDialog):
         self.logView.setReadOnly(True)
         layout.addWidget(self.logView, 1)
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
-        self.cancelButton = self.buttonBox.button(QDialogButtonBox.StandardButton.Cancel)
-        self.cancelButton.clicked.connect(self.onCancelClicked)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, self.lan, onCancel=self.onCancelClicked)
+        self.cancelButton = self.footer.cancelButton
+        layout.addWidget(self.footer)
 
     # Switch the caption above the progress bar, used to move from calculating to packaging
     def setPhase(self, phaseText):
@@ -59,12 +60,14 @@ class BatchProgressDialog(QDialog):
         self.isFinished = True
         self.phaseLabel.setText(summaryText)
         self.progressBar.setValue(self.progressBar.maximum())
+        self.cancelButton.setEnabled(True)
         self.cancelButton.setText(self.lan.get("dialogClose", "Close"))
-        self.cancelButton.clicked.disconnect(self.onCancelClicked)
-        self.cancelButton.clicked.connect(self.accept)
 
     # The engines cannot be interrupted mid-variant, so make that limitation visible immediately
     def onCancelClicked(self):
+        if self.isFinished:
+            self.accept()
+            return
         self.cancelButton.setEnabled(False)
         self.cancelButton.setText(self.lan.get("batchCancelling", "Finishing current variant..."))
         self.cancelRequested.emit()

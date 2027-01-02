@@ -1,8 +1,10 @@
 # Project metadata model and the Project Properties dialog backing the .coypu file header
 from datetime import datetime
 
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGroupBox,
                                QLineEdit, QPlainTextEdit, QScrollArea, QVBoxLayout, QWidget)
+
+from ui_kit import WindowFooter
 
 # Every metadata field persisted into a .coypu project, in dialog order
 METADATA_FIELD_KEYS = (
@@ -132,11 +134,8 @@ class ProjectMetadataDialog(QDialog):
         scrollArea.setWidget(groupsHost)
         layout.addWidget(scrollArea, 1)
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                          | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.accept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, self.lan, self.lan.get("mainProperties", "Apply properties"), self.accept)
+        layout.addWidget(self.footer)
 
     # Standard identification fields every project carries
     def buildIdentificationGroup(self):

@@ -1,10 +1,10 @@
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout,
-                               QDialogButtonBox, QCheckBox, QLabel,
+                               QCheckBox, QLabel,
                                QListWidget, QListWidgetItem, QFormLayout,
                                QLineEdit, QTableWidget, QTableWidgetItem,
                                QHeaderView, QFileDialog, QMessageBox,
-                               QDialogButtonBox, QPushButton, QComboBox,
-                               QDoubleSpinBox, QGridLayout, QSlider, QSpinBox, QWidget)
+                               QPushButton, QComboBox,
+                               QGridLayout, QSizePolicy, QSlider, QSpinBox)
 from PySide6.QtCore import Qt, Signal
 
 import numpy as np
@@ -22,6 +22,7 @@ import default_values
 import geometry_engine
 import schedule_rules
 import stops_model
+from ui_kit import (WindowButton, WindowFooter, buttonRow, fitHeadings, numberItem, scrolledPage, showAllRows)
 
 # Extra headroom around a symmetric popup axis, replaces the old setYRange padding argument
 POPUP_RANGE_HEADROOM = 1.05
@@ -65,11 +66,8 @@ class TTPSelectSectionDialog(QDialog):
             self.LandXMLCheckBox.setChecked(False)
         layout.addWidget(self.LandXMLCheckBox)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        self.footer = WindowFooter(self, lan, lan.get("mainLoadSections", "Load sections"), self.accept, isEnterMain=True)
+        layout.addWidget(self.footer)
         self.setLayout(layout)
 
     def toggleListWidget(self, checked):
@@ -103,10 +101,8 @@ class AlignmentSelectDialog(QDialog):
             
         layout.addWidget(self.listWidget)
         
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        self.footer = WindowFooter(self, lan, lan.get("mainLoadAlignment", "Load alignment"), self.accept, isEnterMain=True)
+        layout.addWidget(self.footer)
         self.setLayout(layout)
         
     def getSelectedIndex(self):
@@ -187,18 +183,14 @@ class SeamResolutionDialog(QDialog):
         self.warningLabel.setVisible(bool(warnings))
         layout.addWidget(self.warningLabel)
 
-        buttons = QDialogButtonBox()
-        self.showOnMapButton = buttons.addButton(lan.get("seamShowOnMap", "Show on map"),
-                                                 QDialogButtonBox.ButtonRole.ActionRole)
+        self.showOnMapButton = WindowButton(lan.get("seamShowOnMap", "Show on map"))
+        self.showOnMapButton.clicked.connect(self.showOnMapRequested.emit)
         applyText = (lan.get("seamApplyTrim", "Trim and append") if hasOverlap
                      else lan.get("seamApplyAppend", "Append"))
-        self.applyButton = buttons.addButton(applyText, QDialogButtonBox.ButtonRole.AcceptRole)
+        self.footer = WindowFooter(self, lan, applyText, self.accept, others=(self.showOnMapButton,))
+        self.applyButton = self.footer.mainButton
         self.applyButton.setEnabled(not isInside)
-        buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
-        self.showOnMapButton.clicked.connect(self.showOnMapRequested.emit)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        layout.addWidget(self.footer)
         self.setLayout(layout)
 
     def describeElement(self, element, lan):
@@ -287,10 +279,8 @@ class MapSettingsDialog(QDialog):
         label = QLabel(lan["EPSGinfo"])
         layout.addWidget(label)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        self.footer = WindowFooter(self, lan, lan.get("mainMapSettings", "Apply map settings"), self.accept)
+        layout.addWidget(self.footer)
         
     def updateSpeedProfileVisibility(self):
         isSpeedMode = self.comboDrawMode.currentData() == "speed"
@@ -321,9 +311,12 @@ class GeometrySettingsDialog(QDialog):
         self.lan = lan
 
         self.setWindowTitle(lan["geometrySettings"])
-        self.setMinimumSize(600,400)
+        self.setMinimumSize(600, 400)
+        self.resize(930, 760)
 
-        layout = QVBoxLayout(self)
+        # One page that scrolls, so the buttons stay on screen and no table scrolls on its own
+        outerLayout = QVBoxLayout(self)
+        layout = scrolledPage(outerLayout)
 
         formLayout = QFormLayout()
         currentMaxD = self.settingsData.get("maxD", 150.0)
@@ -439,31 +432,23 @@ class GeometrySettingsDialog(QDialog):
 
         self.populateTable(self.tableNIlin, defaultCZnILin)
 
-        toolbarLayoutGeometry = QHBoxLayout()
-        
+        layout.addStretch(1)
+
         self.btnImportGeometry = QPushButton(lan["importCSV"])
         self.btnImportGeometry.clicked.connect(self.importGeometryCSV)
-        toolbarLayoutGeometry.addWidget(self.btnImportGeometry)
-        
         self.btnExportGeometry = QPushButton(lan["exportCSV"])
         self.btnExportGeometry.clicked.connect(self.exportGeometryCSV)
-        toolbarLayoutGeometry.addWidget(self.btnExportGeometry)
-        
-        layout.addLayout(toolbarLayoutGeometry)
-
-        # Buttons for the whole dialog
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        
-        self.buttonBox.accepted.connect(self.accept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, lan, lan.get("mainLimits", "Apply limits"), self.accept,
+                                   others=(self.btnImportGeometry, self.btnExportGeometry))
+        outerLayout.addWidget(self.footer)
 
     def populateTable(self, tableWidget, data):
         tableWidget.setRowCount(len(data))
         for row, rowData in enumerate(data):
             for col, value in enumerate(rowData):
-                item = QTableWidgetItem(number_format.inputText(value))
-                tableWidget.setItem(row, col, item)
+                tableWidget.setItem(row, col, numberItem(number_format.inputText(value)))
+        fitHeadings(tableWidget, range(tableWidget.columnCount()))
+        showAllRows(tableWidget)
 
     def importGeometryCSV(self):
         filepath, _ = QFileDialog.getOpenFileName(self, self.lan.get("openFileTitle", "Open file"), "",
@@ -696,12 +681,8 @@ class DesignApproachDialog(QDialog):
         self.checkBalanceInflectionCants.setChecked(bool(self.settingsData.get("balanceInflectionCants", False)))
         layout.addWidget(self.checkBalanceInflectionCants)
 
-        # Buttons for the whole dialog
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-
-        self.buttonBox.accepted.connect(self.accept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, lan, lan.get("mainApproach", "Apply values"), self.accept, isEnterMain=True)
+        layout.addWidget(self.footer)
 
     def getDesignApproach(self):
         result = {}
@@ -731,6 +712,7 @@ class AlignmentOptimizationDialog(QDialog):
         config = settingsData.get("alignmentOptimization", {}) if isinstance(settingsData, dict) else {}
 
         self.setWindowTitle(self.lan.get("alignmentOptimization", "Alignment Optimization"))
+        self.resize(880, 340)
 
         layout = QVBoxLayout(self)
         formLayout = QFormLayout()
@@ -780,24 +762,24 @@ class AlignmentOptimizationDialog(QDialog):
         self.setComboCurrentData(self.comboModeLscsl, config.get("modeLscsl", geometry_engine.OPTIMIZATION_MODE_NONE))
         patternFormLayout.addRow(QLabel(self.lan.get("optPatternLscsl", "Line-Spiral-Curve-Spiral-Line")), self.comboModeLscsl)
 
+        # The names of the modes are long, a narrow window shortens the closed list only
+        for combo in (self.comboModeLcl, self.comboModeLscsl):
+            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(18)
+            combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
         layout.addLayout(patternFormLayout)
         self.buildRatioControls(layout, config)
         self.comboModeLscsl.currentIndexChanged.connect(self.updateRatioVisibility)
         self.updateRatioVisibility()
 
-        # Buttons for the whole dialog
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.button(QDialogButtonBox.StandardButton.Ok).setText(self.lan.get("optRun", "Optimize"))
-        self.buttonBox.accepted.connect(self.onAccept)
-        self.buttonBox.rejected.connect(self.reject)
-
         # Leaving phase 2 without an optimization is an explicit choice, not just a cancel
         self.isRevertRequested = False
-        self.revertButton = self.buttonBox.addButton(
-            self.lan.get("optRevertToBaseline", "Revert to Baseline"),
-            QDialogButtonBox.ButtonRole.ResetRole)
+        self.revertButton = WindowButton(self.lan.get("optRevertToBaseline", "Revert to Baseline"))
         self.revertButton.clicked.connect(self.onRevertRequested)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, self.lan, self.lan.get("optRun", "Optimize"), self.onAccept,
+                                   others=(self.revertButton,))
+        layout.addWidget(self.footer)
 
     # Slider and the two paired spin boxes splitting the envelope, only meaningful for mode 5
     def buildRatioControls(self, layout, config):
@@ -1001,41 +983,36 @@ class StopsSettingsDialog(QDialog):
         self.tableStops.setHorizontalHeaderLabels(headerLabels)
         headerStops = self.tableStops.horizontalHeader()
         headerStops.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        headerStops.setSectionResizeMode(STOPS_COL_NAME, QHeaderView.ResizeMode.Stretch)
+        headerStops.setSectionResizeMode(STOPS_COL_NAME, QHeaderView.ResizeMode.ResizeToContents)
         headerStops.setSectionResizeMode(STOPS_COL_MUNICIPALITY, QHeaderView.ResizeMode.Stretch)
         for column in (STOPS_COL_KM, STOPS_COL_DWELL, STOPS_COL_POPULATION):
             headerStops.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
         for column in range(STOPS_COL_FIRST_PATTERN, self.tableStops.columnCount()):
             headerStops.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        for column in (STOPS_COL_KM, STOPS_COL_DWELL, STOPS_COL_POPULATION):
+            self.tableStops.horizontalHeaderItem(column).setTextAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(self.tableStops)
         self.refreshPatternHeaders()
 
         self.populateRecords(self.initialRecords())
 
-        toolbarLayoutStops = QHBoxLayout()
-
         self.btnAddStop = QPushButton(lan.get("addRow", "Add Row"))
         self.btnAddStop.clicked.connect(self.addStopRow)
-        toolbarLayoutStops.addWidget(self.btnAddStop)
 
         self.btnRemoveStop = QPushButton(lan.get("removeRow", "Remove Row"))
         self.btnRemoveStop.clicked.connect(self.removeStopRow)
-        toolbarLayoutStops.addWidget(self.btnRemoveStop)
 
         self.btnImportStops = QPushButton(lan["importCSV"])
         self.btnImportStops.clicked.connect(self.importCSV)
-        toolbarLayoutStops.addWidget(self.btnImportStops)
 
         self.btnExportStops = QPushButton(lan["exportCSV"])
         self.btnExportStops.clicked.connect(self.exportCSV)
-        toolbarLayoutStops.addWidget(self.btnExportStops)
 
-        layout.addLayout(toolbarLayoutStops)
+        layout.addLayout(buttonRow(self.btnAddStop, self.btnRemoveStop, self.btnImportStops, self.btnExportStops))
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.onAccept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, lan, lan.get("mainStops", "Apply stops"), self.onAccept)
+        layout.addWidget(self.footer)
 
         self.tableStops.itemChanged.connect(self.onItemChanged)
         self.spinSpThreshold.valueChanged.connect(self.onSpRuleChanged)
@@ -1094,12 +1071,12 @@ class StopsSettingsDialog(QDialog):
         nameItem = QTableWidgetItem(record["stopName"])
         nameItem.setData(STOP_ID_ROLE, record["stopId"])
         self.tableStops.setItem(row, STOPS_COL_NAME, nameItem)
-        self.tableStops.setItem(row, STOPS_COL_KM, QTableWidgetItem(exactNumberText(record["stationingKm"])))
-        self.tableStops.setItem(row, STOPS_COL_DWELL, QTableWidgetItem(exactNumberText(record["dwellTimeS"])))
+        self.tableStops.setItem(row, STOPS_COL_KM, numberItem(exactNumberText(record["stationingKm"])))
+        self.tableStops.setItem(row, STOPS_COL_DWELL, numberItem(exactNumberText(record["dwellTimeS"])))
         self.tableStops.setItem(row, STOPS_COL_MUNICIPALITY, QTableWidgetItem(record["municipalityName"]))
         population = record["population"]
         self.tableStops.setItem(row, STOPS_COL_POPULATION,
-                                QTableWidgetItem("" if population is None else str(population)))
+                                numberItem("" if population is None else str(population)))
         for offset, patternKey in enumerate(stops_model.PATTERN_KEYS):
             flagItem = QTableWidgetItem()
             flagItem.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
@@ -1368,10 +1345,8 @@ class ScheduleSettingsDialog(QDialog):
         formLayout.addRow(QLabel(lan.get("scheduleRoundingMode", "Rounding:")), self.comboRoundingMode)
         layout.addLayout(formLayout)
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.accept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, lan, lan.get("mainSchedule", "Apply margins"), self.accept)
+        layout.addWidget(self.footer)
 
     def getSettings(self):
         return {"scheduleSettings": schedule_rules.normalizeScheduleSettings({
@@ -1405,41 +1380,35 @@ class SpeedSettingsDialog(QDialog):
         ])
         headerSpeeds = self.tableSpeeds.horizontalHeader()
         headerSpeeds.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        fitHeadings(self.tableSpeeds, (0, 1))
         layout.addWidget(self.tableSpeeds)
 
         defaultSpeeds = self.settingsData.get("manualSpeedLimits", [])
         self.populateTable(self.tableSpeeds, defaultSpeeds)
 
-        toolbarLayoutSpeeds = QHBoxLayout()
         
         self.btnAddSpeed = QPushButton(lan.get("addRow", "Add Row"))
         self.btnAddSpeed.clicked.connect(self.addSpeedRow)
-        toolbarLayoutSpeeds.addWidget(self.btnAddSpeed)
 
         self.btnRemoveSpeed = QPushButton(lan.get("removeRow", "Remove Row"))
         self.btnRemoveSpeed.clicked.connect(self.removeSpeedRow)
-        toolbarLayoutSpeeds.addWidget(self.btnRemoveSpeed)
 
         self.btnImportSpeeds = QPushButton(lan["importCSV"])
         self.btnImportSpeeds.clicked.connect(self.importSpeedsCSV)
-        toolbarLayoutSpeeds.addWidget(self.btnImportSpeeds)
 
         self.btnExportSpeeds = QPushButton(lan["exportCSV"])
         self.btnExportSpeeds.clicked.connect(self.exportSpeedsCSV)
-        toolbarLayoutSpeeds.addWidget(self.btnExportSpeeds)
 
-        layout.addLayout(toolbarLayoutSpeeds)
+        layout.addLayout(buttonRow(self.btnAddSpeed, self.btnRemoveSpeed, self.btnImportSpeeds, self.btnExportSpeeds))
 
-        self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.buttonBox.accepted.connect(self.accept)
-        self.buttonBox.rejected.connect(self.reject)
-        layout.addWidget(self.buttonBox)
+        self.footer = WindowFooter(self, lan, lan.get("mainSpeeds", "Apply speeds"), self.accept)
+        layout.addWidget(self.footer)
 
     def addSpeedRow(self):
         row = self.tableSpeeds.rowCount()
         self.tableSpeeds.insertRow(row)
-        itemStation = QTableWidgetItem("")
-        itemSpeed = QTableWidgetItem("")
+        itemStation = numberItem("")
+        itemSpeed = numberItem("")
         self.tableSpeeds.setItem(row, 0, itemStation)
         self.tableSpeeds.setItem(row, 1, itemSpeed)
 
@@ -1452,7 +1421,7 @@ class SpeedSettingsDialog(QDialog):
         tableWidget.setRowCount(len(data))
         for row, rowData in enumerate(data):
             for col, value in enumerate(rowData):
-                item = QTableWidgetItem(number_format.inputText(value))
+                item = numberItem(number_format.inputText(value))
                 tableWidget.setItem(row, col, item)
 
     def importSpeedsCSV(self):
