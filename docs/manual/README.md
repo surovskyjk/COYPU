@@ -2,8 +2,8 @@
 
 **English.** COYPU is a Windows desktop application that loads a railway alignment from a LandXML file,
 designs the cant, computes the permissible speed profiles, simulates train runs in both directions and
-reports travel times. It also offers alignment optimisation, batch processing with a variant comparison
-dashboard, LandXML export and a `.coypu` project file that COYPU Karto can read.
+reports travel times. It also offers alignment optimisation, batch processing with a comparison of
+variants, LandXML export and a `.coypu` project file that COYPU Karto can read.
 [Open the English manual](en/index.md).
 
 **Česky.** COYPU je desktopová aplikace pro Windows, která načte osu koleje ze souboru LandXML, navrhne

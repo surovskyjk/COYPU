@@ -7,8 +7,7 @@ enlarges curve radii and lengthens transition curves, but only as far as the new
 lateral slew envelope around the imported axis. An existing line can then carry a higher speed without a
 new route.
 
-The optimisation changes the horizontal geometry only. Cant and speeds are not recalculated by it: after
-every optimisation run the cant design again (**Geometry** tab › **Design**).
+The optimisation changes the horizontal geometry only. Cant and speeds are not recalculated by it: after every optimisation run the cant design again (**Geometry** tab › **Design cant**).
 
 ## Where it fits in the workflow
 
@@ -21,64 +20,60 @@ the imported alignment, so running it twice never stacks two results, and you ca
 
 ## Running an optimisation
 
-1. On the **Geometry** tab, click **Optimize** in the **Optimization** group (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd>,
-   or step **5. Optimize alignment (optional)** in the **Workflow** panel). The **Alignment Optimization**
-   dialog opens.
+1. On the **Geometry** tab, click **Optimise…** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd>, or the step **Cant
+   design** › **Alignment optimisation**). The **Alignment optimisation** window opens.
 
-   ![Alignment Optimization dialog with the default values](../img/05-optimization-dialog.png)
+   ![Window Alignment optimisation with the default values](../img/05-optimization-dialog.png)
 
 2. Set the envelope and the length limits:
 
    | Field | Default | Allowed values | Meaning |
    |---|---|---|---|
-   | **Maximum lateral shift d_max [m]:** | 0.5 | 0.05 to 1.50 | No point of the new axis may be further than this from the imported one. |
-   | **Minimum element length L_min [m]:** | 25.0 | greater than 0 | Shortest circular arc and shortest remaining straight. |
-   | **Maximum transition length L_k,max [m]:** | 250.0 | not below L_min | Upper bound of an optimised transition curve. A transition already longer on import is not shortened. |
-   | **Limit the maximum curve radius** | off, 10000 m | 100 to 99000 m | Optional ceiling for the enlarged radius. |
+   | **Maximum lateral shift d max [m]** | 0.5 | 0.05 to 1.50 | No point of the new axis may be further than this from the imported one. |
+   | **Minimum element length L min [m]** | 25.0 | greater than 0 | Shortest circular arc and shortest remaining straight. |
+   | **Maximum transition curve length Lk max [m]** | 250.0 | not below L_min | Upper bound of an optimised transition curve. A transition already longer on import is not shortened. |
+   | **Limit the curve radius** | off, 10000 m | 100 to 99000 m | Optional ceiling for the enlarged radius. |
 
-3. Under **Pattern optimization modes**, choose a mode for each element pattern:
-   - **Line-Curve-Line** (a circular curve without transitions): **Do not optimize** or
-     **3 - Enlarge radius only (C)**.
-   - **Line-Spiral-Curve-Spiral-Line** (a curve with clothoid transitions): **Do not optimize** or one of the
+3. Under **What to change in the element groups**, choose what may change in each group:
+   - **Straight – curve – straight** (a circular curve without transitions): **Do not change** or
+     **3 – Enlarge the radius only**.
+   - **Straight – transition – curve – transition – straight** (a curve with clothoid transitions): **Do not change** or one of the
      five modes in the table below.
-4. If you chose mode 5, set the **Slew allocation ratio** with the slider or with **Radius allocation C [%]:**
-   and **Transition allocation S [%]:** (default 50 : 50).
-5. Click **Optimize**. The status bar shows the progress (*Optimizing alignment... 3/16 curve groups*).
-6. A message box reports the result, for example *Optimization applied: 8 elements modified | Max slew:
-   500.0 mm at km 10.180 | Average slew: 143.8 mm*. Click **OK**.
+4. If you chose mode 5, set the **Split of the shift** with the slider or with **For the curve radius [%]**
+   and **For the transition curves [%]** (default 50 : 50).
+5. Click **Optimise**. The status bar shows the progress (*Optimising the alignment… 3 of 16 curves*). **Stop** ends
+   the calculation after the current curve and leaves the line as it was loaded.
+6. The status bar reports the result, for example *Alignment optimised. Changed elements: 11. Maximum shift: 500.0 mm
+   at km 16.853. Average shift: 108.7 mm.*
+7. On the **Geometry** tab, click **Design cant** to design the cant for the new alignment.
 
-   ![Result message of an optimisation run](../img/05-optimization-outcome.png)
-
-7. On the **Geometry** tab, click **Design** to design the cant for the new alignment.
-
-If a value is out of range, a message lists the problem (for example *d_max must be between 0.05 and 1.50 m*
-or *Select a mode for at least one pattern*) and the dialog stays open.
+If a value is out of range, the window marks it, says what is allowed (for example *d max must be 0.05 to 1.50 m* or
+*Choose a change for at least one group*) and stays open.
 
 ### Optimisation modes
 
 | Mode | Radius | Transition curves | Use |
 |---|---|---|---|
-| **1 - Shift arc and extend transitions (C+S)** | grows | grow in proportion to the radius | keeps the cant gradient of the imported design |
-| **2 - Extend transitions only (S)** | unchanged | grow | raises the speed through a gentler change of cant deficiency |
-| **3 - Enlarge radius only (C)** | grows | unchanged | the only mode for Line-Curve-Line |
-| **4 - Inverted shift (C+S)** | shrinks | grow | where the cant gradient, not the radius, limits the speed |
-| **5 - Configured slew allocation ratio (C / S)** | grows by its share | grow by their share | splits the envelope between radius and transitions; 100 : 0 behaves like mode 3 |
+| **1 – Shift the curve and extend the transition curves** | grows | grow in proportion to the radius | keeps the cant gradient of the imported design |
+| **2 – Extend the transition curves only** | unchanged | grow | raises the speed through a gentler change of cant deficiency |
+| **3 – Enlarge the radius only** | grows | unchanged | the only mode for Line-Curve-Line |
+| **4 – Inverted shift** | shrinks | grow | where the cant gradient, not the radius, limits the speed |
+| **5 – Split the shift in a given ratio** | grows by its share | grow by their share | splits the envelope between radius and transitions; 100 : 0 behaves like mode 3 |
 
 Every mode keeps the ratio between the entry and the exit transition length of the imported curve.
 
 ### Which curves are optimised
 
-COYPU looks at groups of curved elements between two straights. Only **Line-Curve-Line** and
-**Line-Spiral-Curve-Spiral-Line** groups are reshaped. Every other group is left exactly as imported, and the
+COYPU looks at groups of curved elements between two straights. Only **Straight – curve – straight** and
+**Straight – transition – curve – transition – straight** groups are reshaped. Every other group is left exactly as imported, and the
 reason is reported, for example:
 
-- *Reverse (S) curve is not optimized* – two opposite curves without a straight between them,
-- *Compound geometry not supported*, *Transition is not a clothoid*,
-- *Missing bounding straight*, *Straight shorter than L_min*,
-- *No feasible improvement within d_max*, *Pattern disabled*.
+- *Reverse curves are not optimised* – two opposite curves without a straight between them,
+- *A compound curve cannot be optimised*, *Transition is not a clothoid*,
+- *Missing bounding straight*, *The straight is shorter than L min*,
+- *No improvement is possible within d max*, *The group was not selected*.
 
-If no group could be changed, the message box says *No element was modified. Restricting constraints:* and
-lists how many groups were stopped by each reason.
+If no group could be changed, a message says *No element was changed. Reasons:* and lists how many groups were stopped by each reason.
 
 A straight between two curves is shared by both: a curve can use it only as far as at least L_min of it
 remains (or what it had, if it was already shorter). Because enlarged curves cut the corners, the optimised
@@ -90,39 +85,37 @@ the chainage, so they keep their physical position.
 
 After an optimisation:
 
-- the map shows the imported alignment as a dashed grey line under the optimised one, and a coloured heat line
-  (**Lateral slew [mm]**) over every stretch where the slew exceeds 5 mm; hover over the line to see the element,
-  the old and new radius, the chainage and the local slew,
-- the curvature plot keeps the imported curvature as a muted dashed curve (**Baseline curvature 1/R**),
-- **Slew plot** in the **Optimization** group adds a third plot, **Lateral slew [mm]**, with the ±d_max
-  envelope. *Inward slew (towards curve centre, R grows)* is positive, *Outward slew (towards PI, R shrinks)*
-  is negative,
-- the previously calculated cant, speeds and simulation results are deleted, because they belong to the old
-  geometry. **As built** is unavailable while the optimisation is active.
+- the map shows the original alignment as a dashed line under the optimised one, and a coloured line (**Lateral shift
+  [mm]**) over every stretch where the shift exceeds 5 mm; hover over the line to see the element, the old and new
+  radius, the chainage and the local shift,
+- the row **Horizontal alignment** keeps the original curvature as a dashed line (**Original curvature 1/R**),
+- the sheet gets the row **Slews** with the lateral shift and its limits ±d max; switch it on in the list on the left.
+  A shift to the inside of the curve (the radius grows) is positive, a shift to the outside (the radius shrinks) is
+  negative,
+- the previously calculated cant, speeds and runs are deleted, because they belong to the old geometry. **Assess
+  as-built** is unavailable while the optimisation is active.
 
-![Track geometry panel after an optimisation: cant and curvature, speed limits and the lateral slew plot with the d_max envelope](../img/05-slew-plot.png)
+![Track sheet after an optimisation and a new design, with the row Slews at the bottom](../img/05-slew-plot.png)
 
-### Slew report
+### Overview of the shifts
 
-Click **Slew rep.** in the **Optimization** group. The **Lateral Alignment Slew Summary** window lists the
-totals (evaluated length, shifted length, largest slew, envelope) and one row per curve group: chainage,
-pattern, **R_orig [m]** and **R_new [m]**, the transition lengths before and after, the largest local slew and
-where it occurs, the slew on the entry transition, the arc and the exit transition, and the status. Once the
-cant has been designed, the columns **v_orig [km/h]**, **v_new [km/h]** and **dv [km/h]** show the speed
-change of each curve.
+Click **Slews…** on the **Geometry** tab. The window lists the totals (line length, length of the shifted sections,
+largest shift, given limits) and one row per curve: chainage, element group, **R original [m]** and **R new [m]**, the
+lengths of the transition curves before and after, the largest shift and its place, the shift on the first transition,
+in the curve and on the second transition, and the result. Once the cant has been designed, the columns **V original
+[km/h]**, **V new [km/h]** and **ΔV [km/h]** show the speed change of each curve.
 
-![Lateral Alignment Slew Summary window](../img/05-slew-report.png)
+![Window Overview of the lateral shifts](../img/05-slew-report.png)
 
-The slew values are local peaks, not a parallel offset: with the intersection points fixed, an enlarged curve
+The shifts are local peaks, not a parallel offset: with the intersection points fixed, an enlarged curve
 moves most at its apex and not at all at the tangent points.
 
-Click **Export CSV** or **Export TXT** to save the table, **Close** to close the window. The window can stay
+Click **Export CSV…** or **Export TXT…** to save the table, **Close** to close the window. The window can stay
 open while you work.
 
 ## Returning to the imported alignment
 
-Click **Clear opt.** in the **Optimization** group, or **Revert to Baseline** in the **Alignment
-Optimization** dialog. The imported alignment becomes active again and all optimisation results are removed.
+Click **Original axis** on the **Geometry** tab, or **Return to the original alignment** in the **Alignment optimisation** window. The imported alignment becomes active again and all optimisation results are removed.
 Run the cant design again afterwards.
 
 ---
