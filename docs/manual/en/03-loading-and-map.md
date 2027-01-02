@@ -98,7 +98,7 @@ name, for example:
 | `gpk` | Design cant (calculate D, I and speeds) | <kbd>Ctrl</kbd>+<kbd>G</kbd> |
 | `gpki` | As-built calculation (I and speeds, D unchanged) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> |
 | `optimize` | Alignment optimisation | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd> |
-| `run` | Run simulation | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
+| `run` | Calculate run | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | `matrix` | Scenario matrix | – |
 | `timetable` | Timetable margins | – |
 | `vehicles` | Vehicle catalogue | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
