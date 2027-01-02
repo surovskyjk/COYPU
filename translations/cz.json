@@ -665,7 +665,7 @@
   "profileBlockedNoData": "Tyto rychlosti zatím nejsou spočítány",
   "profileBlockedCantDeficiency": "{profile} nelze použít: vozidlo je schváleno do I = {limit} mm",
   "profileNotCertified": "Vozidlo není pro zvolené rychlosti schváleno",
-  "speedProfileShared": "Podle volby na kartě Jízda",
+  "speedProfileShared": "Podle volby na kartě Simulace",
   "vehicleMaxCantDeficiency": "Největší nedostatek převýšení I [mm]",
   "vehicleMaxCantDeficiencyTip": "Největší nedostatek převýšení, pro který je vozidlo schváleno. Omezuje volbu dovolených rychlostí.",
   "simulationFailed": "Jízdu se nepodařilo spočítat",
@@ -1130,5 +1130,6 @@
   "partApproach": "návrhový přístup",
   "batchStopsFileEmpty": "v souboru není žádná použitelná zastávka",
   "designCantButton": "Navrhnout převýšení",
-  "calculateRunButton": "Spočítat jízdu"
+  "calculateRunButton": "Spočítat jízdu",
+  "reportEmpty": "Zatím není žádný report. Vytvoříte ho tlačítkem Report na kartě Geometrie nebo Simulace."
 }

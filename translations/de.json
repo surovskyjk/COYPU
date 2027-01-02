@@ -665,7 +665,7 @@
   "profileBlockedNoData": "Diese Geschwindigkeiten sind noch nicht berechnet",
   "profileBlockedCantDeficiency": "{profile} nicht verwendbar: Das Fahrzeug ist bis I = {limit} mm zugelassen",
   "profileNotCertified": "Das Fahrzeug ist für die gewählten Geschwindigkeiten nicht zugelassen",
-  "speedProfileShared": "Wie auf der Registerkarte Fahrt gewählt",
+  "speedProfileShared": "Wie auf der Registerkarte Simulation gewählt",
   "vehicleMaxCantDeficiency": "Größter Überhöhungsfehlbetrag I [mm]",
   "vehicleMaxCantDeficiencyTip": "Größter Überhöhungsfehlbetrag, für den das Fahrzeug zugelassen ist. Er begrenzt die Auswahl der zulässigen Geschwindigkeiten.",
   "simulationFailed": "Die Fahrt konnte nicht berechnet werden",
@@ -1130,5 +1130,6 @@
   "partApproach": "Entwurfsansatz",
   "batchStopsFileEmpty": "die Datei enthält keinen verwertbaren Halt",
   "designCantButton": "Überhöhung entwerfen",
-  "calculateRunButton": "Fahrt berechnen"
+  "calculateRunButton": "Fahrt berechnen",
+  "reportEmpty": "Noch kein Bericht. Erstellen Sie ihn mit der Schaltfläche Bericht auf der Registerkarte Geometrie oder Simulation."
 }

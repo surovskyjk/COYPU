@@ -13,6 +13,7 @@ import messages
 import optimization_runner
 import result_state
 import sample_line
+import side_panels
 import translation_manager
 import vehicle_dialog
 import workflow_dock
@@ -294,3 +295,34 @@ def testMessageWindowReturnsTheChosenAction(application, monkeypatch):
 def testEveryStateHasItsSign(application):
     for state in ("DONE", "WAITING", "WARNING", "OUTDATED", "RUNNING", "ERROR"):
         assert not messages.signIcon(getattr(workflow_dock, f"STATE_{state}")).isNull()
+
+
+# A long vehicle name takes the whole row, the units of the other rows stay in the panel
+def testLongVehicleNameKeepsUnitsInPanel(application):
+    table = side_panels.PropertyTable()
+    table.resize(200, 100)
+    table.setRows([("Vehicle", None, "A vehicle with quite a long name", ""), ("Length", "L", "18.185", "km")])
+    table.show()
+    application.processEvents()
+    unitLabel = table.rowLabels[1][0][3]
+    assert unitLabel.geometry().right() <= 200
+    assert table.minimumSizeHint().width() <= 200
+
+
+# The report page says how to make a report, and the run report gets its room beside the one of the geometry
+def testReportPageShowsOnlyReportsThatExist(window):
+    window.showReportAction.trigger()
+    settle()
+    assert window.reportVehicleTable.isHidden()
+    assert window.reportGeometryWidget.placeholderText() == LANGUAGE["reportEmpty"]
+    window.reportVehicleTable.setData([{"Info": "1"}])
+    window.showReportView()
+    assert window.reportGeometryWidget.isHidden() and not window.reportVehicleTable.isHidden()
+    window.reportGeometryWidget.setPlainText("report")
+    window.showReportView()
+    settle()
+    left, right = window.reportSplitter.sizes()
+    assert abs(left - right) < 20
+    window.reportGeometryWidget.setPlainText("")
+    window.reportVehicleTable.setData({})
+    window.showMapView()

@@ -947,6 +947,7 @@ class MainWindow(QMainWindow):
         self.reportSplitter.addWidget(self.reportGeometryWidget)
         self.reportVehicleTable = pg.TableWidget(sortable=False)
         self.reportSplitter.addWidget(self.reportVehicleTable)
+        self.reportVehicleTable.hide()
         reportLayout.addWidget(self.reportSplitter)
 
         self.centralStack.addWidget(reportPage)
@@ -1567,11 +1568,25 @@ class MainWindow(QMainWindow):
     # Switch the central viewport to the report page
     def showReportView(self):
         self.requestWorkflowRefresh()
+        self.showReportParts()
         # A background refresh rebuilds the text without pulling the user away from their current view
         if self.isReportRefreshSilent:
             return
         self.centralStack.setCurrentIndex(VIEW_REPORT)
         self.showReportAction.setChecked(True)
+
+    # Only a report that exists takes room, two of them stand side by side in halves
+    def showReportParts(self):
+        lan = self.translationManager.getLanguage(self.currentLanguage)
+        self.reportGeometryWidget.setPlaceholderText(lan.get(
+            "reportEmpty", "No report yet. Create one with Report on the Geometry or the Simulation tab."))
+        hasRunReport = self.reportVehicleTable.columnCount() > 0
+        hasGeometryReport = bool(self.reportGeometryWidget.toPlainText())
+        wasSideBySide = not self.reportVehicleTable.isHidden() and not self.reportGeometryWidget.isHidden()
+        self.reportVehicleTable.setVisible(hasRunReport)
+        self.reportGeometryWidget.setVisible(hasGeometryReport or not hasRunReport)
+        if hasRunReport and hasGeometryReport and not wasSideBySide:
+            self.reportSplitter.setSizes([1000, 1000])
 
     # Switch the central viewport to the variant comparison dashboard
     def showDashboardView(self):
@@ -1664,7 +1679,7 @@ class MainWindow(QMainWindow):
              stats.actualSpeedUnitLabel()),
         ]
         if stats.vehicleCombo.count() > 1:
-            rows.insert(0, (lan.get("vehicle", "Vehicle"), "", self.getVehicleName(vehicleIndex)
+            rows.insert(0, (lan.get("vehicle", "Vehicle"), None, self.getVehicleName(vehicleIndex)
                             or str(vehicleIndex + 1), ""))
         self.runPanel.table.setRows(rows)
 
@@ -3879,6 +3894,7 @@ class MainWindow(QMainWindow):
         self.profileState.refreshAvailability(self.dataStorage)
 
         self.reportVehicleTable.setData({})
+        self.showReportParts()
         self.plotSpeedLimits()
         self.plotKinematics()
 

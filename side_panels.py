@@ -92,6 +92,13 @@ class PropertyTable(QWidget):
                 label.setVisible(isUsed)
             if isUsed:
                 name, symbol, value, unit = rows[rowIndex]
+                # A name in place of a number is long, it must not push the units of the others out of the panel
+                isName = symbol is None
+                symbol = symbol or ""
+                self.grid.addWidget(labels[2], rowIndex * 2, 1 if isName else 2, 1, 3 if isName else 1)
+                labels[2].setWordWrap(isName)
+                labels[1].setVisible(not isName)
+                labels[3].setVisible(not isName)
                 labels[0].setText(name)
                 # The word km belongs to the number, every other symbol is a quantity
                 labels[1].setText(symbol if symbol == "km" else f"<i>{symbol}</i>")

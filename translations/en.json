@@ -665,7 +665,7 @@
   "profileBlockedNoData": "These speeds are not calculated yet",
   "profileBlockedCantDeficiency": "{profile} cannot be used: the vehicle is approved up to I = {limit} mm",
   "profileNotCertified": "The vehicle is not approved for the selected speeds",
-  "speedProfileShared": "As selected on the Run tab",
+  "speedProfileShared": "As selected on the Simulation tab",
   "vehicleMaxCantDeficiency": "Maximum cant deficiency I [mm]",
   "vehicleMaxCantDeficiencyTip": "The largest cant deficiency the vehicle is approved for. It limits which permitted speeds can be selected.",
   "simulationFailed": "The run could not be calculated",
@@ -1130,5 +1130,6 @@
   "partApproach": "design approach",
   "batchStopsFileEmpty": "the file has no usable stop",
   "designCantButton": "Design the cant",
-  "calculateRunButton": "Calculate the run"
+  "calculateRunButton": "Calculate the run",
+  "reportEmpty": "No report yet. Create one with Report on the Geometry or the Simulation tab."
 }
