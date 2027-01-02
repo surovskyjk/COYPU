@@ -1,14 +1,23 @@
 # Small shared widgets used by the vehicle catalog, purge dialog and statistics dock
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
-                               QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+                               QScrollArea, QStackedWidget, QStyle, QStyledItemDelegate, QTableWidgetItem,
+                               QToolButton, QVBoxLayout, QWidget)
+
+import design_look
 
 # Room a window leaves for its title bar and the edge of the screen
 SCREEN_MARGIN = QSize(32, 64)
 
 # Free space beside the text of a column heading
 HEADING_PADDING_PX = 24
+
+# List of the parts of a window on its left side
+PAGE_LIST_WIDTH_PX = 250
+PAGE_LIST_MARGIN_X_PX = 14
+PAGE_LIST_MARGIN_Y_PX = 7
+NOTE_ROLE = Qt.ItemDataRole.UserRole + 1
 
 
 # English captions of the three stopping patterns, used when a locale lacks the entry
@@ -234,3 +243,113 @@ def showAllRows(table):
     table.setFixedHeight(header.sizeHint().height() + rows + 2 * table.frameWidth())
     table.setMinimumWidth(header.minimumSectionSize() * table.columnCount()
                           + table.verticalHeader().sizeHint().width() + 2 * table.frameWidth())
+
+
+# Draws a name and a soft note under it, and a caption of a group as the note alone
+class PageItemDelegate(QStyledItemDelegate):
+    # Name and note, each as (text, font, whether it is soft)
+    def linesOf(self, option, index):
+        nameFont = QFont(option.font)
+        noteFont = QFont(option.font)
+        noteFont.setPixelSize(design_look.currentTokens()["size"]["note"])
+        isGroup = not index.flags() & Qt.ItemFlag.ItemIsSelectable
+        nameFont.setPixelSize(design_look.currentTokens()["size"]["text"])
+        nameFont.setBold(bool(option.state & QStyle.StateFlag.State_Selected))
+        lines = [(index.data(), noteFont if isGroup else nameFont, isGroup)]
+        if index.data(NOTE_ROLE):
+            lines.append((index.data(NOTE_ROLE), noteFont, True))
+        return lines
+
+    def heightOf(self, text, font, width):
+        return QFontMetrics(font).boundingRect(QRect(0, 0, width, 1000), Qt.TextFlag.TextWordWrap, text).height()
+
+    def sizeHint(self, option, index):
+        width = PAGE_LIST_WIDTH_PX - 2 * PAGE_LIST_MARGIN_X_PX
+        # Measured as if selected, so the list does not move when another item is chosen
+        option.state |= QStyle.StateFlag.State_Selected
+        height = sum(self.heightOf(text, font, width) for text, font, _ in self.linesOf(option, index))
+        return QSize(PAGE_LIST_WIDTH_PX, height + 2 * PAGE_LIST_MARGIN_Y_PX)
+
+    def paint(self, painter, option, index):
+        tokens = design_look.currentTokens()
+        painter.save()
+        if option.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(option.rect, QColor(tokens["soft"]))
+            if option.state & QStyle.StateFlag.State_HasFocus:
+                painter.setPen(QColor(tokens["accent"]))
+                painter.drawRect(option.rect.adjusted(1, 1, -2, -2))
+        elif option.state & QStyle.StateFlag.State_MouseOver and index.flags() & Qt.ItemFlag.ItemIsSelectable:
+            painter.fillRect(option.rect, QColor(tokens["hover"]))
+        area = option.rect.adjusted(PAGE_LIST_MARGIN_X_PX, PAGE_LIST_MARGIN_Y_PX, -PAGE_LIST_MARGIN_X_PX, 0)
+        for text, font, isSoft in self.linesOf(option, index):
+            painter.setFont(font)
+            painter.setPen(QColor(tokens["inkSoft" if isSoft else "ink"]))
+            height = self.heightOf(text, font, area.width())
+            painter.drawText(QRect(area.left(), area.top(), area.width(), height), Qt.TextFlag.TextWordWrap, text)
+            area.setTop(area.top() + height)
+        painter.restore()
+
+
+# List of names with notes under them, for the left side of a window
+class NoteList(QListWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMouseTracking(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setItemDelegate(PageItemDelegate(self))
+
+    def addEntry(self, name, note="", value=None):
+        item = QListWidgetItem(name, self)
+        item.setData(Qt.ItemDataRole.UserRole, value)
+        self.setNote(item, note)
+        return item
+
+    def addGroup(self, caption):
+        item = QListWidgetItem(caption, self)
+        item.setFlags(Qt.ItemFlag.NoItemFlags)
+
+    def setNote(self, item, note):
+        item.setData(NOTE_ROLE, note)
+        item.setData(Qt.ItemDataRole.AccessibleTextRole, ", ".join(text for text in (item.text(), note) if text))
+
+
+# Parts of a window in a list on the left, the chosen part on the right
+class PageList(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(16)
+        self.names = NoteList()
+        self.names.setFixedWidth(PAGE_LIST_WIDTH_PX)
+        self.pages = QStackedWidget()
+        layout.addWidget(self.names)
+        # A window can add something under the pages that stays visible for all of them
+        self.rightLayout = QVBoxLayout()
+        self.rightLayout.addWidget(self.pages, 1)
+        layout.addLayout(self.rightLayout, 1)
+        self.names.currentItemChanged.connect(self.onItemChanged)
+
+    # New part with its heading, returns the layout of its page and its item in the list
+    def addPage(self, name, note="", explanation=""):
+        host = QWidget()
+        hostLayout = QVBoxLayout(host)
+        hostLayout.setContentsMargins(0, 0, 0, 0)
+        heading = QLabel(name)
+        heading.setProperty("role", "title")
+        heading.setWordWrap(True)
+        hostLayout.addWidget(heading)
+        if explanation:
+            explanationLabel = QLabel(explanation)
+            explanationLabel.setProperty("role", "note")
+            explanationLabel.setWordWrap(True)
+            hostLayout.addWidget(explanationLabel)
+        pageLayout = scrolledPage(hostLayout)
+        item = self.names.addEntry(name, note, self.pages.addWidget(host))
+        if self.names.currentItem() is None:
+            self.names.setCurrentItem(item)
+        return pageLayout, item
+
+    def onItemChanged(self, current, _previous):
+        if current is not None and current.data(Qt.ItemDataRole.UserRole) is not None:
+            self.pages.setCurrentIndex(current.data(Qt.ItemDataRole.UserRole))

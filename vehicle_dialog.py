@@ -2,19 +2,18 @@
 import csv
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog,
                                QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMessageBox, QPushButton,
-                               QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
-                               QWidget)
+                               QSizePolicy, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 import default_values
 import number_format
 import readfile
 import stops_model
 from plot_widgets import CoypuPlotWidget
-from ui_kit import CollapsibleSection, MetricCard, WindowFooter, scrolledPage
+from ui_kit import CollapsibleSection, MetricCard, NoteList, WindowFooter, buttonRow, scrolledPage
 from vehicle_catalog import (CatalogVehicle, DEFAULT_MAX_CANT_DEFICIENCY_MM,
                              DEFAULT_ROT_MASS_FACTOR, MAX_VEHICLES, VehicleCatalog, toFloat)
 
@@ -64,11 +63,10 @@ def cardCaption(text):
 
 
 class VehicleCatalogDialog(QDialog):
-    def __init__(self, catalog, lan, isDarkActive=False, tokens=None, parent=None, canAssign=True):
+    def __init__(self, catalog, lan, isDarkActive=False, tokens=None, parent=None):
         super().__init__(parent)
         self.lan = lan
         self.catalog = catalog
-        self.selectedVehicleName = None
 
         self.setWindowTitle(lan.get("vehicleCatalog", "Vehicle Catalog"))
         self.setMinimumSize(760, 480)
@@ -106,10 +104,8 @@ class VehicleCatalogDialog(QDialog):
 
         self.btnRescan = QPushButton(lan.get("catalogRescan", "Rescan"))
         self.btnRescan.clicked.connect(self.rescanCatalog)
-        # Without a vehicle to assign to, the window only shows the catalog and there is nothing to decide
-        self.footer = WindowFooter(
-            self, lan, lan.get("catalogAssign", "Assign to active vehicle") if canAssign else "", self.accept,
-            others=(self.btnRescan,), cancelText="" if canAssign else lan.get("close", "Close"))
+        # The window only shows the catalog, so there is nothing to decide
+        self.footer = WindowFooter(self, lan, others=(self.btnRescan,), cancelText=lan.get("close", "Close"))
         outerLayout.addWidget(self.footer)
 
         self.populateList()
@@ -136,7 +132,6 @@ class VehicleCatalogDialog(QDialog):
                     self.brakeCard, self.peakForceCard):
             card.setValue(self.lan.get("catalogEmpty", "No vehicles found"))
         self.curveWidget.clearPlot("traction")
-        self.selectedVehicleName = None
 
     # Refresh the KPI cards and the F(v) diagram for the highlighted vehicle
     def onVehicleSelected(self, row):
@@ -145,7 +140,6 @@ class VehicleCatalogDialog(QDialog):
             return
 
         catalogVehicle = self.catalog.vehicles[row]
-        self.selectedVehicleName = catalogVehicle.vehicleName
 
         self.maxSpeedCard.setValue(f"{number_format.number(catalogVehicle.maxSpeedKmh)} km/h")
         self.massCard.setValue(f"{number_format.number(catalogVehicle.massTonnes, 1)} t")
@@ -159,19 +153,31 @@ class VehicleCatalogDialog(QDialog):
         self.catalog.scanCatalog()
         self.populateList()
 
-    # The catalog entry currently highlighted, or None when the catalog is empty
-    def selectedVehicle(self):
-        if self.selectedVehicleName is None:
-            return None
-        return self.catalog.vehicleByName(self.selectedVehicleName)
-
     # Recolour the plot with the active theme's tokens, the style sheet takes care of the rest
     def applyTheme(self, isDark, tokens=None):
         self.curveWidget.applyTheme(isDark, tokens)
 
 
+# Width of the left column with the vehicles of the project and the catalog
+VEHICLE_COLUMN_WIDTH_PX = 310
+
+# Keeps a unit such as km/h on one line
+WORD_JOINER = "\u2060"
+
+# Lowest height of the two lists in the left column
+VEHICLE_LIST_MIN_HEIGHT_PX = 110
+
+
+# Speed, mass and length in one line, the note under the name of a vehicle
+def vehicleNote(maxSpeedText, massText, lengthText):
+    return f"{maxSpeedText} km/h, {massText} t, {lengthText} m"
+
+
 # Editor for a single vehicle's kinematic and physical parameters
 class VehicleTab(QWidget):
+    # Name, speed, mass or length changed, the list of vehicles shows them too
+    summaryChanged = Signal()
+
     def __init__(self, vData, lan, catalog=None, isDarkActive=False, tokens=None, parent=None):
         super().__init__(parent)
         self.lan = lan
@@ -179,10 +185,9 @@ class VehicleTab(QWidget):
         self.catalog = catalog
         self.isDarkActive = isDarkActive
         self.tokens = tokens
-        self.curveWidget = None
 
         tabLayout = QVBoxLayout(self)
-        tabLayout.setContentsMargins(6, 6, 6, 6)
+        tabLayout.setContentsMargins(0, 0, 0, 0)
         outerLayout = scrolledPage(tabLayout)
         outerLayout.setSpacing(6)
 
@@ -190,23 +195,6 @@ class VehicleTab(QWidget):
         initialName = str(paramRows[0][0]) if paramRows else ""
         initialMass = paramRows[0][2] if paramRows and len(paramRows[0]) > 2 else 0.0
         initialLength = paramRows[0][3] if paramRows and len(paramRows[0]) > 3 else 0.0
-
-        # Dense 3 column grid keeps the common fields visible without scrolling
-        gridLayout = QGridLayout()
-        gridLayout.setHorizontalSpacing(12)
-        gridLayout.setVerticalSpacing(4)
-        gridLayout.setColumnStretch(1, 1)
-        gridLayout.setColumnStretch(3, 1)
-
-        self.comboCatalog = QComboBox()
-        self.comboCatalog.addItem(lan.get("manualVehicle", "-- Manual --"), None)
-        for vehicleName in (self.catalog.vehicleNames() if self.catalog else []):
-            self.comboCatalog.addItem(vehicleName, vehicleName)
-        self.comboCatalog.blockSignals(True)
-        matchIndex = self.comboCatalog.findData(initialName)
-        self.comboCatalog.setCurrentIndex(matchIndex if matchIndex >= 0 else 0)
-        self.comboCatalog.blockSignals(False)
-        self.comboCatalog.currentIndexChanged.connect(self.onCatalogSelected)
 
         self.inputVehicleName = QLineEdit(initialName)
 
@@ -239,31 +227,35 @@ class VehicleTab(QWidget):
             "vehicleMaxCantDeficiencyTip",
             "Highest cant deficiency this vehicle is certified for, gating the design speed profiles"))
 
-        gridLayout.addWidget(QLabel(lan.get("catalogVehicleLabel", "Catalog:")), 0, 0)
-        gridLayout.addWidget(self.comboCatalog, 0, 1)
-        gridLayout.addWidget(QLabel(lan.get("vehicleNameField", "Vehicle name:")), 0, 2)
-        gridLayout.addWidget(self.inputVehicleName, 0, 3)
-
-        gridLayout.addWidget(QLabel(lan.get("max_train_speed", "Max Train Speed [km/h]:")), 1, 0)
-        gridLayout.addWidget(self.inputMaxSpeed, 1, 1)
-        gridLayout.addWidget(QLabel(lan.get("vehicleMass", "Mass [t]:")), 1, 2)
-        gridLayout.addWidget(self.inputMass, 1, 3)
-
-        gridLayout.addWidget(QLabel(lan.get("vehicleLengthM", "Length [m]:")), 2, 0)
-        gridLayout.addWidget(self.inputLength, 2, 1)
-        gridLayout.addWidget(QLabel(lan.get("vehicleBrakeDecel", "Braking Deceleration [m/s2]:")), 2, 2)
-        gridLayout.addWidget(self.inputBrakeDecel, 2, 3)
-
-        gridLayout.addWidget(QLabel(lan.get("trainInitialSpeed", "Initial Speed [km/h]:")), 3, 0)
-        gridLayout.addWidget(self.inputInitialSpeed, 3, 1)
-        gridLayout.addWidget(QLabel(lan.get("trainFinalSpeed", "Final Speed [km/h]:")), 3, 2)
-        gridLayout.addWidget(self.inputFinalSpeed, 3, 3)
-
-        gridLayout.addWidget(QLabel(lan.get("vehicleMaxCantDeficiency", "Max cant deficiency I [mm]:")), 4, 0)
-        gridLayout.addWidget(self.inputMaxCantDeficiency, 4, 1)
-
-        gridLayout.addWidget(QLabel(lan.get("speed_profile", "Speed Profile:")), 5, 0)
-        gridLayout.addWidget(self.comboProfile, 5, 1)
+        # Names stand above the fields, four fields in a row
+        gridLayout = QGridLayout()
+        gridLayout.setHorizontalSpacing(14)
+        gridLayout.setVerticalSpacing(4)
+        fields = (
+            (lan.get("vehicleNameField", "Vehicle name:"), self.inputVehicleName),
+            (lan.get("max_train_speed", "Max Train Speed [km/h]:"), self.inputMaxSpeed),
+            (lan.get("vehicleMass", "Mass [t]:"), self.inputMass),
+            (lan.get("vehicleLengthM", "Length [m]:"), self.inputLength),
+            (lan.get("vehicleBrakeDecel", "Braking Deceleration [m/s2]:"), self.inputBrakeDecel),
+            (lan.get("vehicleMaxCantDeficiency", "Max cant deficiency I [mm]:"), self.inputMaxCantDeficiency),
+            (lan.get("trainInitialSpeed", "Initial Speed [km/h]:"), self.inputInitialSpeed),
+            (lan.get("trainFinalSpeed", "Final Speed [km/h]:"), self.inputFinalSpeed),
+        )
+        for index, (caption, field) in enumerate(fields):
+            row, column = divmod(index, 4)
+            label = QLabel(caption.replace("/", "/" + WORD_JOINER))
+            label.setWordWrap(True)
+            label.setAlignment(Qt.AlignmentFlag.AlignBottom)
+            label.setBuddy(field)
+            if field is not self.inputVehicleName:
+                field.setAlignment(Qt.AlignmentFlag.AlignRight)
+            gridLayout.addWidget(label, 2 * row, column)
+            gridLayout.addWidget(field, 2 * row + 1, column)
+        gridLayout.setColumnStretch(0, 3)
+        for column in (1, 2, 3):
+            gridLayout.setColumnStretch(column, 2)
+        for field in (self.inputVehicleName, self.inputMaxSpeed, self.inputMass, self.inputLength):
+            field.textChanged.connect(lambda _text: self.summaryChanged.emit())
 
         # Empty labels resolve automatically to origin and destination of that direction
         storedLabels = stops_model.normalizeDirectionLabels(self.vehicleData.get("directionLabels"))
@@ -272,34 +264,39 @@ class VehicleTab(QWidget):
         self.inputDirectionLabelForward.setPlaceholderText(labelPlaceholder)
         self.inputDirectionLabelReverse = QLineEdit(storedLabels["reverse"])
         self.inputDirectionLabelReverse.setPlaceholderText(labelPlaceholder)
-        gridLayout.addWidget(QLabel(lan.get("directionLabelForward", "Forward label (rising chainage):")), 6, 0)
-        gridLayout.addWidget(self.inputDirectionLabelForward, 6, 1, 1, 3)
-        gridLayout.addWidget(QLabel(lan.get("directionLabelReverse", "Reverse label (falling chainage):")), 7, 0)
-        gridLayout.addWidget(self.inputDirectionLabelReverse, 7, 1, 1, 3)
+        runContainer = QWidget()
+        runLayout = QGridLayout(runContainer)
+        runLayout.setContentsMargins(0, 0, 0, 0)
+        for row, (caption, field) in enumerate((
+                (lan.get("speed_profile", "Speed Profile:"), self.comboProfile),
+                (lan.get("directionLabelForward", "Forward label (rising chainage):"), self.inputDirectionLabelForward),
+                (lan.get("directionLabelReverse", "Reverse label (falling chainage):"),
+                 self.inputDirectionLabelReverse))):
+            runLayout.addWidget(QLabel(caption), 2 * row, 0)
+            runLayout.addWidget(field, 2 * row + 1, 0)
 
         outerLayout.addLayout(gridLayout)
 
-        toolbarLayoutVehicle = QHBoxLayout()
-        self.btnImportVehicle = QPushButton(lan.get("importVehicleCSV", "Import vehicle from CSV"))
-        self.btnImportVehicle.clicked.connect(self.importVehicleCSV)
-        self.btnExportVehicle = QPushButton(lan.get("exportVehicleCSV", "Export vehicle to CSV"))
-        self.btnExportVehicle.clicked.connect(self.exportVehicleCSV)
-        toolbarLayoutVehicle.addWidget(self.btnImportVehicle)
-        toolbarLayoutVehicle.addWidget(self.btnExportVehicle)
-        toolbarLayoutVehicle.addStretch(1)
-        outerLayout.addLayout(toolbarLayoutVehicle)
-
-        self.curveSection = CollapsibleSection(
-            lan.get("tractiveEffortPlot", "Tractive effort curve F(v)"),
-            contentFactory=self.buildCurveWidget)
-        outerLayout.addWidget(self.curveSection)
-
         self.buildAdvancedTables(lan)
+        outerLayout.addWidget(self.buildCurveWidget(), 1)
+
+        self.runSection = CollapsibleSection(lan.get("vehicleRunSection", "Permitted speeds and names of runs"))
+        self.runSection.setContentWidget(runContainer)
+        outerLayout.addWidget(self.runSection)
         self.advancedSection = CollapsibleSection(lan.get("advancedCoefficients", "Advanced (coefficients)"))
         self.advancedSection.setContentWidget(self.advancedContainer)
         outerLayout.addWidget(self.advancedSection)
 
-        outerLayout.addStretch(1)
+        self.btnImportVehicle = QPushButton(lan.get("importVehicleCSV", "Import vehicle from CSV"))
+        self.btnImportVehicle.clicked.connect(self.importVehicleCSV)
+        self.btnExportVehicle = QPushButton(lan.get("exportVehicleCSV", "Export vehicle to CSV"))
+        self.btnExportVehicle.clicked.connect(self.exportVehicleCSV)
+        outerLayout.addLayout(buttonRow(self.btnImportVehicle, self.btnExportVehicle))
+
+    # Name and note of this vehicle for the list on the left
+    def summary(self):
+        return (self.inputVehicleName.text().strip(),
+                vehicleNote(self.inputMaxSpeed.text(), self.inputMass.text(), self.inputLength.text()))
 
     # Build the collapsed by default Res / Trac / Param tables, always present so getSettings can read them
     def buildAdvancedTables(self, lan):
@@ -347,18 +344,18 @@ class VehicleTab(QWidget):
                 text = str(value) if col == 0 else number_format.inputText(value)
                 tableWidget.setItem(row, col, QTableWidgetItem(text))
 
-    # Build the F(v) plot the first time its collapsible section is expanded
+    # Build the F(v) plot
     def buildCurveWidget(self):
         self.curveWidget = TractiveCurveWidget(self.lan)
         self.curveWidget.setMinimumHeight(220)
+        # The chart takes the free height instead of asking for its own, so its axis stays in view
+        self.curveWidget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         self.curveWidget.applyTheme(self.isDarkActive, self.tokens)
         self.refreshCurve()
         return self.curveWidget
 
     # Redraw the F(v) curve from the current traction table contents
     def refreshCurve(self):
-        if self.curveWidget is None:
-            return
         self.curveWidget.showBands(self.collectTracBands(), self.inputVehicleName.text().strip())
 
     # Read the traction bands currently held in the Advanced table
@@ -380,15 +377,6 @@ class VehicleTab(QWidget):
     # Coalesce rapid successive table edits into a single curve redraw
     def onTracTableChanged(self, item=None):
         QTimer.singleShot(0, self.refreshCurve)
-
-    # Apply the catalog vehicle picked from the combo box
-    def onCatalogSelected(self, index):
-        vehicleName = self.comboCatalog.itemData(index)
-        if not vehicleName or self.catalog is None:
-            return
-        catalogVehicle = self.catalog.vehicleByName(vehicleName)
-        if catalogVehicle is not None:
-            self.applyCatalogVehicle(catalogVehicle)
 
     # Populate every field and table from a catalog vehicle
     def applyCatalogVehicle(self, catalogVehicle):
@@ -412,16 +400,7 @@ class VehicleTab(QWidget):
         self.inputDirectionLabelForward.clear()
         self.inputDirectionLabelReverse.clear()
 
-    # Apply a catalog vehicle and show it in the catalog combo without re-triggering the selection
-    def selectCatalogVehicle(self, catalogVehicle):
-        self.applyCatalogVehicle(catalogVehicle)
-        matchIndex = self.comboCatalog.findData(catalogVehicle.vehicleName)
-        if matchIndex >= 0:
-            self.comboCatalog.blockSignals(True)
-            self.comboCatalog.setCurrentIndex(matchIndex)
-            self.comboCatalog.blockSignals(False)
-
-    # Import an extended or legacy vehicle CSV and apply it to this tab
+    # Import an extended or legacy vehicle CSV and apply it to this vehicle
     def importVehicleCSV(self):
         filepath, _ = QFileDialog.getOpenFileName(
             self, self.lan.get("importVehicleCSV", "Import vehicle from CSV"), "", self.lan.get("csvFileFilter", "CSV files (*.csv)"))
@@ -440,11 +419,6 @@ class VehicleTab(QWidget):
             return
 
         self.applyCatalogVehicle(catalogVehicle)
-
-        # A vehicle imported from a stray file is not one of the catalog entries
-        self.comboCatalog.blockSignals(True)
-        self.comboCatalog.setCurrentIndex(0)
-        self.comboCatalog.blockSignals(False)
 
     # Export this tab's current settings as an extended vehicle CSV
     def exportVehicleCSV(self):
@@ -540,11 +514,10 @@ class VehicleTab(QWidget):
     def applyTheme(self, isDark, tokens=None):
         self.isDarkActive = isDark
         self.tokens = tokens
-        if self.curveWidget is not None:
-            self.curveWidget.applyTheme(isDark, tokens)
+        self.curveWidget.applyTheme(isDark, tokens)
 
 
-# Dialog hosting 1 to MAX_VEHICLES vehicle tabs, adaptive to the active count
+# Window with the vehicles of the project and the catalog on the left, the chosen vehicle on the right
 class VehicleSettingsDialog(QDialog):
     def __init__(self, settingsData, lan, catalog=None, isDarkActive=False, tokens=None, parent=None):
         super().__init__(parent)
@@ -555,30 +528,69 @@ class VehicleSettingsDialog(QDialog):
         self.tokens = tokens
 
         self.setWindowTitle(lan.get("vehicleSettings", "Vehicle Settings"))
-        self.setMinimumSize(680, 560)
-        self.resize(980, 640)
+        self.setMinimumSize(680, 400)
+        self.resize(1060, 660)
 
         layout = QVBoxLayout(self)
 
-        headerLayout = QHBoxLayout()
-        headerLayout.addWidget(QLabel(lan.get("vehicleCount", "Number of vehicles:")))
-        self.countSpin = QSpinBox()
-        self.countSpin.setRange(1, MAX_VEHICLES)
-        headerLayout.addWidget(self.countSpin)
-        headerLayout.addStretch(1)
-        self.btnBrowseCatalog = QPushButton(lan.get("browseCatalog", "Browse catalog..."))
-        self.btnBrowseCatalog.clicked.connect(self.browseCatalog)
-        headerLayout.addWidget(self.btnBrowseCatalog)
+        bodyLayout = QHBoxLayout()
+        bodyLayout.setSpacing(16)
+        layout.addLayout(bodyLayout, 1)
+
+        columnHost = QWidget()
+        columnHost.setFixedWidth(VEHICLE_COLUMN_WIDTH_PX)
+        columnHostLayout = QVBoxLayout(columnHost)
+        columnHostLayout.setContentsMargins(0, 0, 0, 0)
+        columnLayout = scrolledPage(columnHostLayout)
+        bodyLayout.addWidget(columnHost)
+
+        columnLayout.addWidget(QLabel(lan.get("vehiclesInProject", "In the project")))
+        self.vehicleList = NoteList()
+        self.vehicleList.setMinimumHeight(VEHICLE_LIST_MIN_HEIGHT_PX)
+        columnLayout.addWidget(self.vehicleList, 1)
+        self.btnCopyVehicle = QPushButton(lan.get("vehicleCopy", "Copy"))
+        self.btnCopyVehicle.clicked.connect(lambda: self.copyVehicle())
+        self.btnRemoveVehicle = QPushButton(lan.get("vehicleRemove", "Remove"))
+        self.btnRemoveVehicle.clicked.connect(lambda: self.removeVehicle())
+        columnLayout.addLayout(buttonRow(self.btnCopyVehicle, self.btnRemoveVehicle))
+
+        columnLayout.addSpacing(8)
+        columnLayout.addWidget(QLabel(lan.get("catalogVehicleLabel", "Catalog:")))
+        self.catalogSearch = QLineEdit()
+        self.catalogSearch.setPlaceholderText(lan.get("vehicleSearch", "Find a vehicle"))
+        self.catalogSearch.setClearButtonEnabled(True)
+        self.catalogSearch.textChanged.connect(self.filterCatalog)
+        columnLayout.addWidget(self.catalogSearch)
+        self.catalogList = NoteList()
+        self.catalogList.setMinimumHeight(VEHICLE_LIST_MIN_HEIGHT_PX)
+        for catalogVehicle in (self.catalog.vehicles if self.catalog else []):
+            item = self.catalogList.addEntry(
+                catalogVehicle.vehicleName,
+                vehicleNote(number_format.number(catalogVehicle.maxSpeedKmh),
+                            number_format.number(catalogVehicle.massTonnes, 1),
+                            number_format.number(catalogVehicle.lengthM, 1)),
+                catalogVehicle.vehicleName)
+            item.setToolTip(catalogVehicle.fileName)
+        self.catalogList.currentRowChanged.connect(lambda _row: self.refreshButtons())
+        self.catalogList.itemDoubleClicked.connect(lambda _item: self.addFromCatalog())
+        columnLayout.addWidget(self.catalogList, 1)
+        self.btnAddFromCatalog = QPushButton(lan.get("catalogAdd", "Add"))
+        self.btnAddFromCatalog.clicked.connect(lambda: self.addFromCatalog())
+        self.btnReplaceFromCatalog = QPushButton(lan.get("catalogReplace", "Replace shown"))
+        self.btnReplaceFromCatalog.setToolTip(lan.get(
+            "catalogReplaceTip", "The shown vehicle gets the values of the vehicle chosen in the catalog"))
+        self.btnReplaceFromCatalog.clicked.connect(lambda: self.replaceFromCatalog())
+        columnLayout.addLayout(buttonRow(self.btnAddFromCatalog, self.btnReplaceFromCatalog))
         self.btnLoadBaselineTrio = QPushButton(lan.get("loadBaselineTrio", "Load baseline trio"))
         self.btnLoadBaselineTrio.setToolTip(lan.get(
             "loadBaselineTrioTip",
             "Set three vehicles from the catalog: regional DMU, battery unit and 230 km/h express"))
         self.btnLoadBaselineTrio.clicked.connect(self.loadBaselineTrio)
-        headerLayout.addWidget(self.btnLoadBaselineTrio)
-        layout.addLayout(headerLayout)
+        columnLayout.addLayout(buttonRow(self.btnLoadBaselineTrio))
 
-        self.tabs = QTabWidget()
-        layout.addWidget(self.tabs)
+        self.pages = QStackedWidget()
+        bodyLayout.addWidget(self.pages, 1)
+        self.vehicleList.currentRowChanged.connect(self.onVehicleChosen)
 
         vehicles = self.settingsData.get("vehicles", [])
         if not vehicles:
@@ -599,60 +611,107 @@ class VehicleSettingsDialog(QDialog):
             vehicles.append(oldV)
 
         for vData in vehicles:
-            self.addTab(vData)
-
-        self.countSpin.blockSignals(True)
-        self.countSpin.setValue(self.tabs.count())
-        self.countSpin.blockSignals(False)
-        self.countSpin.valueChanged.connect(self.onCountChanged)
+            self.addVehicle(vData)
+        self.vehicleList.setCurrentRow(0)
 
         self.footer = WindowFooter(self, lan, lan.get("mainVehicles", "Apply vehicles"), self.accept)
         layout.addWidget(self.footer)
+        self.refreshButtons()
 
-    # Append one vehicle tab built from the given settings dictionary
-    def addTab(self, vData):
+    # Append one vehicle built from the given settings dictionary
+    def addVehicle(self, vData):
         tab = VehicleTab(vData, self.lan, catalog=self.catalog,
                          isDarkActive=self.isDarkActive, tokens=self.tokens)
-        self.tabs.addTab(tab, f'{self.lan.get("vehicle", "Vehicle")} {self.tabs.count() + 1}')
+        self.pages.addWidget(tab)
+        self.vehicleList.addEntry("")
+        tab.summaryChanged.connect(self.refreshNames)
+        self.refreshNames()
+        return tab
 
-    # Grow or shrink the tab set to match the spin box, keeping surviving tabs intact
-    def onCountChanged(self, newCount):
-        currentCount = self.tabs.count()
+    # Number, name and main values of every vehicle in the list
+    def refreshNames(self):
+        for index in range(self.pages.count()):
+            name, note = self.pages.widget(index).summary()
+            item = self.vehicleList.item(index)
+            item.setText(f'{index + 1} · {name or self.lan.get("vehicle", "Vehicle")}')
+            self.vehicleList.setNote(item, note)
 
-        if newCount > currentCount:
-            for _ in range(newCount - currentCount):
-                lastTab = self.tabs.widget(self.tabs.count() - 1) if self.tabs.count() > 0 else None
-                newSettings = lastTab.getSettings() if lastTab is not None else {}
-                # A copied vehicle must not inherit the direction labels of the one it was cloned from
-                newSettings["directionLabels"] = stops_model.normalizeDirectionLabels(None)
-                self.addTab(newSettings)
-        elif newCount < currentCount:
-            for _ in range(currentCount - newCount):
-                self.tabs.removeTab(self.tabs.count() - 1)
+    # A button that cannot be used says why
+    def refreshButtons(self):
+        isFull = self.pages.count() >= MAX_VEHICLES
+        fullTip = self.lan.get("vehiclesFull", "A project has at most {count} vehicles").format(count=MAX_VEHICLES)
+        hasChoice = self.chosenCatalogVehicle() is not None
+        self.btnCopyVehicle.setEnabled(not isFull)
+        self.btnCopyVehicle.setToolTip(fullTip if isFull else "")
+        self.btnAddFromCatalog.setEnabled(hasChoice and not isFull)
+        self.btnAddFromCatalog.setToolTip(fullTip if isFull else "")
+        self.btnReplaceFromCatalog.setEnabled(hasChoice)
+        self.btnRemoveVehicle.setEnabled(self.pages.count() > 1)
+        self.btnRemoveVehicle.setToolTip(
+            "" if self.pages.count() > 1 else self.lan.get("vehiclesOne", "A project has at least one vehicle"))
 
-        self.retitleTabs()
+    def onVehicleChosen(self, row):
+        if 0 <= row < self.pages.count():
+            self.pages.setCurrentIndex(row)
 
-    # Renumber every tab caption after the active count changes
-    def retitleTabs(self):
-        for index in range(self.tabs.count()):
-            self.tabs.setTabText(index, f'{self.lan.get("vehicle", "Vehicle")} {index + 1}')
+    # Hide the catalog entries without the searched text, a hidden entry is not chosen
+    def filterCatalog(self, text):
+        for row in range(self.catalogList.count()):
+            item = self.catalogList.item(row)
+            item.setHidden(text.strip().lower() not in item.text().lower())
+        current = self.catalogList.currentItem()
+        if current is not None and current.isHidden():
+            self.catalogList.setCurrentRow(-1)
+        self.refreshButtons()
 
-    # Open the catalog browser and apply the chosen vehicle to the active tab
-    def browseCatalog(self):
-        if self.catalog is None:
+    # Catalog vehicle highlighted in the list, or None
+    def chosenCatalogVehicle(self):
+        item = self.catalogList.currentItem()
+        if item is None or self.catalog is None:
+            return None
+        return self.catalog.vehicleByName(item.data(Qt.ItemDataRole.UserRole))
+
+    # New vehicle with the values of the given one and without the names of its runs
+    def copyVehicle(self, sourceTab=None):
+        if self.pages.count() >= MAX_VEHICLES:
+            return None
+        newSettings = (sourceTab or self.pages.currentWidget()).getSettings()
+        newSettings["directionLabels"] = stops_model.normalizeDirectionLabels(None)
+        tab = self.addVehicle(newSettings)
+        self.vehicleList.setCurrentRow(self.pages.count() - 1)
+        self.refreshButtons()
+        return tab
+
+    def removeVehicle(self, index=None):
+        if self.pages.count() <= 1:
             return
+        index = self.vehicleList.currentRow() if index is None else index
+        self.pages.removeWidget(self.pages.widget(index))
+        self.vehicleList.takeItem(index)
+        self.pages.setCurrentIndex(self.vehicleList.currentRow())
+        self.refreshNames()
+        self.refreshButtons()
 
-        dialog = VehicleCatalogDialog(self.catalog, self.lan, isDarkActive=self.isDarkActive,
-                                      tokens=self.tokens, parent=self)
-        if not dialog.exec():
+    # The new vehicle keeps the run settings of the last one, as a raised vehicle count always did
+    def addFromCatalog(self):
+        catalogVehicle = self.chosenCatalogVehicle()
+        if catalogVehicle is None:
             return
+        tab = self.copyVehicle(self.pages.widget(self.pages.count() - 1))
+        if tab is not None:
+            tab.applyCatalogVehicle(catalogVehicle)
 
-        catalogVehicle = dialog.selectedVehicle()
-        currentTab = self.tabs.currentWidget()
-        if catalogVehicle is None or currentTab is None:
-            return
+    def replaceFromCatalog(self):
+        catalogVehicle = self.chosenCatalogVehicle()
+        if catalogVehicle is not None:
+            self.pages.currentWidget().applyCatalogVehicle(catalogVehicle)
 
-        currentTab.selectCatalogVehicle(catalogVehicle)
+    # Add copies of the last vehicle or drop the last ones until the count fits
+    def setVehicleCount(self, count):
+        while self.pages.count() < count:
+            self.copyVehicle(self.pages.widget(self.pages.count() - 1))
+        while self.pages.count() > count:
+            self.removeVehicle(self.pages.count() - 1)
 
     # Names the trio button applies, from the project settings with the bundled default as fallback
     def baselineVehicleNames(self):
@@ -676,7 +735,7 @@ class VehicleSettingsDialog(QDialog):
             QMessageBox.StandardButton.No)
         if answer != QMessageBox.StandardButton.Yes:
             return
-        self.countSpin.setValue(len(names))
+        self.setVehicleCount(len(names))
 
         missingNames = []
         for index, vehicleName in enumerate(names):
@@ -684,8 +743,9 @@ class VehicleSettingsDialog(QDialog):
             if catalogVehicle is None:
                 missingNames.append(vehicleName)
                 continue
-            self.tabs.widget(index).selectCatalogVehicle(catalogVehicle)
-            self.tabs.widget(index).clearDirectionLabels()
+            self.pages.widget(index).applyCatalogVehicle(catalogVehicle)
+            self.pages.widget(index).clearDirectionLabels()
+        self.vehicleList.setCurrentRow(0)
 
         if missingNames:
             QMessageBox.warning(
@@ -693,14 +753,14 @@ class VehicleSettingsDialog(QDialog):
                 self.lan.get("baselineTrioMissing",
                              "These vehicles are missing from the catalog:") + "\n" + "\n".join(missingNames))
 
-    # Collect the settings of every active tab
+    # Collect the settings of every vehicle
     def getSettings(self):
-        vehicles = [self.tabs.widget(index).getSettings() for index in range(self.tabs.count())]
+        vehicles = [self.pages.widget(index).getSettings() for index in range(self.pages.count())]
         return {"vehicles": vehicles}
 
     # Propagate a theme change to every built F(v) plot
     def applyTheme(self, isDark, tokens=None):
         self.isDarkActive = isDark
         self.tokens = tokens
-        for index in range(self.tabs.count()):
-            self.tabs.widget(index).applyTheme(isDark, tokens)
+        for index in range(self.pages.count()):
+            self.pages.widget(index).applyTheme(isDark, tokens)

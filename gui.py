@@ -3832,7 +3832,7 @@ class MainWindow(QMainWindow):
         lan = self.translationManager.getLanguage(self.currentLanguage)
         dialog = VehicleCatalogDialog(self.vehicleCatalog, lan,
                                       isDarkActive=self.themeManager.isDarkActive,
-                                      tokens=self.themeManager.currentTokens, parent=self, canAssign=False)
+                                      tokens=self.themeManager.currentTokens, parent=self)
         dialog.exec()
 
     # Granular purge: segment manager plus optional calculation, stops and complete reset scopes

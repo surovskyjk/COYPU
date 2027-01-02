@@ -22,7 +22,7 @@ import default_values
 import geometry_engine
 import schedule_rules
 import stops_model
-from ui_kit import (WindowButton, WindowFooter, buttonRow, fitHeadings, numberItem, scrolledPage, showAllRows)
+from ui_kit import (PageList, WindowButton, WindowFooter, buttonRow, fitHeadings, numberItem, showAllRows)
 
 # Extra headroom around a symmetric popup axis, replaces the old setYRange padding argument
 POPUP_RANGE_HEADROOM = 1.05
@@ -303,7 +303,14 @@ class MapSettingsDialog(QDialog):
             epsg = f"EPSG:{epsg}"
             
         return epsg, self.comboMap.currentData(), self.comboDrawMode.currentData(), self.comboSpeedProfile.currentData()
-        
+
+
+# Width of a field for one number in the limits window
+LIMIT_FIELD_WIDTH_PX = 160
+
+NO_BREAK_SPACE = "\u00a0"
+
+
 class GeometrySettingsDialog(QDialog):
     def __init__(self, settingsData, lan, parent=None):
         super().__init__(parent)
@@ -312,13 +319,17 @@ class GeometrySettingsDialog(QDialog):
 
         self.setWindowTitle(lan["geometrySettings"])
         self.setMinimumSize(600, 400)
-        self.resize(930, 760)
+        self.resize(1180, 560)
 
-        # One page that scrolls, so the buttons stay on screen and no table scrolls on its own
+        # One limit at a time, chosen in the list on the left
         outerLayout = QVBoxLayout(self)
-        layout = scrolledPage(outerLayout)
+        self.pageList = PageList()
+        outerLayout.addWidget(self.pageList, 1)
 
+        layout, _ = self.pageList.addPage(lan.get("limitsCalculation", "Calculation"),
+                                          lan.get("limitsCalculationNote", "cant, trial speed, steps"))
         formLayout = QFormLayout()
+        formLayout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         currentMaxD = self.settingsData.get("maxD", 150.0)
         if isinstance(currentMaxD, list):
             currentMaxD = currentMaxD[0]
@@ -339,10 +350,14 @@ class GeometrySettingsDialog(QDialog):
         self.inputMaxIter = QLineEdit(number_format.inputText(currentMaxIter))
         formLayout.addRow(QLabel(lan.get("maxIterationsLabel", "Maximum number of iterations [-]:")), self.inputMaxIter)
 
+        for field in (self.inputMaxD, self.inputVInit, self.inputIterStep, self.inputMaxIter):
+            field.setMaximumWidth(LIMIT_FIELD_WIDTH_PX)
+            field.setAlignment(Qt.AlignmentFlag.AlignRight)
         layout.addLayout(formLayout)
+        layout.addStretch(1)
 
-        labelI = QLabel(lan["cant_def"])
-        layout.addWidget(labelI)
+        self.pageList.names.addGroup(lan.get("limitsBySpeed", "Limits by speed"))
+        self.limitItems = {}
         
         # Table for editing settings and thresholds for cant deficiency
         self.tableI = QTableWidget(0, 5)
@@ -356,7 +371,7 @@ class GeometrySettingsDialog(QDialog):
 
         headerI = self.tableI.horizontalHeader()
         headerI.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self.tableI)
+        self.addLimitPage(self.tableI, lan["cant_def"])
 
         # Default values for I according to the Czech standard
         defaultCZI = self.settingsData.get("I", default_values.defVal["I"])
@@ -364,9 +379,6 @@ class GeometrySettingsDialog(QDialog):
         self.populateTable(self.tableI, defaultCZI)
 
         # Table for editing settings and thresholds for abrupt change of cant deficiency
-        labelDI = QLabel(lan["abrupt_cant_def"])
-        layout.addWidget(labelDI)
-
         self.tableDI = QTableWidget(0, 5)
         self.tableDI.setHorizontalHeaderLabels([
             lan["Vbottom"],
@@ -378,7 +390,7 @@ class GeometrySettingsDialog(QDialog):
 
         headerDI = self.tableDI.horizontalHeader()
         headerDI.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self.tableDI)
+        self.addLimitPage(self.tableDI, lan["abrupt_cant_def"])
 
         # Default values for dI according to the Czech standard
         defaultCZDI = self.settingsData.get("dI", default_values.defVal["dI"])
@@ -386,9 +398,6 @@ class GeometrySettingsDialog(QDialog):
         self.populateTable(self.tableDI, defaultCZDI)
 
         # Table for editing settings and thresholds for cant ramp gradient
-        labelNlin = QLabel(lan["nLin"])
-        layout.addWidget(labelNlin)
-
         self.tableNlin = QTableWidget(0, 8)
         self.tableNlin.setHorizontalHeaderLabels([
             lan["Vbottom"],
@@ -403,7 +412,7 @@ class GeometrySettingsDialog(QDialog):
 
         headerNlin = self.tableNlin.horizontalHeader()
         headerNlin.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self.tableNlin)
+        self.addLimitPage(self.tableNlin, lan["nLin"])
 
         # Default values for nLin according to the Czech standard
         defaultCZnLin = self.settingsData.get("nLin", default_values.defVal["nLin"])
@@ -411,9 +420,6 @@ class GeometrySettingsDialog(QDialog):
         self.populateTable(self.tableNlin, defaultCZnLin)
 
         # Table for editing settings and thresholds for cant deficiency gradient
-        labelNIlin = QLabel(lan["nILin"])
-        layout.addWidget(labelNIlin)
-
         self.tableNIlin = QTableWidget(0, 5)
         self.tableNIlin.setHorizontalHeaderLabels([
             lan["Vbottom"],
@@ -425,14 +431,14 @@ class GeometrySettingsDialog(QDialog):
 
         headerNIlin = self.tableNIlin.horizontalHeader()
         headerNIlin.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self.tableNIlin)
+        self.addLimitPage(self.tableNIlin, lan["nILin"])
 
         # Default values for nILin according to the Czech standard
         defaultCZnILin = self.settingsData.get("nILin", default_values.defVal["nILin"])
 
         self.populateTable(self.tableNIlin, defaultCZnILin)
 
-        layout.addStretch(1)
+        self.pageList.names.setCurrentItem(self.limitItems[self.tableI])
 
         self.btnImportGeometry = QPushButton(lan["importCSV"])
         self.btnImportGeometry.clicked.connect(self.importGeometryCSV)
@@ -442,6 +448,16 @@ class GeometrySettingsDialog(QDialog):
                                    others=(self.btnImportGeometry, self.btnExportGeometry))
         outerLayout.addWidget(self.footer)
 
+    # One table of limits on its own page, the unit stays in the headings of its columns
+    def addLimitPage(self, tableWidget, caption):
+        # The symbol at the end stays on one line with the word before it
+        name = NO_BREAK_SPACE.join(caption.split(" [")[0].rsplit(" ", 1))
+        layout, self.limitItems[tableWidget] = self.pageList.addPage(
+            name, explanation=self.lan.get(
+                "limitsColumnHint", "The design uses the column of the chosen design approach."))
+        layout.addWidget(tableWidget)
+        layout.addStretch(1)
+
     def populateTable(self, tableWidget, data):
         tableWidget.setRowCount(len(data))
         for row, rowData in enumerate(data):
@@ -449,6 +465,9 @@ class GeometrySettingsDialog(QDialog):
                 tableWidget.setItem(row, col, numberItem(number_format.inputText(value)))
         fitHeadings(tableWidget, range(tableWidget.columnCount()))
         showAllRows(tableWidget)
+        self.pageList.names.setNote(
+            self.limitItems[tableWidget],
+            self.lan.get("limitsBands", "speed bands: {count}").format(count=len(data)))
 
     def importGeometryCSV(self):
         filepath, _ = QFileDialog.getOpenFileName(self, self.lan.get("openFileTitle", "Open file"), "",
