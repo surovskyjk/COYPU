@@ -1,13 +1,13 @@
 # Left column of the main window: the steps of the work with their results, and the rows of the sheet
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QCheckBox, QFrame, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 import design_look
 import icons
 import track_sheet
+from messages import SIGN_SIZE, drawSign
 
 # Steps from the file to the report, in the order of the work
 STEP_GEOMETRY = "geometry"
@@ -22,18 +22,13 @@ STEP_KEYS = (STEP_GEOMETRY, STEP_STOPS, STEP_VEHICLE, STEP_CANT, STEP_RUN, STEP_
 STATE_DONE = "done"
 STATE_WAITING = "waiting"
 STATE_WARNING = "warning"
-STATE_COLOURS = {STATE_DONE: "accent", STATE_WAITING: "lineStrong", STATE_WARNING: "warning"}
+STATE_OUTDATED = "outdated"
+STATE_RUNNING = "running"
+STATE_ERROR = "error"
 
 STEP_HEIGHT = 46
 STEP_HEIGHT_COMPACT = 41
 COMPACT_BELOW_PX = 640
-SIGN_SIZE = 16
-
-
-# Paint one of the signs of the manual, a state is never told by its colour alone
-def drawSign(painter, signName, rect):
-    colour = design_look.currentTokens()[STATE_COLOURS[signName]]
-    QSvgRenderer(design_look.iconMarkup(f"signs/{signName}", colour).encode("utf-8")).render(painter, rect)
 
 
 class StepButton(QAbstractButton):

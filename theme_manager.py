@@ -313,7 +313,11 @@ QLabel[property="number"] {{
     font-size: {tokens['size']['value']}px;
     font-weight: 600;
 }}
-QFrame[message="warning"] QLabel {{
+QLabel[property="number"][outdated="true"] {{
+    color: {tokens['inkSoft']};
+    font-weight: 400;
+}}
+QFrame[message] QLabel {{
     background: transparent;
 }}
 QFrame[strip="true"] {{
