@@ -16,6 +16,8 @@ import number_format
 import plot_widgets
 
 import csv
+from input_check import InputCheck
+import messages
 import readfile
 import io
 import default_values
@@ -326,7 +328,7 @@ class GeometrySettingsDialog(QDialog):
         self.pageList = PageList()
         outerLayout.addWidget(self.pageList, 1)
 
-        layout, _ = self.pageList.addPage(lan.get("limitsCalculation", "Calculation"),
+        layout, self.fieldsItem = self.pageList.addPage(lan.get("limitsCalculation", "Calculation"),
                                           lan.get("limitsCalculationNote", "cant, trial speed, steps"))
         formLayout = QFormLayout()
         formLayout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
@@ -444,9 +446,25 @@ class GeometrySettingsDialog(QDialog):
         self.btnImportGeometry.clicked.connect(self.importGeometryCSV)
         self.btnExportGeometry = QPushButton(lan["exportCSV"])
         self.btnExportGeometry.clicked.connect(self.exportGeometryCSV)
-        self.footer = WindowFooter(self, lan, lan.get("mainLimits", "Apply limits"), self.accept,
+        self.footer = WindowFooter(self, lan, lan.get("mainLimits", "Apply limits"), self.onAccept,
                                    others=(self.btnImportGeometry, self.btnExportGeometry))
         outerLayout.addWidget(self.footer)
+
+        self.inputCheck = InputCheck(self, lan, outerLayout, self.footer)
+        showFields = lambda: self.pageList.names.setCurrentItem(self.fieldsItem)
+        for field, languageKey, minimum in ((self.inputMaxD, "max_cant", 0), (self.inputVInit, "vInitLabel", 0),
+                                            (self.inputIterStep, "iterationStepLabel", 0.1),
+                                            (self.inputMaxIter, "maxIterationsLabel", 1)):
+            self.inputCheck.addField(field, lan.get(languageKey, languageKey), minimum,
+                                     isWhole=field is self.inputMaxIter, show=showFields)
+        for table, item in self.limitItems.items():
+            self.inputCheck.addTable(table, item.text().replace("\n", " "), range(table.columnCount()),
+                                     show=lambda item=item: self.pageList.names.setCurrentItem(item))
+
+    # A value that is not a number keeps the window open, before it was replaced without a word
+    def onAccept(self):
+        if self.inputCheck.confirm():
+            self.accept()
 
     # One table of limits on its own page, the unit stays in the headings of its columns
     def addLimitPage(self, tableWidget, caption):
@@ -480,11 +498,9 @@ class GeometrySettingsDialog(QDialog):
         # Read file content 
         fileContent = readfile.ReadFile().Read(filepath)
         
-        if fileContent.startswith("Error"):
-            err = QMessageBox()
-            err.setWindowTitle(self.lan.get("error", "Error"))
-            err.setIcon(QMessageBox.Icon.Warning)
-            err.exec()
+        if not fileContent or fileContent.startswith("Error"):
+            if messages.tellUnreadableFile(self, self.lan, filepath, fileContent or ""):
+                self.importGeometryCSV()
             return
         
         try:
@@ -515,9 +531,12 @@ class GeometrySettingsDialog(QDialog):
             if diData: self.populateTable(self.tableDI, diData)
             if nlinData: self.populateTable(self.tableNlin, nlinData)
             if nilinData: self.populateTable(self.tableNIlin, nilinData)
-            
+
+            if not (iData or diData or nlinData or nilinData):
+                raise ValueError("no row starts with I, DI, nLin or nILin")
         except Exception as e:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
+            if messages.tellUnreadableFile(self, self.lan, filepath, e):
+                self.importGeometryCSV()
             return
         
     def exportGeometryCSV(self):
@@ -551,8 +570,8 @@ class GeometrySettingsDialog(QDialog):
                     writer.writerow(rowData)
 
         except Exception as e:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
-            return
+            if messages.tellUnwritableFile(self, self.lan, filepath, e):
+                self.exportGeometryCSV()
         
     def getSettings(self):
         settingsData = {
@@ -898,7 +917,7 @@ class AlignmentOptimizationDialog(QDialog):
     def onAccept(self):
         problems = self.validate()
         if problems:
-            QMessageBox.warning(self, self.lan.get("error", "Error"),
+            messages.tellFailure(self, self.lan, self.lan.get("valuesNotUsable", "These values cannot be used"),
                                  "\n".join(self.lan.get(code, code) for code in problems))
             return
         self.accept()
@@ -1032,6 +1051,13 @@ class StopsSettingsDialog(QDialog):
 
         self.footer = WindowFooter(self, lan, lan.get("mainStops", "Apply stops"), self.onAccept)
         layout.addWidget(self.footer)
+        self.inputCheck = InputCheck(self, lan, layout, self.footer)
+        self.inputCheck.addField(self.inputDwellTime, lan.get("defaultDwellTime", "Default Dwell Time [s]:"), 0,
+                                 parse=stops_model.parseNumber)
+        # A row without a name and a chainage is an empty one
+        self.inputCheck.addTable(self.tableStops, lan.get("stepStops", "Stops"),
+                                 (STOPS_COL_KM, STOPS_COL_DWELL), (STOPS_COL_NAME, STOPS_COL_KM), (STOPS_COL_DWELL,),
+                                 parse=stops_model.parseNumber)
 
         self.tableStops.itemChanged.connect(self.onItemChanged)
         self.spinSpThreshold.valueChanged.connect(self.onSpRuleChanged)
@@ -1240,16 +1266,19 @@ class StopsSettingsDialog(QDialog):
         if not filepath: return
         fileContent = readfile.ReadFile().Read(filepath)
         if not isinstance(fileContent, str) or fileContent.startswith("Error"):
-            QMessageBox.warning(self, self.lan.get("error", "Error"), str(fileContent))
+            if messages.tellUnreadableFile(self, self.lan, filepath, fileContent or ""):
+                self.importCSV()
             return
         try:
             parsed = stops_model.parseStopsCsv(fileContent, self.defaultDwell(), self.spinSpThreshold.value())
         except Exception as e:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
+            if messages.tellUnreadableFile(self, self.lan, filepath, e):
+                self.importCSV()
             return
         if not parsed["records"]:
-            QMessageBox.warning(self, self.lan.get("error", "Error"),
-                                self.lan.get("batchStopsFileEmpty", "no usable stop rows"))
+            if messages.tellUnreadableFile(self, self.lan, filepath, messageText=self.lan.get(
+                    "fileNoStops", "The file holds no usable stop. Each row needs a name and a chainage.")):
+                self.importCSV()
             return
         # Rows that match a stop already in the table keep its identifier
         stops_model.carryOverStopIds(parsed["records"], self.readRecords())
@@ -1265,7 +1294,8 @@ class StopsSettingsDialog(QDialog):
             with open(filepath, "w", newline="", encoding="utf-8") as file:
                 file.write(stops_model.serializeStopsCsv(self.readRecords()))
         except Exception as e:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
+            if messages.tellUnwritableFile(self, self.lan, filepath, e):
+                self.exportCSV()
 
     # Names of the patterns that hold fewer than two stops, which cannot form a journey
     def underfilledPatterns(self):
@@ -1277,6 +1307,8 @@ class StopsSettingsDialog(QDialog):
 
     # Confirm before accepting a pattern that has fewer than two stops
     def onAccept(self):
+        if not self.inputCheck.confirm():
+            return
         underfilled = self.underfilledPatterns()
         if underfilled:
             answer = QMessageBox.question(
@@ -1420,8 +1452,14 @@ class SpeedSettingsDialog(QDialog):
 
         layout.addLayout(buttonRow(self.btnAddSpeed, self.btnRemoveSpeed, self.btnImportSpeeds, self.btnExportSpeeds))
 
-        self.footer = WindowFooter(self, lan, lan.get("mainSpeeds", "Apply speeds"), self.accept)
+        self.footer = WindowFooter(self, lan, lan.get("mainSpeeds", "Apply speeds"), self.onAccept)
         layout.addWidget(self.footer)
+        self.inputCheck = InputCheck(self, lan, layout, self.footer)
+        self.inputCheck.addTable(self.tableSpeeds, lan.get("inputTable", "Table"), (0, 1))
+
+    def onAccept(self):
+        if self.inputCheck.confirm():
+            self.accept()
 
     def addSpeedRow(self):
         row = self.tableSpeeds.rowCount()
@@ -1448,15 +1486,18 @@ class SpeedSettingsDialog(QDialog):
                                                   self.lan.get("csvFileFilter", "CSV files (*.csv)"))
         if not filepath: return
         fileContent = readfile.ReadFile().Read(filepath)
-        if fileContent.startswith("Error"):
-            err = QMessageBox(); err.setWindowTitle(self.lan.get("error", "Error")); err.setIcon(QMessageBox.Icon.Warning); err.exec(); return
+        if not fileContent or fileContent.startswith("Error"):
+            if messages.tellUnreadableFile(self, self.lan, filepath, fileContent or ""):
+                self.importSpeedsCSV()
+            return
         try:
             reader = csv.reader(io.StringIO(fileContent), delimiter=',')
             next(reader, None) # Skip header
             dataList = [row[:2] for row in reader] # Take only first two columns
             self.populateTable(self.tableSpeeds, dataList)
         except Exception as e:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
+            if messages.tellUnreadableFile(self, self.lan, filepath, e):
+                self.importSpeedsCSV()
             
     def exportSpeedsCSV(self):
         filepath, _ = QFileDialog.getSaveFileName(self, self.lan.get("saveFileTitle", "Save file"), "",
@@ -1469,7 +1510,8 @@ class SpeedSettingsDialog(QDialog):
                 for row in range(self.tableSpeeds.rowCount()):
                     writer.writerow([number_format.fileText(self.tableSpeeds.item(row, col).text()) for col in range(self.tableSpeeds.columnCount())])
         except Exception as e:
-            QMessageBox.critical(self, self.lan.get("error", "Error"), str(e))
+            if messages.tellUnwritableFile(self, self.lan, filepath, e):
+                self.exportSpeedsCSV()
             
     def getSettings(self):
         settingsData = {"manualSpeedLimits": []}

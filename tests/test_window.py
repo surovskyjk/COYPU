@@ -13,7 +13,7 @@ import sample_line
 # A main window that keeps its settings and recovery files in a temporary folder, and turns every
 # message box into a test failure instead of waiting for a click that never comes
 @pytest.fixture
-def openWindow(application, monkeypatch, tmp_path):
+def openWindow(application, monkeypatch, tmp_path, shownMessages):
     messages = []
 
     def recordMessage(*arguments, **_):
@@ -46,7 +46,7 @@ def openWindow(application, monkeypatch, tmp_path):
         window.close()
         window.deleteLater()
     application.processEvents()
-    assert messages == []
+    assert messages + shownMessages == []
 
 
 # Wait for the train simulation, which runs on its own thread

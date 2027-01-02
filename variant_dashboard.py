@@ -5,6 +5,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QListWidget, QListWidgetItem, QLabel
 
+import messages
 import icons
 import plot_widgets
 from plot_widgets import CoypuPlotWidget
@@ -56,6 +57,9 @@ class VariantOverlayPlotWidget(CoypuPlotWidget):
 class VariantDashboardWidget(QWidget):
     cursorMoved = Signal(float)
 
+    # Asked by the empty dashboard, handled by the main window
+    runRequested = Signal()
+
     def __init__(self, lan, parent=None):
         super().__init__(parent)
         self.lan = lan or {}
@@ -96,13 +100,32 @@ class VariantDashboardWidget(QWidget):
         rightSplitter.setStretchFactor(0, 2)
         rightSplitter.setStretchFactor(1, 1)
 
+        # Without results only the way to them is shown
+        self.emptyState = messages.EmptyState(self)
+        self.runButton = self.emptyState.addButton(self.runRequested.emit)
         self.updateLabels(self.lan)
+        self.showEmptyState()
+
+    def showEmptyState(self):
+        isEmpty = self.resultStore is None or self.resultStore.isEmpty()
+        self.emptyState.setGeometry(self.rect())
+        self.emptyState.setVisible(isEmpty)
+        if isEmpty:
+            self.emptyState.raise_()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.emptyState.setGeometry(self.rect())
 
     def updateLabels(self, lan):
         self.lan = lan or {}
         self.summaryLabel.setText(self.lan.get("dashboardSummary", "Summary"))
         self.interstationLabel.setText(self.lan.get("dashboardInterstation", "Inter-station travel times"))
         self.overlayPlot.updateLabels(self.lan)
+        self.emptyState.setTexts(
+            self.lan.get("dashboardNoResults", "No batch results yet"),
+            self.lan.get("dashboardEmptyText", "Choose lines, vehicles and stops, and compare their results here."))
+        self.runButton.setText(self.lan.get("dashboardEmptyButton", "Calculate variants…"))
         if self.resultStore is None or self.resultStore.isEmpty():
             self.variantList.clear()
             self.variantList.addItem(self.lan.get("dashboardNoResults", "No batch results yet"))
@@ -131,6 +154,7 @@ class VariantDashboardWidget(QWidget):
         self.overlayPlot.clearAll()
         self.summaryTable.setData({})
         self.interstationTable.setData({})
+        self.showEmptyState()
 
     def selectedVariantIds(self):
         variantIds = []
@@ -145,6 +169,7 @@ class VariantDashboardWidget(QWidget):
         self.refreshVariantList()
         self.refreshPlots()
         self.refreshTables()
+        self.showEmptyState()
 
     def refreshVariantList(self):
         self.variantList.blockSignals(True)

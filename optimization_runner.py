@@ -3,7 +3,7 @@ import copy
 import time
 
 import numpy as np
-from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtCore import QMutex, QMutexLocker, QObject, QThread, Signal
 
 import geometry_engine
 import readfile
@@ -196,6 +196,11 @@ def runOptimizedPipeline(workerStorage, config, calculationMode, epsgInput, prog
     return payload
 
 
+# Raised between two curves to leave the optimizer, which works on its own copy of the line
+class OptimizationStopped(Exception):
+    pass
+
+
 class OptimizationWorker(QObject):
     optimizationFinished = Signal(dict)
     optimizationFailed = Signal(str)
@@ -208,6 +213,19 @@ class OptimizationWorker(QObject):
         self.calculationMode = calculationMode
         self.epsgInput = epsgInput
         self.isGeometryOnly = isGeometryOnly
+        self.cancelMutex = QMutex()
+        self.isCancelRequested = False
+
+    # Asked from the GUI thread, the optimizer stops after the curve it is working on
+    def requestCancel(self):
+        with QMutexLocker(self.cancelMutex):
+            self.isCancelRequested = True
+
+    def onGroupFinished(self, completedGroups, totalGroups):
+        self.progressChanged.emit(completedGroups, totalGroups)
+        with QMutexLocker(self.cancelMutex):
+            if self.isCancelRequested:
+                raise OptimizationStopped()
 
     # Slot invoked once the owning QThread starts
     def runOptimization(self):
@@ -215,8 +233,10 @@ class OptimizationWorker(QObject):
             # No explicit yielding here, an interpreter switch interval already interleaves the threads
             payload = runOptimizedPipeline(self.workerStorage, self.config,
                                            self.calculationMode, self.epsgInput,
-                                           self.progressChanged.emit, self.isGeometryOnly)
+                                           self.onGroupFinished, self.isGeometryOnly)
             self.optimizationFinished.emit(payload)
+        except OptimizationStopped:
+            self.optimizationFinished.emit({"wasCancelled": True})
         except Exception as exc:
             self.optimizationFailed.emit(str(exc))
 
@@ -261,6 +281,11 @@ class OptimizationController(QObject):
         self.thread.finished.connect(self.onThreadFinished)
 
         self.thread.start()
+
+    # Cooperative cancel, the curve being solved still finishes
+    def cancelOptimization(self):
+        if self.worker is not None:
+            self.worker.requestCancel()
 
     # Clear the running flag before forwarding, so a handler may start a new run right away
     def onWorkerFinished(self, payload):
